@@ -23,6 +23,7 @@ const logger = createLogger('auth-guard');
 
 type ExtendedSessionContext = SessionContext & {
   email?: string;
+  partnerId?: string;
   roles: RoleType[];
   permissions: string[];
 };
@@ -470,7 +471,7 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       !isHqCrossTenantAuthorized &&
       !request.session.roles.includes('COMPANY_ADMIN') &&
       clientPartnerId !== request.session.tenantId &&
-      clientPartnerId !== (request.session as any).partnerId &&
+      clientPartnerId !== (request.session as ExtendedSessionContext).partnerId &&
       clientPartnerId !== request.session.organizationId
     ) {
       let isPartnerOfTenant = false;

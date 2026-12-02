@@ -1,9 +1,33 @@
 import { type FastifyPluginAsync, type FastifyRequest, type FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { createLogger } from '@docsearch/shared-core';
+import { getDatabase, platformSettings, eq } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 
 const logger = createLogger('emergency-code-blue');
+const EMERGENCY_SETTING_KEY = 'emergency_code_blue_active:v1';
+
+function persistEmergenciesAsync(emergencies: Map<string, EmergencyEvent>): void {
+  const db = getDatabase();
+  if (!db) return;
+  const entries = Array.from(emergencies.entries());
+  db.insert(platformSettings)
+    .values({
+      key: EMERGENCY_SETTING_KEY,
+      value: entries,
+      updatedBy: 'code-blue-service',
+      updatedAt: new Date()
+    })
+    .onConflictDoUpdate({
+      target: platformSettings.key,
+      set: {
+        value: entries,
+        updatedBy: 'code-blue-service',
+        updatedAt: new Date()
+      }
+    })
+    .catch(() => {});
+}
 
 export interface EmergencyEvent {
   id: string;
@@ -69,6 +93,7 @@ export const codeBlueRoutes: FastifyPluginAsync = async (fastify) => {
     };
 
     activeEmergencies.set(emergencyId, event);
+    persistEmergenciesAsync(activeEmergencies);
 
     logger.warn(`EMERGENCY BROADCAST TRIGGERED: ${event.codeType} at ${event.location} by ${callerName} (${callerId}) [Tenant: ${tenantId}]`);
 
@@ -125,6 +150,23 @@ export const codeBlueRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 3. List Active Emergencies (Tenant Scoped)
   fastify.get('/api/v1/emergency/code-blue/active', { preHandler: [authenticate] }, async (request) => {
+    if (activeEmergencies.size === 0) {
+      const db = getDatabase();
+      if (db) {
+        try {
+          const [row] = await db
+            .select()
+            .from(platformSettings)
+            .where(eq(platformSettings.key, EMERGENCY_SETTING_KEY))
+            .limit(1);
+          if (row && Array.isArray(row.value)) {
+            for (const [id, evt] of row.value as Array<[string, EmergencyEvent]>) {
+              if (id && evt) activeEmergencies.set(id, evt);
+            }
+          }
+        } catch {}
+      }
+    }
     const tenantId = (request as any).session?.tenantId;
     const active = Array.from(activeEmergencies.values()).filter((e) => e.status !== 'RESOLVED' && (!tenantId || e.tenantId === tenantId));
     return {
@@ -166,6 +208,7 @@ export const codeBlueRoutes: FastifyPluginAsync = async (fastify) => {
     existing.resolvedAt = new Date().toISOString();
     existing.resolvedBy = session?.user?.name || 'Attending Physician';
     existing.resolutionNotes = resolutionNotes;
+    persistEmergenciesAsync(activeEmergencies);
 
     logger.info(`Emergency ${emergencyId} resolved by ${existing.resolvedBy}`);
 

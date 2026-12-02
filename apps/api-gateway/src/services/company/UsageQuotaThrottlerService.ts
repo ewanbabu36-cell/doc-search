@@ -1,6 +1,8 @@
 import { createLogger } from '@docsearch/shared-core';
+import { getDatabase, platformSettings, eq } from '@docsearch/database';
 
 const logger = createLogger('usage-quota-throttler');
+const SETTING_KEY = 'usage_quotas:v1';
 
 export interface PartnerUsageQuota {
   partnerId: string;
@@ -23,32 +25,60 @@ export interface PartnerUsageQuota {
   updatedAt: string;
 }
 
-const partnerQuotas = new Map<string, PartnerUsageQuota>([
-  [
-    'PARTNER-001',
-    {
-      partnerId: 'PARTNER-001',
-      isUnlimitedVip: true,
-      whatsappMessages: { allocatedLimit: 100000, usedCount: 1240, softWarningTriggered: false },
-      dicomStorageGb: { allocatedLimit: 1000, usedGb: 48.5, softWarningTriggered: false },
-      aiScribeMinutes: { allocatedLimit: 50000, usedMinutes: 320, softWarningTriggered: false },
-      updatedAt: new Date().toISOString()
-    }
-  ],
-  [
-    'PARTNER-002',
-    {
-      partnerId: 'PARTNER-002',
-      isUnlimitedVip: false,
-      whatsappMessages: { allocatedLimit: 250, usedCount: 215, softWarningTriggered: true },
-      dicomStorageGb: { allocatedLimit: 5, usedGb: 1.2, softWarningTriggered: false },
-      aiScribeMinutes: { allocatedLimit: 100, usedMinutes: 85, softWarningTriggered: true },
-      updatedAt: new Date().toISOString()
-    }
-  ]
-]);
+const partnerQuotas = new Map<string, PartnerUsageQuota>();
 
 export class UsageQuotaThrottlerService {
+  constructor() {
+    void this.hydrateFromDb();
+  }
+
+  private async hydrateFromDb(): Promise<void> {
+    try {
+      const db = getDatabase();
+      if (!db) return;
+      const [record] = await db
+        .select()
+        .from(platformSettings)
+        .where(eq(platformSettings.key, SETTING_KEY))
+        .limit(1);
+
+      if (record && Array.isArray(record.value)) {
+        for (const [key, quota] of record.value as Array<[string, PartnerUsageQuota]>) {
+          if (key && quota) {
+            partnerQuotas.set(key, quota);
+          }
+        }
+        logger.info(`Hydrated ${partnerQuotas.size} partner usage quotas from database.`);
+      }
+    } catch (err) {
+      logger.warn('Failed to hydrate partner quotas from database', { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private persistAsync(): void {
+    const db = getDatabase();
+    if (!db) return;
+    const entries = Array.from(partnerQuotas.entries());
+    db.insert(platformSettings)
+      .values({
+        key: SETTING_KEY,
+        value: entries,
+        updatedBy: 'usage-quota-throttler',
+        updatedAt: new Date()
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: {
+          value: entries,
+          updatedBy: 'usage-quota-throttler',
+          updatedAt: new Date()
+        }
+      })
+      .catch((err) => {
+        logger.warn('Failed to persist partner quotas to database:', err);
+      });
+  }
+
   public getQuota(partnerId: string): PartnerUsageQuota {
     const existing = partnerQuotas.get(partnerId);
     if (existing) return existing;
@@ -62,6 +92,7 @@ export class UsageQuotaThrottlerService {
       updatedAt: new Date().toISOString()
     };
     partnerQuotas.set(partnerId, defaultQuota);
+    this.persistAsync();
     return defaultQuota;
   }
 
@@ -81,6 +112,7 @@ export class UsageQuotaThrottlerService {
 
     quota.updatedAt = new Date().toISOString();
     partnerQuotas.set(params.partnerId, quota);
+    this.persistAsync();
 
     logger.info(`Updated Quota Limits for Partner ${params.partnerId}: VIP=${quota.isUnlimitedVip}`);
     return quota;
@@ -142,6 +174,7 @@ export class UsageQuotaThrottlerService {
 
     quota.updatedAt = new Date().toISOString();
     partnerQuotas.set(partnerId, quota);
+    this.persistAsync();
 
     return { allowed, remaining, softWarning };
   }

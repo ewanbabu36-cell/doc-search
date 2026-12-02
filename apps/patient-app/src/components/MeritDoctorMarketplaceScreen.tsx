@@ -214,8 +214,8 @@ export const MeritDoctorMarketplaceScreen: React.FC<Props> = ({
         <span>🛡️</span>
         <span>
           {language === 'hi'
-            ? 'प्रैक्टो के विपरीत यहाँ कोई डॉक्टर पैसे देकर टॉप पर नहीं आता। केवल मरीज़ों की संतुष्टि और सही इलाज से रैंकिंग होती है।'
-            : 'Unlike Practo, doctors cannot pay to rank higher. Ranks are based on verified clinical outcomes & real wait times.'}
+            ? 'यहाँ कोई डॉक्टर पैसे देकर टॉप पर नहीं आता। केवल मरीज़ों की संतुष्टि और सही इलाज से रैंकिंग होती है।'
+            : 'Doctors cannot pay to rank higher. Ranks are based on verified clinical outcomes & real wait times.'}
         </span>
       </div>
 
@@ -308,7 +308,7 @@ export const MeritDoctorMarketplaceScreen: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Zocdoc Killer: Bookings Boost Autonomous Cancellation Fill Card */}
+      {/* Bookings Boost Autonomous Cancellation Fill Card */}
       <div
         style={{
           background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(217, 119, 6, 0.18) 100%)',
@@ -417,7 +417,7 @@ export const MeritDoctorMarketplaceScreen: React.FC<Props> = ({
               <span>~{doc.waitMins} {language === 'hi' ? 'मिनट इंतज़ार' : 'mins wait'}</span>
             </div>
 
-            {/* Zocdoc-Style Real-Time Time Slots Grid */}
+            {/* Real-Time Time Slots Grid */}
             <div>
               <div style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 700, marginBottom: '6px' }}>
                 {language === 'hi' ? 'उपलब्ध समय स्लॉट (1-क्लिक बुक):' : 'Available Time Slots (1-Click Book):'}

@@ -3668,7 +3668,7 @@ export const DocSearchLandingPage: React.FC = () => {
           />
         )}
 
-        {/* Merit-Based Doctor & Clinic Discovery Marketplace (Anti-Practo) */}
+        {/* Merit-Based Doctor & Clinic Discovery Marketplace */}
         {showMarketplaceModal && (
           <MeritDoctorMarketplaceModal
             isOpen={showMarketplaceModal}

@@ -5,15 +5,22 @@ import rateLimit from '@fastify/rate-limit';
 import { verifyJwt, type VerifiedTokenClaims } from '@docsearch/auth';
 import { env } from '../config/env.js';
 
+interface RateLimitPrincipal {
+  tenantId: string;
+  userId: string;
+}
+
+const verifiedRateLimitPrincipals = new WeakMap<FastifyRequest, RateLimitPrincipal | null>();
+
 function resolveVerifiedRateLimitPrincipal(
   request: FastifyRequest
-): { tenantId: string; userId: string } | null {
-  const cached = (request as any).__rlVerifiedPrincipal;
+): RateLimitPrincipal | null {
+  const cached = verifiedRateLimitPrincipals.get(request);
   if (cached !== undefined) return cached;
 
   if (request.session?.userId && request.session?.tenantId) {
-    const res = { tenantId: request.session.tenantId, userId: request.session.userId };
-    (request as any).__rlVerifiedPrincipal = res;
+    const res: RateLimitPrincipal = { tenantId: request.session.tenantId, userId: request.session.userId };
+    verifiedRateLimitPrincipals.set(request, res);
     return res;
   }
 
@@ -26,12 +33,12 @@ function resolveVerifiedRateLimitPrincipal(
           secret: process.env['JWT_SECRET'] || env.JWT_SECRET,
           expectedIssuer: env.JWT_ISSUER,
           expectedAudience: env.JWT_AUDIENCE
-        });
-        const userId = claims.sub || (claims as any).userId;
+        }) as VerifiedTokenClaims & { userId?: string };
+        const userId = claims.sub || claims.userId;
         const tenantId = claims.tenantId;
         if (userId && tenantId) {
-          const res = { tenantId: String(tenantId), userId: String(userId) };
-          (request as any).__rlVerifiedPrincipal = res;
+          const res: RateLimitPrincipal = { tenantId: String(tenantId), userId: String(userId) };
+          verifiedRateLimitPrincipals.set(request, res);
           return res;
         }
       } catch {
@@ -40,7 +47,7 @@ function resolveVerifiedRateLimitPrincipal(
     }
   }
 
-  (request as any).__rlVerifiedPrincipal = null;
+  verifiedRateLimitPrincipals.set(request, null);
   return null;
 }
 

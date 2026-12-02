@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
 import { getDatabase, sql } from '@docsearch/database';
+import { env } from '../../config/env.js';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 
 interface NhcxPreAuthRequest {
@@ -43,6 +44,15 @@ export const nhcxInsuranceRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/insurance/nhcx/pre-auth/initiate',
     { preHandler: [authenticate, requireRoles(...NHCX_AUTHORIZED_ROLES)] },
     async (request, reply) => {
+      if (env.NODE_ENV === 'production' && !env.HCX_AUTH_TOKEN && !env.ABDM_CLIENT_ID) {
+        return reply.status(503).send({
+          success: false,
+          error: {
+            code: 'GATEWAY_NOT_CONFIGURED',
+            message: 'National Health Claims Exchange (NHCX) live gateway credentials (HCX_AUTH_TOKEN or ABDM_CLIENT_ID) are not configured in production.'
+          }
+        });
+      }
       const tenantId = requireTenantId(request);
       const body = (request.body || {}) as NhcxPreAuthRequest;
       const db = getDatabase();
@@ -102,6 +112,15 @@ export const nhcxInsuranceRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/insurance/nhcx/claim/submit-discharge-bundle',
     { preHandler: [authenticate, requireRoles(...NHCX_AUTHORIZED_ROLES)] },
     async (request, reply) => {
+      if (env.NODE_ENV === 'production' && !env.HCX_AUTH_TOKEN && !env.ABDM_CLIENT_ID) {
+        return reply.status(503).send({
+          success: false,
+          error: {
+            code: 'GATEWAY_NOT_CONFIGURED',
+            message: 'National Health Claims Exchange (NHCX) live gateway credentials (HCX_AUTH_TOKEN or ABDM_CLIENT_ID) are not configured in production.'
+          }
+        });
+      }
       const tenantId = requireTenantId(request);
       const body = (request.body || {}) as NhcxDischargeClaimRequest;
       const db = getDatabase();

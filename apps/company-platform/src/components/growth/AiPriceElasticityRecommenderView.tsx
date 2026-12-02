@@ -223,8 +223,8 @@ export const AiPriceElasticityRecommenderView: React.FC = () => {
       pricingStrategy: 'MATCH'
     },
     {
-      competitorName: 'Practo',
-      planName: 'Practo Plus Tele-Pass',
+      competitorName: 'Leading Commercial Aggregator',
+      planName: 'Commercial Tele-Pass',
       priceInr: 999,
       featuresSummary: 'Unlimited chat with general physician',
       docSearchAdvantage: 'Super-specialist video consultations (Neuro, Cardio) at ₹599/₹799 vs General GP only',

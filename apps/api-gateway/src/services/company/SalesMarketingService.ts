@@ -42,15 +42,16 @@ export class SalesMarketingService {
     const effectiveSession: SessionContext =
       session && session.tenantId
         ? session
-        : ({
+        : {
             tenantId: '00000000-0000-4000-8000-000000000000',
             userId: '00000000-0000-4000-8000-000000000000',
+            actorEmail: 'public-intake@docsearch.system',
             isSuperAdmin: true,
             roles: ['SYSTEM_PUBLIC_INTAKE'] as any,
             permissions: [],
             dataScope: 'global',
             sessionId: 'public-lead-intake'
-          } as SessionContext);
+          };
     return withSecurityContext(getDatabase(), effectiveSession, async (tx) => {
       return salesMarketingRepository.createLead(leadData, tx);
     });

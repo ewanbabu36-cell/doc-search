@@ -2444,6 +2444,26 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     GLOBAL_DEMO_REQUESTS.unshift(demoLead);
 
+    const db = getDatabase();
+    if (db) {
+      db.insert(platformSettings)
+        .values({
+          key: 'public_demo_requests:v1',
+          value: GLOBAL_DEMO_REQUESTS,
+          updatedBy: 'auth.routes',
+          updatedAt: new Date()
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: {
+            value: GLOBAL_DEMO_REQUESTS,
+            updatedBy: 'auth.routes',
+            updatedAt: new Date()
+          }
+        })
+        .catch(() => {});
+    }
+
     return reply.status(201).send({
       success: true,
       message: 'VIP Demo walkthrough requested successfully.',
@@ -2458,8 +2478,24 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (_request, reply) => {
-    return reply.status(200).send({ success: true, data: GLOBAL_DEMO_REQUESTS });
-  });
+      if (GLOBAL_DEMO_REQUESTS.length === 0) {
+        const db = getDatabase();
+        if (db) {
+          try {
+            const [row] = await db
+              .select()
+              .from(platformSettings)
+              .where(eq(platformSettings.key, 'public_demo_requests:v1'))
+              .limit(1);
+            if (row && Array.isArray(row.value)) {
+              GLOBAL_DEMO_REQUESTS.push(...(row.value as any[]));
+            }
+          } catch {}
+        }
+      }
+      return reply.status(200).send({ success: true, data: GLOBAL_DEMO_REQUESTS });
+    }
+  );
 };
 
 // Durable PostgreSQL Partner Onboarding State (Day-0: Zero fake partners)

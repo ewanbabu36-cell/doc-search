@@ -31,7 +31,7 @@ export interface PartnerLicenseItem {
   licenseKey: string;
   monthlyRate: number;
   yearlyRate: number;
-  marketCompetitorPriceMonthly: number; // Practo: ₹2,499, DocSearch: ₹499
+  marketCompetitorPriceMonthly: number; // Aggregator: ₹2,499, DocSearch: ₹499
   startDate: string;
   expiryDate: string;
   gracePeriodEnd?: string | undefined;
@@ -194,7 +194,7 @@ export const MonetizationEngineView: React.FC = () => {
 
     const arr = mrr * 12;
 
-    // Doctor savings delivered vs competitors (e.g. Practo/Kareo at ₹20k+/yr)
+    // Doctor savings delivered vs legacy commercial aggregators
     const competitorTotalAnnual = licenses.reduce((sum, l) => sum + l.marketCompetitorPriceMonthly * 12, 0);
     const totalDoctorSavings = Math.max(0, competitorTotalAnnual - arr);
 
@@ -466,7 +466,7 @@ export const MonetizationEngineView: React.FC = () => {
             ₹{metrics.totalDoctorSavings.toLocaleString('en-IN')}
           </div>
           <div style={{ fontSize: '0.75rem', color: '#fcd34d' }}>
-            vs Practo / Kareo / Tata 1mg Monopoly
+            vs Legacy Proprietary Aggregators
           </div>
         </Card>
 

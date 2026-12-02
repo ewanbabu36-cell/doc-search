@@ -6,6 +6,7 @@ import {
   getDatabase,
   companyAuditTraces,
   partnerProfiles,
+  platformSettings,
   eq
 } from '@docsearch/database';
 import { type SessionContext } from '@docsearch/auth';
@@ -16,6 +17,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CONFIG_FILE = path.resolve(__dirname, '../../../data/company_financial_config.json');
 const PAYMENTS_FILE = path.resolve(__dirname, '../../../data/partner_subscription_payments.json');
+
+const CONFIG_SETTING_KEY = 'company_financial_config:v1';
+const PAYMENTS_SETTING_KEY = 'partner_subscription_payments:v1';
 
 export interface CompanyCorporateFinancialConfig {
   legalEntityName: string;
@@ -169,30 +173,114 @@ export class CompanyFinancialService {
 
   private ensureInitialized() {
     try {
+      const db = getDatabase();
+      if (db) {
+        db.select()
+          .from(platformSettings)
+          .where(eq(platformSettings.key, CONFIG_SETTING_KEY))
+          .limit(1)
+          .then(([row]) => {
+            if (row && row.value) this.configCache = row.value as CompanyCorporateFinancialConfig;
+          })
+          .catch(() => {});
+        db.select()
+          .from(platformSettings)
+          .where(eq(platformSettings.key, PAYMENTS_SETTING_KEY))
+          .limit(1)
+          .then(([row]) => {
+            if (row && Array.isArray(row.value)) this.paymentsCache = row.value as PartnerSubscriptionPaymentProof[];
+          })
+          .catch(() => {});
+      }
+    } catch {}
+
+    try {
       const dataDir = path.dirname(CONFIG_FILE);
       if (!fs.existsSync(dataDir)) {
         fs.mkdirSync(dataDir, { recursive: true });
       }
 
-      if (!fs.existsSync(CONFIG_FILE)) {
-        fs.writeFileSync(CONFIG_FILE, JSON.stringify(DEFAULT_CONFIG, null, 2), 'utf-8');
-        this.configCache = { ...DEFAULT_CONFIG };
-      } else {
-        const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
-        this.configCache = JSON.parse(raw);
+      if (!this.configCache) {
+        if (!fs.existsSync(CONFIG_FILE)) {
+          this.configCache = { ...DEFAULT_CONFIG };
+          this.saveConfig(this.configCache);
+        } else {
+          const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
+          this.configCache = JSON.parse(raw);
+        }
       }
 
-      if (!fs.existsSync(PAYMENTS_FILE)) {
-        fs.writeFileSync(PAYMENTS_FILE, JSON.stringify([], null, 2), 'utf-8');
-        this.paymentsCache = [];
-      } else {
-        const raw = fs.readFileSync(PAYMENTS_FILE, 'utf-8');
-        this.paymentsCache = JSON.parse(raw);
+      if (!this.paymentsCache) {
+        if (!fs.existsSync(PAYMENTS_FILE)) {
+          this.paymentsCache = [];
+          this.savePayments(this.paymentsCache);
+        } else {
+          const raw = fs.readFileSync(PAYMENTS_FILE, 'utf-8');
+          this.paymentsCache = JSON.parse(raw);
+        }
       }
     } catch (err) {
       console.error('[CompanyFinancialService] Failed to initialize storage:', err);
-      this.configCache = { ...DEFAULT_CONFIG };
-      this.paymentsCache = [];
+      if (!this.configCache) this.configCache = { ...DEFAULT_CONFIG };
+      if (!this.paymentsCache) this.paymentsCache = [];
+    }
+  }
+
+  private saveConfig(config: CompanyCorporateFinancialConfig): void {
+    this.configCache = config;
+    try {
+      const dataDir = path.dirname(CONFIG_FILE);
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8');
+    } catch {}
+
+    const db = getDatabase();
+    if (db) {
+      db.insert(platformSettings)
+        .values({
+          key: CONFIG_SETTING_KEY,
+          value: config,
+          updatedBy: config.updatedBy || 'company-financial-service',
+          updatedAt: new Date()
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: {
+            value: config,
+            updatedBy: config.updatedBy || 'company-financial-service',
+            updatedAt: new Date()
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  private savePayments(payments: PartnerSubscriptionPaymentProof[]): void {
+    this.paymentsCache = payments;
+    try {
+      const dataDir = path.dirname(PAYMENTS_FILE);
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(payments, null, 2), 'utf-8');
+    } catch {}
+
+    const db = getDatabase();
+    if (db) {
+      db.insert(platformSettings)
+        .values({
+          key: PAYMENTS_SETTING_KEY,
+          value: payments,
+          updatedBy: 'company-financial-service',
+          updatedAt: new Date()
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: {
+            value: payments,
+            updatedBy: 'company-financial-service',
+            updatedAt: new Date()
+          }
+        })
+        .catch(() => {});
     }
   }
 
@@ -298,8 +386,7 @@ export class CompanyFinancialService {
         status: 'PENDING'
       };
       current.pendingChange = pending;
-      fs.writeFileSync(CONFIG_FILE, JSON.stringify(current, null, 2), 'utf-8');
-      this.configCache = current;
+      this.saveConfig(current);
       return current;
     }
 
@@ -310,8 +397,7 @@ export class CompanyFinancialService {
       updatedBy: session.actorEmail || session.userId || 'HQ_ADMIN'
     };
 
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf-8');
-    this.configCache = merged;
+    this.saveConfig(merged);
 
     // Audit log in database
     try {
@@ -389,7 +475,7 @@ export class CompanyFinancialService {
     }
 
     this.paymentsCache!.unshift(proof);
-    fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(this.paymentsCache, null, 2), 'utf-8');
+    this.savePayments(this.paymentsCache!);
 
     return proof;
   }
@@ -501,7 +587,7 @@ export class CompanyFinancialService {
     }
 
     this.paymentsCache![proofIndex] = updatedProof;
-    fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(this.paymentsCache, null, 2), 'utf-8');
+    this.savePayments(this.paymentsCache!);
 
     return updatedProof;
   }
@@ -545,8 +631,7 @@ export class CompanyFinancialService {
     config.pennyDropVerifiedAt = verifiedAt;
     config.pennyDropRrn = bankRrn;
 
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8');
-    this.configCache = config;
+    this.saveConfig(config);
 
     return {
       success: true,
@@ -588,8 +673,7 @@ export class CompanyFinancialService {
         reviewedBy: session.actorEmail || 'CHECKER',
         reviewedAt: new Date().toISOString()
       };
-      fs.writeFileSync(CONFIG_FILE, JSON.stringify(current, null, 2), 'utf-8');
-      this.configCache = current;
+      this.saveConfig(current);
       return current;
     }
 
@@ -602,8 +686,7 @@ export class CompanyFinancialService {
       pendingChange: undefined
     };
 
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf-8');
-    this.configCache = merged;
+    this.saveConfig(merged);
     return merged;
   }
 

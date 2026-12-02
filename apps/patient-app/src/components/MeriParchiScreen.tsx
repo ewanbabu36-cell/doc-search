@@ -150,7 +150,7 @@ export const MeriParchiScreen: React.FC<Props> = ({ language, onBack }) => {
         </button>
       </div>
 
-      {/* Hero AI Kagaz Scanner Card (Eka Care Killer) */}
+      {/* Hero AI Kagaz Scanner Card */}
       <div
         onClick={() => setIsScannerOpen(true)}
         style={{
@@ -396,7 +396,7 @@ export const MeriParchiScreen: React.FC<Props> = ({ language, onBack }) => {
         </div>
       )}
 
-      {/* TAB 2: AI Digitized Scanned Paper Parchis (Eka Care Killer) */}
+      {/* TAB 2: AI Digitized Scanned Paper Parchis */}
       {activeTab === 'SCANNED' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {scannedParchis.length === 0 && (
@@ -743,7 +743,7 @@ export const MeriParchiScreen: React.FC<Props> = ({ language, onBack }) => {
         </div>
       )}
 
-      {/* Eka Care Killer: Paper Parchi Scanner Modal */}
+      {/* Paper Parchi Scanner Modal */}
       <PaperParchiScannerModal
         isOpen={isScannerOpen}
         onClose={() => setIsScannerOpen(false)}

@@ -138,7 +138,13 @@ export default defineConfig({
           if (id.includes('/apps/partner-platform/src/components/security/')) {
             return 'chunk-security-widgets';
           }
-          // 7. Split domain client APIs cleanly instead of monolithic core-services bundle
+          // 7. Split large clinical static catalogs and domain client APIs
+          if (id.includes('indian-pharmacy-formulary') || id.includes('clinical-test-library') || id.includes('clinical-diagnostic-icd10-catalog')) {
+            return 'chunk-clinical-catalogs';
+          }
+          if (id.includes('/apps/partner-platform/src/components/PartnerPlatformShell') || id.includes('/apps/partner-platform/src/components/LoginModal') || id.includes('/apps/partner-platform/src/components/OnboardingWizard')) {
+            return 'chunk-partner-shell';
+          }
           if (id.includes('/apps/partner-platform/src/services/api-client') || id.includes('/apps/partner-platform/src/utils/partnerRolePermissions')) {
             return 'chunk-partner-api-core';
           }

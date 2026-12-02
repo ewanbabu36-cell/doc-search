@@ -32,13 +32,25 @@ export default defineConfig({
   build: {
     outDir: 'dist/bundle',
     emptyOutDir: false,
-    chunkSizeWarningLimit: 3000,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       external: [/^@capacitor\/.*/],
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/scheduler')) {
             return 'vendor-react';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'vendor-icons';
+          }
+          if (id.includes('/packages/ui-kit/')) {
+            return 'vendor-ui-kit';
+          }
+          if (id.includes('/packages/shared-core/') || id.includes('/packages/api-contracts/')) {
+            return 'vendor-core-contracts';
+          }
+          if (id.includes('node_modules')) {
+            return 'vendor';
           }
         }
       }

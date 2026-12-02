@@ -185,7 +185,7 @@ export const DocSearchPlusSubscriptionModal: React.FC<Props> = ({
                 DocSearch Plus™
               </div>
               <div style={{ fontSize: '0.75rem', color: '#CBD5E1' }}>
-                {language === 'hi' ? 'परिवार स्वास्थ्य सुरक्षा सदस्यता (Better than Practo Plus)' : 'Family Healthcare Pass (100% Zero-Downtime)'}
+                {language === 'hi' ? 'परिवार स्वास्थ्य सुरक्षा सदस्यता (Comprehensive Care Pass)' : 'Family Healthcare Pass (100% Zero-Downtime)'}
               </div>
             </div>
           </div>

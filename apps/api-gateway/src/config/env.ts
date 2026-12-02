@@ -134,6 +134,10 @@ if (env.NODE_ENV === 'production') {
     fatalErrors.push('FATAL: Production requires an external DATABASE_URL and cannot connect to unconfigured localhost without ALLOW_LOCALHOST_DB_IN_PROD.');
   }
 
+  if (!env.DATABASE_SSL && !process.env['ALLOW_INSECURE_DB_IN_PROD']) {
+    fatalErrors.push('FATAL: Production database connection must enforce SSL (DATABASE_SSL=true) unless explicitly bypassed via ALLOW_INSECURE_DB_IN_PROD=true.');
+  }
+
   if (fatalErrors.length > 0) {
     console.error('================================================================================');
     console.error('CRITICAL PRODUCTION SECURITY CONFIGURATION FAILURE (FAIL-CLOSED):');
@@ -174,6 +178,20 @@ export function getExternalReadinessReport() {
     isNonPlaceholder(e['META_WA_ACCESS_TOKEN'] || env.META_WA_ACCESS_TOKEN, ['your_meta_whatsapp_token']) &&
     isNonPlaceholder(e['META_WA_PHONE_NUMBER_ID'] || env.META_WA_PHONE_NUMBER_ID, ['your_phone_number_id']);
   const hcxConfigured = isNonPlaceholder(e['HCX_AUTH_TOKEN'] || env.HCX_AUTH_TOKEN);
+  const s3BackupConfigured = isNonPlaceholder(e['S3_BUCKET_NAME']) &&
+    isNonPlaceholder(e['BACKUP_ENCRYPTION_KEY']);
+  const firebaseNativeConfigured = (() => {
+    try {
+      // Check native Firebase config files if running in environment where fs is available
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const gServices = path.resolve(process.cwd(), 'google-services.json');
+      const gPlist = path.resolve(process.cwd(), 'GoogleService-Info.plist');
+      return fs.existsSync(gServices) || fs.existsSync(gPlist);
+    } catch {
+      return false;
+    }
+  })();
 
   const channels = [
     gmailConfigured,
@@ -289,6 +307,16 @@ export function getExternalReadinessReport() {
       vpaConfigured: isNonPlaceholder(e['UPI_VPA'] || env.UPI_VPA, ['docsearch.hospital@icici']),
       merchantName: env.UPI_MERCHANT_NAME,
       soundboxConfigured: isNonPlaceholder(e['UPI_SOUNDBOX_WEBHOOK_SECRET'] || env.UPI_SOUNDBOX_WEBHOOK_SECRET, ['docsearch_soundbox_secret_default'])
+    },
+    s3Backup: {
+      status: s3BackupConfigured ? 'CONFIGURED' : 'BLOCKED_MISSING_CREDENTIALS',
+      configured: s3BackupConfigured,
+      bucket: e['S3_BUCKET_NAME'] || null,
+      requiredVars: ['S3_BUCKET_NAME', 'BACKUP_ENCRYPTION_KEY']
+    },
+    firebaseNative: {
+      status: firebaseNativeConfigured ? 'CONFIGURED_FILE_FOUND' : 'AWAITING_GOOGLE_SERVICES_FILE',
+      configured: firebaseNativeConfigured
     }
   };
 }

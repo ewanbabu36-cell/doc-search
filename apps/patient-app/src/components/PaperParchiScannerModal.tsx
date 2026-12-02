@@ -206,7 +206,7 @@ export const PaperParchiScannerModal: React.FC<PaperParchiScannerModalProps> = (
                 {language === 'hi' ? 'कागज़ पर्ची व रिपोर्ट स्कैनर' : 'Paper Record Scanner'}
               </div>
               <div style={{ fontSize: '0.6875rem', color: '#38BDF8', fontWeight: 700 }}>
-                Eka Care Killer • AI Kagaz Digitize
+                Smart AI Kagaz Digitize
               </div>
             </div>
           </div>

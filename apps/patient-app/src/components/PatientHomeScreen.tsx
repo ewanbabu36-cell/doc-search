@@ -680,7 +680,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         </span>
       </div>
 
-      {/* 5b. Eka Care Killer: 1-Click Scan Old Paper Parchi Banner */}
+      {/* 5b. 1-Click Scan Old Paper Parchi Banner */}
       <div
         onClick={() => setShowPaperScanner(true)}
         style={{
@@ -728,7 +728,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         />
       </div>
 
-      {/* 5c. Practo Killer: Verified Doctor Marketplace Banner */}
+      {/* 5c. Verified Doctor Marketplace Banner */}
       <div
         onClick={() => onNavigate('MARKETPLACE')}
         style={{
@@ -760,7 +760,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         </span>
       </div>
 
-      {/* 5d. Practo Plus Killer: DocSearch Plus Family Membership Pass Banner */}
+      {/* 5d. DocSearch Plus Family Membership Pass Banner */}
       <div
         onClick={() => setShowPlusModal(true)}
         style={{
@@ -792,7 +792,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         </span>
       </div>
 
-      {/* 5e. Zocdoc Killer: Paperless Pre-Arrival Digital Intake & Insurance Card OCR Banner */}
+      {/* 5e. Paperless Pre-Arrival Digital Intake & Insurance Card OCR Banner */}
       <div
         onClick={() => setShowIntakeModal(true)}
         style={{
@@ -1014,7 +1014,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         />
       )}
 
-      {/* Eka Care Killer: Paper Parchi Scanner Modal */}
+      {/* Paper Parchi Scanner Modal */}
       <PaperParchiScannerModal
         isOpen={showPaperScanner}
         onClose={() => setShowPaperScanner(false)}
@@ -1024,7 +1024,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         }}
       />
 
-      {/* Practo Plus Killer: DocSearch Plus Subscription Modal */}
+      {/* DocSearch Plus Subscription Modal */}
       <DocSearchPlusSubscriptionModal
         language={language}
         patient={patient}
@@ -1033,7 +1033,7 @@ export const PatientHomeScreen: React.FC<Props> = ({
         onPlanActivated={(p) => onSelectPatient(p)}
       />
 
-      {/* Zocdoc Killer: Paperless Pre-Arrival Digital Intake Modal */}
+      {/* Paperless Pre-Arrival Digital Intake Modal */}
       <PaperlessPreArrivalIntakeModal
         isOpen={showIntakeModal}
         onClose={() => setShowIntakeModal(false)}

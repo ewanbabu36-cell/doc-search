@@ -25,7 +25,7 @@ export default defineConfig({
     emptyOutDir: false,
     cssCodeSplit: true,
     assetsInlineLimit: 4096,
-    chunkSizeWarningLimit: 2500,
+    chunkSizeWarningLimit: 600,
     minify: 'esbuild',
     rollupOptions: {
       output: {
@@ -42,8 +42,23 @@ export default defineConfig({
           if (id.includes('/packages/shared-core/') || id.includes('/packages/api-contracts/')) {
             return 'vendor-core-contracts';
           }
+          if (id.includes('/components/crm/PartnerListView')) {
+            return 'chunk-crm-partner-list';
+          }
+          if (id.includes('/components/crm/PartnerVerificationConsole')) {
+            return 'chunk-crm-verification';
+          }
+          if (id.includes('/components/crm/PathologyPartnerOnboardingWizard')) {
+            return 'chunk-crm-pathology-onboarding';
+          }
+          if (id.includes('/components/crm/CommercialPipelineCockpitView')) {
+            return 'chunk-crm-commercial-pipeline';
+          }
           if (id.includes('/components/company-admin/')) {
             return 'chunk-company-admin';
+          }
+          if (id.includes('/components/monetization/') || id.includes('/components/growth/')) {
+            return 'chunk-monetization-growth';
           }
           if (id.includes('/components/executive/')) {
             return 'chunk-executive-consoles';
@@ -53,9 +68,6 @@ export default defineConfig({
           }
           if (id.includes('/components/compliance/') || id.includes('/components/security/')) {
             return 'chunk-compliance-security';
-          }
-          if (id.includes('/components/crm/')) {
-            return 'chunk-partner-crm';
           }
           if (id.includes('node_modules')) {
             return 'vendor';

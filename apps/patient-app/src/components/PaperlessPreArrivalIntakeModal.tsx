@@ -178,7 +178,7 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#F8FAFC' }}>
-                  Zocdoc-Style Paperless Digital Intake
+                  Paperless Digital Intake
                 </h3>
                 <span style={{ fontSize: '0.6875rem', backgroundColor: '#0284C7', color: '#FFF', padding: '2px 8px', borderRadius: '12px', fontWeight: 700 }}>
                   0-Wait Arrival

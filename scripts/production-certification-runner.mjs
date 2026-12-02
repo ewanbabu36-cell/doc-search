@@ -83,7 +83,15 @@ function runCommand(name, cmd, args) {
   const passed = proc.status === 0 && parsed.failed === 0;
 
   console.log(`  Result: ${passed ? '✅ PASS' : '❌ FAIL'} (${durationMs}ms) [passed=${parsed.passed}/${parsed.total}, failed=${parsed.failed}]`);
-  return { passed, durationMs, exitCode: proc.status, ...parsed };
+  return {
+    passed,
+    durationMs,
+    exitCode: proc.status,
+    totalTests: parsed.total,
+    passedTests: parsed.passed,
+    failedTests: parsed.failed,
+    skippedTests: parsed.skipped
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -94,9 +102,9 @@ const unitRes = runCommand('1. Unit Test Certification', 'node', [
   'packages/auth/test/security-wave1.test.mjs',
   'packages/database/test/migration-integrity.test.mjs'
 ]);
-const unitTotal = unitRes.total || (unitRes.passed ? 1 : 1);
-const unitPassed = unitRes.total ? unitRes.passed : (unitRes.passed === true ? 1 : 0);
-const unitFailed = unitRes.total ? unitRes.failed : (unitRes.passed === true ? 0 : 1);
+const unitTotal = unitRes.totalTests || 1;
+const unitPassed = unitRes.totalTests ? unitRes.passedTests : (unitRes.passed ? 1 : 0);
+const unitFailed = unitRes.totalTests ? unitRes.failedTests : (unitRes.passed ? 0 : 1);
 results.stages.unit = {
   status: unitRes.passed ? 'PASS' : 'FAIL',
   durationMs: unitRes.durationMs,
@@ -123,9 +131,9 @@ const integrationRes = runCommand('2. Integration Test Certification', 'node', [
   'apps/api-gateway/test/pharmacy-management-vertical-slice.test.mjs',
   'apps/api-gateway/test/lab-diagnostics-vertical-slice.test.mjs'
 ]);
-const intTotal = integrationRes.total || 1;
-const intPassed = integrationRes.total ? integrationRes.passed : (integrationRes.passed === true ? 1 : 0);
-const intFailed = integrationRes.total ? integrationRes.failed : (integrationRes.passed === true ? 0 : 1);
+const intTotal = integrationRes.totalTests || 1;
+const intPassed = integrationRes.totalTests ? integrationRes.passedTests : (integrationRes.passed ? 1 : 0);
+const intFailed = integrationRes.totalTests ? integrationRes.failedTests : (integrationRes.passed ? 0 : 1);
 results.stages.integration = {
   status: integrationRes.passed ? 'PASS' : 'FAIL',
   durationMs: integrationRes.durationMs,
@@ -197,9 +205,9 @@ const securityRes = runCommand('4. Security Test Certification', 'node', [
   'apps/api-gateway/test/ai-foundation-security.test.mjs',
   'apps/api-gateway/test/ai-role-security.test.mjs'
 ]);
-const secTotal = securityRes.total || 1;
-const secPassed = securityRes.total ? securityRes.passed : (securityRes.passed === true ? 1 : 0);
-const secFailed = securityRes.total ? securityRes.failed : (securityRes.passed === true ? 0 : 1);
+const secTotal = securityRes.totalTests || 1;
+const secPassed = securityRes.totalTests ? securityRes.passedTests : (securityRes.passed ? 1 : 0);
+const secFailed = securityRes.totalTests ? securityRes.failedTests : (securityRes.passed ? 0 : 1);
 results.stages.security = {
   status: securityRes.passed ? 'PASS' : 'FAIL',
   durationMs: securityRes.durationMs,
@@ -309,9 +317,9 @@ const regressionRes = runCommand('7. Full Regression Suite (Phase 4 68-test suit
   'apps/api-gateway/test/clinical-workflow-journey.test.mjs',
   'apps/api-gateway/test/clinical-to-cash-persistence.test.mjs'
 ]);
-const regTotal = regressionRes.total || 1;
-const regPassed = regressionRes.total ? regressionRes.passed : (regressionRes.passed === true ? 1 : 0);
-const regFailed = regressionRes.total ? regressionRes.failed : (regressionRes.passed === true ? 0 : 1);
+const regTotal = regressionRes.totalTests || 1;
+const regPassed = regressionRes.totalTests ? regressionRes.passedTests : (regressionRes.passed ? 1 : 0);
+const regFailed = regressionRes.totalTests ? regressionRes.failedTests : (regressionRes.passed ? 0 : 1);
 results.stages.regression = {
   status: regressionRes.passed ? 'PASS' : 'FAIL',
   durationMs: regressionRes.durationMs,

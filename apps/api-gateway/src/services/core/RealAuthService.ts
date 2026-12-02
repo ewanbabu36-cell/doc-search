@@ -9,6 +9,7 @@ import {
   operationalStaff,
   tenants,
   branches,
+  platformSettings,
   eq,
   or
 } from '@docsearch/database';
@@ -1618,6 +1619,27 @@ export class RealAuthService {
       }
     }
 
+    // Persist to database for multi-node / restart survivability
+    const db = getDatabase();
+    if (db) {
+      db.insert(platformSettings)
+        .values({
+          key: 'password_reset_tokens:v1',
+          value: Array.from(this.passwordResetTokens.entries()),
+          updatedBy: 'real-auth-service',
+          updatedAt: new Date()
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: {
+            value: Array.from(this.passwordResetTokens.entries()),
+            updatedBy: 'real-auth-service',
+            updatedAt: new Date()
+          }
+        })
+        .catch(() => {});
+    }
+
     return { token: rawToken, dispatched: true };
   }
 
@@ -1630,7 +1652,28 @@ export class RealAuthService {
     }
 
     const tokenHash = crypto.createHash('sha256').update(token.trim()).digest('hex');
-    const entry = this.passwordResetTokens.get(tokenHash);
+    let entry = this.passwordResetTokens.get(tokenHash);
+
+    // If memory cache is empty, check database
+    if (!entry) {
+      const db = getDatabase();
+      if (db) {
+        try {
+          const [row] = await db
+            .select()
+            .from(platformSettings)
+            .where(eq(platformSettings.key, 'password_reset_tokens:v1'))
+            .limit(1);
+          if (row && Array.isArray(row.value)) {
+            for (const [h, t] of row.value as Array<[string, { email: string; tokenHash: string; expiresAt: number }]>) {
+              if (h && t) this.passwordResetTokens.set(h, t);
+            }
+            entry = this.passwordResetTokens.get(tokenHash);
+          }
+        } catch {}
+      }
+    }
+
     if (!entry || entry.expiresAt < Date.now()) {
       if (entry) this.passwordResetTokens.delete(tokenHash);
       throw new Error('Invalid or expired password reset token');
@@ -1638,6 +1681,25 @@ export class RealAuthService {
 
     // Invalidate immediately (single-use)
     this.passwordResetTokens.delete(tokenHash);
+    const dbInst = getDatabase();
+    if (dbInst) {
+      dbInst.insert(platformSettings)
+        .values({
+          key: 'password_reset_tokens:v1',
+          value: Array.from(this.passwordResetTokens.entries()),
+          updatedBy: 'real-auth-service',
+          updatedAt: new Date()
+        })
+        .onConflictDoUpdate({
+          target: platformSettings.key,
+          set: {
+            value: Array.from(this.passwordResetTokens.entries()),
+            updatedBy: 'real-auth-service',
+            updatedAt: new Date()
+          }
+        })
+        .catch(() => {});
+    }
 
     const emailNorm = entry.email;
     let user = this.userCache.get(emailNorm);

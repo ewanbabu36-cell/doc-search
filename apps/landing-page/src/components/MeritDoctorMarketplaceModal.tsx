@@ -272,7 +272,7 @@ export const MeritDoctorMarketplaceModal: React.FC<MeritDoctorMarketplaceModalPr
           }}
         >
           <span>
-            ⚡ <strong>The Anti-Practo Promise:</strong> Doctors cannot pay to rank higher. Every profile is certified via NMC/State Medical Council & ABDM M1/M2/M3.
+            ⚡ <strong>The Open Healthcare Promise:</strong> Doctors cannot pay to rank higher. Every profile is certified via NMC/State Medical Council & ABDM M1/M2/M3.
           </span>
           <span style={{ fontWeight: 700, color: '#38BDF8' }}>
             🇮🇳 Ayushman Bharat Digital Mission (ABDM) Linked
@@ -410,7 +410,7 @@ export const MeritDoctorMarketplaceModal: React.FC<MeritDoctorMarketplaceModalPr
             <span style={{ fontSize: '1.4rem' }}>⚡</span>
             <div>
               <div style={{ fontSize: '0.8125rem', fontWeight: 900, color: '#FCD34D' }}>
-                Zocdoc-Style 'Bookings Boost' Priority Slot Available
+                'Bookings Boost' Priority Slot Available
               </div>
               <div style={{ fontSize: '0.72rem', color: '#FDE68A' }}>
                 Dr. Ananya Roy • 11:30 AM slot just opened due to early patient reschedule
@@ -559,7 +559,7 @@ export const MeritDoctorMarketplaceModal: React.FC<MeritDoctorMarketplaceModalPr
                     🟢 Live Queue: {doc.liveQueueAhead} ahead (~{doc.estimatedWaitMinutes}m wait)
                   </div>
 
-                  {/* Zocdoc-Style Real-Time Time Slots Grid */}
+                  {/* Real-Time Time Slots Grid */}
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                     <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 600 }}>Available Time Slots:</span>
                     <div style={{ display: 'flex', gap: '4px' }}>

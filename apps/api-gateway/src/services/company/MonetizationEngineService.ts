@@ -1,6 +1,9 @@
 import { createLogger, AppError, ErrorCode } from '@docsearch/shared-core';
+import { getDatabase, platformSettings, eq } from '@docsearch/database';
 
 const logger = createLogger('monetization-engine-service');
+const CONFIG_KEY = 'monetization_global_config:v1';
+const LICENSES_KEY = 'monetization_partner_licenses:v1';
 
 export type BillingCycle = 'MONTHLY' | 'YEARLY' | 'LIFETIME_FREE';
 export type LicenseStatus = 'ACTIVE' | 'EXPIRING_SOON' | 'GRACE_PERIOD' | 'EXPIRED' | 'LIFETIME_FREE' | 'SUSPENDED';
@@ -18,7 +21,7 @@ export interface PartnerLicenseRecord {
   licenseKey: string;
   monthlyRate: number;
   yearlyRate: number;
-  marketCompetitorPriceMonthly: number; // e.g. Practo: ₹2,499, DocSearch: ₹499
+  marketCompetitorPriceMonthly: number; // e.g. Industry average: ₹2,499, DocSearch: ₹499
   startDate: string;
   expiryDate: string;
   gracePeriodEnd?: string | undefined;
@@ -46,7 +49,7 @@ export type GlobalMonetizationConfigUpdates = {
   [K in keyof GlobalMonetizationConfig]?: GlobalMonetizationConfig[K] | undefined;
 };
 
-// In-memory persistent master registry
+// In-memory cache synchronized with PostgreSQL
 let globalConfig: GlobalMonetizationConfig = {
   globalFreeModeEnabled: true,
   globalFreeModeTitle: 'DocSearch 100% Lifetime Free Healthcare Operating System',
@@ -66,87 +69,94 @@ let globalConfig: GlobalMonetizationConfig = {
   earlyBirdGrandfatheringPercent: 50
 };
 
-// Seed initial partner licenses
-const partnerLicenses = new Map<string, PartnerLicenseRecord>([
-  [
-    'PARTNER-001',
-    {
-      id: 'LIC-2026-001',
-      partnerId: 'PARTNER-001',
-      partnerName: 'Metropolitan Multispecialty Hospital',
-      contactEmail: 'admin@metrohospital.org',
-      contactPhone: '+91 98765 43210',
-      country: 'IN',
-      currency: 'INR',
-      tier: 'HOSPITAL_ENTERPRISE',
-      billingCycle: 'LIFETIME_FREE',
-      licenseKey: 'DS-METRO-ENT-2026-FREE-001',
-      monthlyRate: 0,
-      yearlyRate: 0,
-      marketCompetitorPriceMonthly: 15000,
-      startDate: '2026-01-01T00:00:00.000Z',
-      expiryDate: '2099-12-31T23:59:59.000Z',
-      status: 'LIFETIME_FREE',
-      autoRenew: true,
-      earlyAdopterDiscountPercent: 100,
-      unlimitedFreeGrantedBy: 'Founder (Meraj Sharif)',
-      notes: 'Global Launch Alpha Anchor Partner',
-      updatedAt: new Date().toISOString()
-    }
-  ],
-  [
-    'PARTNER-002',
-    {
-      id: 'LIC-2026-002',
-      partnerId: 'PARTNER-002',
-      partnerName: 'Dr. Amitabh Verma Cardiology Clinic',
-      contactEmail: 'dr.verma@cardiohealth.in',
-      contactPhone: '+91 98111 22334',
-      country: 'IN',
-      currency: 'INR',
-      tier: 'SOLO_CLINIC_PRO',
-      billingCycle: 'MONTHLY',
-      licenseKey: 'DS-SOLO-2026-VERMA-992',
-      monthlyRate: 499,
-      yearlyRate: 4999,
-      marketCompetitorPriceMonthly: 2499,
-      startDate: '2026-10-01T00:00:00.000Z',
-      expiryDate: '2026-11-15T00:00:00.000Z',
-      status: 'EXPIRING_SOON',
-      autoRenew: false,
-      earlyAdopterDiscountPercent: 50,
-      notes: 'Solo Practice OPD & RapidRx',
-      updatedAt: new Date().toISOString()
-    }
-  ],
-  [
-    'PARTNER-003',
-    {
-      id: 'LIC-2026-003',
-      partnerId: 'PARTNER-003',
-      partnerName: 'Dubai Marina International Polyclinic',
-      contactEmail: 'ops@marinaclinic.ae',
-      contactPhone: '+971 50 123 4567',
-      country: 'AE',
-      currency: 'AED',
-      tier: 'POLYCLINIC_GROWTH',
-      billingCycle: 'YEARLY',
-      licenseKey: 'DS-GLOBAL-DXB-POLY-770',
-      monthlyRate: 99,
-      yearlyRate: 999,
-      marketCompetitorPriceMonthly: 750,
-      startDate: '2026-06-01T00:00:00.000Z',
-      expiryDate: '2027-05-31T00:00:00.000Z',
-      status: 'ACTIVE',
-      autoRenew: true,
-      earlyAdopterDiscountPercent: 40,
-      notes: 'International Pilot (UAE)',
-      updatedAt: new Date().toISOString()
-    }
-  ]
-]);
+const partnerLicenses = new Map<string, PartnerLicenseRecord>();
 
 export class MonetizationEngineService {
+  constructor() {
+    void this.hydrateFromDb();
+  }
+
+  private async hydrateFromDb(): Promise<void> {
+    try {
+      const db = getDatabase();
+      if (!db) return;
+
+      const [cfgRecord] = await db
+        .select()
+        .from(platformSettings)
+        .where(eq(platformSettings.key, CONFIG_KEY))
+        .limit(1);
+
+      if (cfgRecord && cfgRecord.value && typeof cfgRecord.value === 'object') {
+        globalConfig = { ...globalConfig, ...(cfgRecord.value as Partial<GlobalMonetizationConfig>) };
+      }
+
+      const [licRecord] = await db
+        .select()
+        .from(platformSettings)
+        .where(eq(platformSettings.key, LICENSES_KEY))
+        .limit(1);
+
+      if (licRecord && Array.isArray(licRecord.value)) {
+        for (const [key, lic] of licRecord.value as Array<[string, PartnerLicenseRecord]>) {
+          if (key && lic) {
+            partnerLicenses.set(key, lic);
+          }
+        }
+      }
+      logger.info(`Hydrated monetization config and ${partnerLicenses.size} licenses from database.`);
+    } catch (err) {
+      logger.warn('Failed to hydrate monetization engine from database', { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  private persistConfigAsync(): void {
+    const db = getDatabase();
+    if (!db) return;
+    db.insert(platformSettings)
+      .values({
+        key: CONFIG_KEY,
+        value: globalConfig,
+        updatedBy: 'monetization-engine',
+        updatedAt: new Date()
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: {
+          value: globalConfig,
+          updatedBy: 'monetization-engine',
+          updatedAt: new Date()
+        }
+      })
+      .catch((err) => {
+        logger.warn('Failed to persist monetization config to database:', err);
+      });
+  }
+
+  private persistLicensesAsync(): void {
+    const db = getDatabase();
+    if (!db) return;
+    const entries = Array.from(partnerLicenses.entries());
+    db.insert(platformSettings)
+      .values({
+        key: LICENSES_KEY,
+        value: entries,
+        updatedBy: 'monetization-engine',
+        updatedAt: new Date()
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: {
+          value: entries,
+          updatedBy: 'monetization-engine',
+          updatedAt: new Date()
+        }
+      })
+      .catch((err) => {
+        logger.warn('Failed to persist partner licenses to database:', err);
+      });
+  }
+
   /**
    * Returns current global monetization engine state & GTM strategy
    */
@@ -165,6 +175,7 @@ export class MonetizationEngineService {
       }
     }
     globalConfig = { ...globalConfig, ...sanitized };
+    this.persistConfigAsync();
     logger.info(`Global Monetization Strategy Updated: FreeMode=${globalConfig.globalFreeModeEnabled}, LowestPriceActive=${globalConfig.disruptiveLowestPriceModeActive}`);
     return { ...globalConfig };
   }
@@ -243,6 +254,7 @@ export class MonetizationEngineService {
 
     existing.updatedAt = new Date().toISOString();
     partnerLicenses.set(partnerId, existing);
+    this.persistLicensesAsync();
 
     logger.info(`Partner ${partnerId} Free Period Extended: +${days} days (Lifetime: ${isLifetime}) by ${adminUser}`);
     return existing;
@@ -299,6 +311,8 @@ export class MonetizationEngineService {
     existing.updatedAt = new Date().toISOString();
 
     partnerLicenses.set(partnerId, existing);
+    this.persistLicensesAsync();
+
     logger.info(`Partner ${partnerId} Renewed successfully (${billingCycle}) until ${existing.expiryDate}`);
     return existing;
   }
@@ -324,6 +338,8 @@ export class MonetizationEngineService {
     existing.updatedAt = new Date().toISOString();
 
     partnerLicenses.set(partnerId, existing);
+    this.persistLicensesAsync();
+
     logger.warn(`Partner ${partnerId} entered 15-day Grace Period until ${existing.gracePeriodEnd}. Read-only clinical barrier active.`);
     return existing;
   }
@@ -350,7 +366,7 @@ export class MonetizationEngineService {
 
     const annualizedArrInr = monthlyGmvInr * 12;
 
-    // Competitor savings delivered to doctors worldwide
+    // Industry baseline savings delivered to doctors worldwide
     const totalCompetitorBaselineInr = all.reduce((sum, p) => sum + (p.marketCompetitorPriceMonthly * 12), 0);
     const doctorSavingsDeliveredInr = Math.max(0, totalCompetitorBaselineInr - annualizedArrInr);
 
