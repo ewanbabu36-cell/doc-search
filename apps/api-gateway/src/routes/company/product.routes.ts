@@ -213,7 +213,7 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     '/api/v1/company/partner-assignments',
     {
-      preHandler: [optionalAuthenticate]
+      preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async () => {
       return { success: true, data: [] };
@@ -223,7 +223,7 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     '/api/v1/company/features',
     {
-      preHandler: [authenticate, requirePermission('products', 'create')]
+      preHandler: [authenticate, requirePermission('products', 'create'), requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (request, reply) => {
       const body = request.body as any;

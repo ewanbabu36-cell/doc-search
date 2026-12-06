@@ -312,10 +312,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   // 1. Register Core Security (Helmet, CORS, Rate Limit)
   await registerSecurityPlugins(app);
 
-  // 🛡️ Global Security Pre-Validation Hook: Prototype Pollution & XSS Neutralizer
+  // 🛡️ Global Security Pre-Validation Hook: Prototype Pollution & XSS Neutralizer (body, query, params)
   app.addHook('preValidation', async (request) => {
     if (request.body && typeof request.body === 'object') {
       request.body = sanitizeObjectPrototype(request.body);
+    }
+    if (request.query && typeof request.query === 'object') {
+      request.query = sanitizeObjectPrototype(request.query);
+    }
+    if (request.params && typeof request.params === 'object') {
+      request.params = sanitizeObjectPrototype(request.params);
     }
   });
 

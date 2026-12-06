@@ -1599,8 +1599,15 @@ export class HardwarePrinterService {
       }
 
       if (typeof document !== 'undefined' && element.includes('<') && element.includes('>')) {
+        const cleanHtml = element
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/\bon[a-z]+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, '');
+        if (typeof DOMParser !== 'undefined') {
+          const parsedDoc = new DOMParser().parseFromString(cleanHtml, 'text/html');
+          return this.generateThermalRasterEscPos(parsedDoc.body, widthPx);
+        }
         const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = element;
+        tempDiv.textContent = cleanHtml.replace(/<[^>]+>/g, ' ').trim();
         return this.generateThermalRasterEscPos(tempDiv, widthPx);
       }
 

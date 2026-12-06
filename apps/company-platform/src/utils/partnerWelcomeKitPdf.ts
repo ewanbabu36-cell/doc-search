@@ -40,6 +40,22 @@ function escapePdfText(text: string | number | undefined | null): string {
     .replace(/\)/g, '\\)');
 }
 
+function escapeHtml(text: string | number | undefined | null): string {
+  if (text === undefined || text === null) return '';
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeHttpUrl(url: string | undefined): string {
+  if (!url) return 'http://localhost:5173/';
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : 'http://localhost:5173/';
+}
+
 export function getCategoryMenuBookItems(classification: string): Array<{ label: string; val: string }> {
   switch (classification) {
     case 'PHARMACY':
@@ -481,20 +497,31 @@ export function generateAndDownloadWelcomeKitPdf(data: PartnerWelcomeKitData): v
  * Open high-resolution printable Speed Post Dossier with envelope dispatch slip
  */
 export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void {
-  const win = window.open('', '_blank', 'width=950,height=800');
+  const win = window.open('', '_blank', 'width=950,height=800,noopener,noreferrer');
   if (!win) {
     showToast('Please allow popups to view printable Speed Post Dossier.', 'warning');
     return;
   }
 
-  const actDate = data.activatedAt ? new Date(data.activatedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
-  const trackingNumber = `SP-IN-2026-${data.partnerId.replace(/\D/g, '').padEnd(6, '9')}`;
+  const actDate = escapeHtml(data.activatedAt ? new Date(data.activatedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN'));
+  const trackingNumber = escapeHtml(`SP-IN-2026-${data.partnerId.replace(/\D/g, '').padEnd(6, '9')}`);
+  const safePartnerName = escapeHtml(data.partnerName);
+  const safePartnerId = escapeHtml(data.partnerId);
+  const safeContactPerson = escapeHtml(data.contactPerson);
+  const safeCity = escapeHtml(data.city);
+  const safeState = escapeHtml(data.state);
+  const safePhone = escapeHtml(data.phone);
+  const safeEmail = escapeHtml(data.email);
+  const safePassword = escapeHtml(data.password);
+  const safePlanTier = escapeHtml(data.planTier);
+  const safePlanExpiry = escapeHtml(data.planExpiryDate || '30 Days Validity (Auto-Renewable)');
+  const safeLoginUrl = escapeHtml(safeHttpUrl(data.loginUrl));
 
   const html = `
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Doc Search — Partner Welcome Kit & Speed Post Docket (${data.partnerName})</title>
+      <title>Doc Search — Partner Welcome Kit & Speed Post Docket (${safePartnerName})</title>
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; }
         .page { max-width: 800px; margin: 0 auto; background: #fff; padding: 36px; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
@@ -531,7 +558,7 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
             <span class="badge badge-live">🟢 LIVE & ACTIVE</span>
           </div>
           <div style="margin-top: 14px; font-size: 12px; color: #94a3b8; display: flex; gap: 16px;">
-            <span><strong>Partner ID:</strong> ${data.partnerId}</span>
+            <span><strong>Partner ID:</strong> ${safePartnerId}</span>
             <span><strong>Date:</strong> ${actDate}</span>
             <span><strong>Speed Post:</strong> ${trackingNumber}</span>
           </div>
@@ -546,10 +573,10 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 13px;">
             <div>
               <strong style="color: #64748b; font-size: 11px; text-transform: uppercase; display: block;">Deliver To (Consignee):</strong>
-              <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 3px;">${data.partnerName}</div>
-              <div>Attn: ${data.contactPerson}</div>
-              <div>City: ${data.city}, State: ${data.state}</div>
-              <div>Mobile: ${data.phone}</div>
+              <div style="font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 3px;">${safePartnerName}</div>
+              <div>Attn: ${safeContactPerson}</div>
+              <div>City: ${safeCity}, State: ${safeState}</div>
+              <div>Mobile: ${safePhone}</div>
             </div>
             <div>
               <strong style="color: #64748b; font-size: 11px; text-transform: uppercase; display: block;">Sender (Consignor):</strong>
@@ -567,23 +594,23 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px;">
             <div>
               <span style="color: #64748b; font-size: 12px;">Partner Login URL:</span><br/>
-              <strong style="color: #0284c7;">${data.loginUrl || 'http://localhost:5173/'}</strong>
+              <strong style="color: #0284c7;">${safeLoginUrl}</strong>
             </div>
             <div>
               <span style="color: #64748b; font-size: 12px;">Subscribed Tier:</span><br/>
-              <strong style="color: #059669;">${data.planTier} (₹${data.monthlyFee.toLocaleString('en-IN')}/mo)</strong>
+              <strong style="color: #059669;">${safePlanTier} (₹${data.monthlyFee.toLocaleString('en-IN')}/mo)</strong>
             </div>
             <div>
               <span style="color: #64748b; font-size: 12px;">Authorized User ID (Email):</span><br/>
-              <strong style="color: #0f172a;">${data.email}</strong>
+              <strong style="color: #0f172a;">${safeEmail}</strong>
             </div>
             <div>
               <span style="color: #64748b; font-size: 12px;">Temporary Access Password:</span><br/>
-              <strong style="color: #059669; font-family: monospace; font-size: 16px;">${data.password}</strong>
+              <strong style="color: #059669; font-family: monospace; font-size: 16px;">${safePassword}</strong>
             </div>
             <div>
               <span style="color: #64748b; font-size: 12px;">Plan Validity & Renewal Date:</span><br/>
-              <strong style="color: #ea580c; font-weight: 800;">📅 ${data.planExpiryDate || '30 Days Validity (Auto-Renewable)'}</strong>
+              <strong style="color: #ea580c; font-weight: 800;">📅 ${safePlanExpiry}</strong>
             </div>
             <div>
               <span style="color: #64748b; font-size: 12px;">Settlement Gateway:</span><br/>
@@ -605,8 +632,8 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
           <tbody>
             ${getCategoryMenuBookItems(data.classification).map((item: { label: string; val: string }) => `
               <tr>
-                <td><strong>${item.label.replace(':', '')}</strong></td>
-                <td>${item.val}</td>
+                <td><strong>${escapeHtml(item.label.replace(':', ''))}</strong></td>
+                <td>${escapeHtml(item.val)}</td>
                 <td><span style="color: #059669; font-weight: 800;">✓ Active / Allotted</span></td>
               </tr>
             `).join('')}

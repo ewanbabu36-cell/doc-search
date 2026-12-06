@@ -5,17 +5,37 @@
 
 const DANGEROUS_HTML_PATTERNS = [
   /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
+  /<\/?script\b[^>]*>/gi,
   /<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi,
   /<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi,
   /<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi,
   /<svg\b[^<]*(?:(?!<\/svg>)<[^<]*)*<\/svg>/gi,
-  /\bon\w+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, // onerror=..., onload=..., onclick=...
+  /<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi,
+  /<\/?(?:meta|link|base|form)\b[^>]*>/gi,
+  /\bon[a-z]+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi, // onerror=..., onload=..., onclick=...
   /\bformaction\s*=\s*(?:'[^']*'|"[^"]*"|[^\s>]+)/gi,
   /javascript\s*:/gi,
   /vbscript\s*:/gi,
   /data\s*:\s*text\/html/gi,
-  /data\s*:\s*image\/svg\+xml/gi
+  /data\s*:\s*image\/svg\+xml/gi,
+  /expression\s*\(/gi
 ];
+
+const SENSITIVE_RAW_KEYS = new Set([
+  'password',
+  'currentPassword',
+  'oldPassword',
+  'newPassword',
+  'plainPassword',
+  'confirmPassword',
+  'passwordHash',
+  'refreshToken',
+  'accessToken',
+  'token',
+  'signature',
+  'fileContent',
+  'documentDataUrl'
+]);
 
 /**
  * Sanitizes clinical notes, patient complaints, prescription text, and allergy descriptions
@@ -60,7 +80,7 @@ export function sanitizeObjectPrototype<T>(obj: T): T {
     if (typeof value === 'object' && value !== null) {
       cleanObj[key] = sanitizeObjectPrototype(value);
     } else if (typeof value === 'string') {
-      cleanObj[key] = sanitizeClinicalText(value);
+      cleanObj[key] = SENSITIVE_RAW_KEYS.has(key) ? value : sanitizeClinicalText(value);
     } else {
       cleanObj[key] = value;
     }

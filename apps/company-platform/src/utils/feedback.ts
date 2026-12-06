@@ -57,7 +57,12 @@ export function showToast(
     transition: 'all 0.25s ease'
   });
 
-  toast.innerHTML = `<span>${cfg.icon}</span><span>${message}</span>`;
+  const iconSpan = document.createElement('span');
+  iconSpan.textContent = cfg.icon;
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  toast.appendChild(iconSpan);
+  toast.appendChild(msgSpan);
   container.appendChild(toast);
 
   requestAnimationFrame(() => {
@@ -104,14 +109,63 @@ export function showConfirm(message: string, title = 'Confirmation Required'): P
       color: '#F8FAFC'
     });
 
-    card.innerHTML = `
-      <h3 style="margin: 0 0 8px 0; font-size: 1.125rem; font-weight: 700; color: #38BDF8;">${title}</h3>
-      <p style="margin: 0 0 20px 0; font-size: 0.875rem; color: #CBD5E1; line-height: 1.5;">${message}</p>
-      <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button id="ds-confirm-cancel" style="padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); background: transparent; color: #E2E8F0; font-weight: 600; cursor: pointer;">Cancel</button>
-        <button id="ds-confirm-ok" style="padding: 8px 18px; border-radius: 8px; border: none; background: #0284C7; color: white; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4);">Confirm</button>
-      </div>
-    `;
+    const heading = document.createElement('h3');
+    Object.assign(heading.style, {
+      margin: '0 0 8px 0',
+      fontSize: '1.125rem',
+      fontWeight: '700',
+      color: '#38BDF8'
+    });
+    heading.textContent = title;
+
+    const body = document.createElement('p');
+    Object.assign(body.style, {
+      margin: '0 0 20px 0',
+      fontSize: '0.875rem',
+      color: '#CBD5E1',
+      lineHeight: '1.5'
+    });
+    body.textContent = message;
+
+    const btnRow = document.createElement('div');
+    Object.assign(btnRow.style, {
+      display: 'flex',
+      justifyContent: 'flex-end',
+      gap: '10px'
+    });
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    Object.assign(cancelBtn.style, {
+      padding: '8px 16px',
+      borderRadius: '8px',
+      border: '1px solid rgba(255,255,255,0.15)',
+      background: 'transparent',
+      color: '#E2E8F0',
+      fontWeight: '600',
+      cursor: 'pointer'
+    });
+    cancelBtn.textContent = 'Cancel';
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    Object.assign(okBtn.style, {
+      padding: '8px 18px',
+      borderRadius: '8px',
+      border: 'none',
+      background: '#0284C7',
+      color: 'white',
+      fontWeight: '700',
+      cursor: 'pointer',
+      boxShadow: '0 4px 12px rgba(2, 132, 199, 0.4)'
+    });
+    okBtn.textContent = 'Confirm';
+
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(okBtn);
+    card.appendChild(heading);
+    card.appendChild(body);
+    card.appendChild(btnRow);
 
     backdrop.appendChild(card);
     document.body.appendChild(backdrop);
@@ -121,7 +175,7 @@ export function showConfirm(message: string, title = 'Confirmation Required'): P
       resolve(val);
     };
 
-    card.querySelector('#ds-confirm-cancel')?.addEventListener('click', () => cleanup(false));
-    card.querySelector('#ds-confirm-ok')?.addEventListener('click', () => cleanup(true));
+    cancelBtn.addEventListener('click', () => cleanup(false));
+    okBtn.addEventListener('click', () => cleanup(true));
   });
 }

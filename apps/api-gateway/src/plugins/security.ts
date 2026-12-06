@@ -63,20 +63,45 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
         connectSrc: ["'self'"],
         fontSrc: ["'self'", 'data:'],
         objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
         frameAncestors: ["'none'"]
       }
     } : false,
     crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin' },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
     xContentTypeOptions: true,
+    xDnsPrefetchControl: { allow: false },
+    xPermittedCrossDomainPolicies: { permittedPolicies: 'none' },
     frameguard: { action: 'deny' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     hsts: env.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
     hidePoweredBy: true
   });
 
+  // Additional enterprise response hardening headers & PHI no-store policy
+  app.addHook('onSend', async (request, reply, payload) => {
+    reply.header('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
+    if (
+      request.url.startsWith('/api/v1/auth/') ||
+      request.url.startsWith('/api/v1/company/') ||
+      request.url.startsWith('/api/v1/hq/') ||
+      request.url.startsWith('/api/v1/partner/') ||
+      request.url.startsWith('/api/v1/patient/')
+    ) {
+      reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+      reply.header('Pragma', 'no-cache');
+    }
+    return payload;
+  });
+
   // 2. Production & Development CORS Configuration
   const isWildcard = env.CORS_ORIGIN === '*' || !env.CORS_ORIGIN;
-  const configuredOrigins = env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean) : [];
+  if (isWildcard && env.NODE_ENV === 'production') {
+    throw new Error('FATAL: Wildcard CORS_ORIGIN (*) is strictly forbidden in production.');
+  }
+  const configuredOrigins = env.CORS_ORIGIN && !isWildcard ? env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean) : [];
 
   await app.register(cors, {
     origin: (origin, cb) => {
@@ -146,7 +171,6 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
       request.url.startsWith('/api/v1/health') ||
       request.url.startsWith('/api/v1/auth/launch-offer') ||
       request.url.startsWith('/api/v1/auth/registration-form-config') ||
-      request.url.startsWith('/api/v1/auth/self-registered-partners') ||
       request.url.startsWith('/api/v1/partner/billing/webhooks') ||
       request.url.startsWith('/api/v1/webhooks/notifications'),
     keyGenerator: (request) => {

@@ -163,8 +163,17 @@ const RefreshSchema = z.object({
 });
 
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
+  const authStrictRateLimit = {
+    config: {
+      rateLimit: {
+        max: env.NODE_ENV === 'production' ? 15 : 200,
+        timeWindow: '1 minute'
+      }
+    }
+  };
+
   // POST /api/v1/auth/login (Real Database & Cryptographic Password Hash Verification)
-  fastify.post('/api/v1/auth/login', async (request, reply) => {
+  fastify.post('/api/v1/auth/login', authStrictRateLimit, async (request, reply) => {
     const parseResult = LoginSchema.safeParse(request.body);
     if (!parseResult.success) {
       throw new AppError({
@@ -289,7 +298,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/quick-session (Fail-Closed: Requires Cryptographically Verified Auth; Disabled in Production)
-  fastify.post('/api/v1/auth/quick-session', async (request, reply) => {
+  fastify.post('/api/v1/auth/quick-session', authStrictRateLimit, async (request, reply) => {
     // 1. Strictly disabled in production environments (fail closed)
     if (process.env['NODE_ENV'] === 'production') {
       return reply.status(403).send({
@@ -1164,7 +1173,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   }
 
   // POST /api/v1/auth/register-partner-user (Immediate partner credential registration)
-  fastify.post('/api/v1/auth/register-partner-user', async (request, reply) => {
+  fastify.post('/api/v1/auth/register-partner-user', authStrictRateLimit, async (request, reply) => {
     const body = request.body as {
       email: string;
       password?: string;
@@ -1394,7 +1403,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/change-password (First-time password setup and self-service password updates)
-  fastify.post('/api/v1/auth/change-password', async (request, reply) => {
+  fastify.post('/api/v1/auth/change-password', authStrictRateLimit, async (request, reply) => {
     const body = request.body as { email: string; currentPassword?: string; oldPassword?: string; newPassword: string };
     if (!body || !body.email || !(body.currentPassword || body.oldPassword) || !body.newPassword) {
       throw new AppError({
@@ -1420,7 +1429,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/forgot-password (Self-service password recovery initiation)
-  fastify.post('/api/v1/auth/forgot-password', async (request, reply) => {
+  fastify.post('/api/v1/auth/forgot-password', authStrictRateLimit, async (request, reply) => {
     const body = request.body as { email?: string };
     if (!body?.email || typeof body.email !== 'string') {
       throw new AppError({
@@ -1444,7 +1453,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/reset-password (Secure password token consumption & session invalidation)
-  fastify.post('/api/v1/auth/reset-password', async (request, reply) => {
+  fastify.post('/api/v1/auth/reset-password', authStrictRateLimit, async (request, reply) => {
     const body = request.body as { token?: string; newPassword?: string };
     if (!body?.token || !body?.newPassword) {
       throw new AppError({
@@ -1479,7 +1488,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
   // Shared Global State across all platforms (Port 5175, Port 5174, Port 5173)
   // POST /api/v1/auth/self-register
-  fastify.post('/api/v1/auth/self-register', async (request, reply) => {
+  fastify.post('/api/v1/auth/self-register', authStrictRateLimit, async (request, reply) => {
     const body = request.body as { partner: any; verificationItem?: any };
     if (!body || !body.partner) {
       throw new AppError({
@@ -1637,7 +1646,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/register-industry-partner
-  fastify.post('/api/v1/auth/register-industry-partner', async (request, reply) => {
+  fastify.post('/api/v1/auth/register-industry-partner', authStrictRateLimit, async (request, reply) => {
     const parseResult = RegisterIndustryPartnerSchema.safeParse(request.body);
     if (!parseResult.success) {
       throw new AppError({
@@ -1756,7 +1765,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // POST /api/v1/auth/activate-account
-  fastify.post('/api/v1/auth/activate-account', async (request, reply) => {
+  fastify.post('/api/v1/auth/activate-account', authStrictRateLimit, async (request, reply) => {
     const parseResult = ActivateAccountSchema.safeParse(request.body);
     if (!parseResult.success) {
       throw new AppError({
@@ -1828,8 +1837,11 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     await requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')(request, reply);
   };
 
-  // GET /api/v1/auth/mail-inbox (Development & audit inspection of activation emails - 🛡️ Admin Only)
+  // GET /api/v1/auth/mail-inbox (Development & audit inspection of activation emails - 🛡️ Admin Only, Disabled in Production)
   fastify.get('/api/v1/auth/mail-inbox', { preHandler: [adminVerificationGuard] }, async (_request, reply) => {
+    if (env.NODE_ENV === 'production') {
+      return reply.status(404).send({ success: false, error: 'Email preview inbox is disabled in production' });
+    }
     const emails = activationMailerService.getDispatchedEmails();
     return reply.status(200).send({
       success: true,
@@ -1838,13 +1850,21 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
     });
   });
 
-  // GET /api/v1/auth/mail-inbox/:fileName (Render email HTML directly - 🛡️ Admin Only)
+  // GET /api/v1/auth/mail-inbox/:fileName (Render email HTML directly - 🛡️ Admin Only, Sandbox CSP, Disabled in Production)
   fastify.get('/api/v1/auth/mail-inbox/:fileName', { preHandler: [adminVerificationGuard] }, async (request, reply) => {
+    if (env.NODE_ENV === 'production') {
+      return reply.status(404).send({ success: false, error: 'Email preview inbox is disabled in production' });
+    }
     const { fileName } = request.params as { fileName: string };
+    if (!fileName || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
+      return reply.status(400).send({ success: false, error: 'Invalid email preview filename' });
+    }
     const html = activationMailerService.getEmailContent(fileName);
     if (!html) {
       return reply.status(404).send({ success: false, error: 'Email not found in preview inbox' });
     }
+    reply.header('Content-Security-Policy', 'sandbox');
+    reply.header('X-Content-Type-Options', 'nosniff');
     return reply.type('text/html').send(html);
   });
 
@@ -2119,10 +2139,33 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   // POST /api/v1/auth/verification-queue/:id/resubmit
   fastify.post(
     '/api/v1/auth/verification-queue/:id/resubmit',
+    {
+      preHandler: [authenticate]
+    },
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const body = (request.body as { additionalPayload?: any; documents?: any[] }) || {};
       const session = (request as any).session;
+      const isHqAdmin = Boolean(
+        session?.isSuperAdmin ||
+        (Array.isArray(session?.roles) && session.roles.some((r: string) => ['SUPER_ADMIN', 'COMPANY_ADMIN'].includes(r)))
+      );
+      if (!isHqAdmin) {
+        const existing = await partnerOnboardingRepository.getStagedRegistrationById(id);
+        if (!existing) {
+          throw new AppError({ message: `Registration ${id} not found`, code: ErrorCode.NOT_FOUND, statusCode: 404 });
+        }
+        const sessionEmail = String(session?.actorEmail || '').toLowerCase().trim();
+        const ownerEmail = String(existing.contactEmail || '').toLowerCase().trim();
+        const matchesTenant = Boolean(session?.tenantId && existing.tenantDraftId && session.tenantId === existing.tenantDraftId);
+        if (!matchesTenant && (!sessionEmail || sessionEmail !== ownerEmail)) {
+          throw new AppError({
+            message: 'Forbidden: Only HQ Administrators or the registering partner account may resubmit KYC documents.',
+            code: ErrorCode.FORBIDDEN,
+            statusCode: 403
+          });
+        }
+      }
       const result = await partnerOnboardingRepository.resubmitRegistration(id, body, session);
       return reply.status(200).send({ success: true, data: result });
     }
@@ -2414,7 +2457,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
   );
 
   // POST /api/v1/auth/demo-request
-  fastify.post('/api/v1/auth/demo-request', async (request, reply) => {
+  fastify.post('/api/v1/auth/demo-request', authStrictRateLimit, async (request, reply) => {
     const body = request.body as {
       hospitalName: string;
       contactName: string;

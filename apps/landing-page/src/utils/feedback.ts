@@ -56,7 +56,12 @@ export function showToast(
     transition: 'all 0.25s ease'
   });
 
-  toast.innerHTML = `<span>${cfg.icon}</span><span>${message}</span>`;
+  const iconSpan = document.createElement('span');
+  iconSpan.textContent = cfg.icon;
+  const msgSpan = document.createElement('span');
+  msgSpan.textContent = message;
+  toast.appendChild(iconSpan);
+  toast.appendChild(msgSpan);
   container.appendChild(toast);
 
   requestAnimationFrame(() => {
