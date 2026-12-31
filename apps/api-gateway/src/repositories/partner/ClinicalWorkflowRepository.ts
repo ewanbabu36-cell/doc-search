@@ -358,12 +358,15 @@ export class ClinicalWorkflowRepository {
       });
     } catch (err: any) {
       // Check if this was a concurrent unique constraint violation on primary_mobile or mrn
+      // Drizzle 0.45+ wraps PostgreSQL driver errors under err.cause
+      const pgCode = err?.code || err?.cause?.code;
+      const errMsg = `${err?.message || ''} ${err?.cause?.message || ''}`;
       const isUniqueViolation =
-        err?.code === '23505' ||
-        err?.message?.includes('unique') ||
-        err?.message?.includes('duplicate key') ||
-        err?.message?.includes('idx_patient_contacts_tenant_primary_mobile_uidx') ||
-        err?.message?.includes('idx_patients_tenant_mrn');
+        pgCode === '23505' ||
+        errMsg.includes('unique') ||
+        errMsg.includes('duplicate key') ||
+        errMsg.includes('idx_patient_contacts_tenant_primary_mobile_uidx') ||
+        errMsg.includes('idx_patients_tenant_mrn');
 
       if (isUniqueViolation) {
         // Resolve concurrent phone collision

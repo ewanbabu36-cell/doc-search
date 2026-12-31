@@ -1,14 +1,34 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { getDatabase, sql } from '@docsearch/database';
 import { emergencyManagementService } from '../../services/partner/EmergencyManagementService.js';
 import { authenticate, requirePermission, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import {
   type EmergencyRegistrationInput,
   type EmergencyTriageInput,
   type EmergencyTreatmentInput,
   type EmergencyDispositionInput
 } from '../../repositories/partner/EmergencyManagementRepository.js';
+
+const EmergencyLooseSchema = z.object({}).passthrough();
+const AmbulanceTelemetrySchema = z.object({
+  vehicleNumber: z.string().trim().min(1).max(64).optional(),
+  patientName: z.string().trim().max(200).optional(),
+  latitude: z.coerce.number().finite().min(-90).max(90).optional(),
+  longitude: z.coerce.number().finite().min(-180).max(180).optional(),
+  etaMinutes: z.coerce.number().finite().min(0).max(1440).optional(),
+  heartRate: z.coerce.number().finite().min(0).max(350).optional(),
+  spo2: z.coerce.number().finite().min(0).max(100).optional(),
+  bloodPressure: z.string().trim().max(32).optional()
+});
+const StageTraumaBaySchema = z.object({
+  vehicleNumber: z.string().trim().min(1).max(64).optional(),
+  patientName: z.string().trim().max(200).optional(),
+  traumaSeverity: z.string().trim().max(64).optional(),
+  bloodUnitsRequested: z.coerce.number().int().min(0).max(50).optional()
+});
 
 export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('EMERGENCY_ICU'));
@@ -47,7 +67,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<EmergencyRegistrationInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<EmergencyRegistrationInput, 'tenantId'>>(EmergencyLooseSchema, request.body, 'emergency registration');
       const data = await emergencyManagementService.registerEmergencyPatient(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -62,7 +82,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<EmergencyTriageInput, 'tenantId' | 'encounterId' | 'triageNurseId'>;
+      const payload = parseWithSchema<Omit<EmergencyTriageInput, 'tenantId' | 'encounterId' | 'triageNurseId'>>(EmergencyLooseSchema, request.body, 'emergency triage');
       const data = await emergencyManagementService.recordTriage({
         ...payload,
         encounterId: id
@@ -83,7 +103,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<EmergencyTreatmentInput, 'tenantId' | 'encounterId' | 'clinicianId'>;
+      const payload = parseWithSchema<Omit<EmergencyTreatmentInput, 'tenantId' | 'encounterId' | 'clinicianId'>>(EmergencyLooseSchema, request.body, 'emergency treatment');
       const data = await emergencyManagementService.recordTreatment({
         ...payload,
         encounterId: id
@@ -104,7 +124,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<EmergencyDispositionInput, 'tenantId' | 'encounterId' | 'clinicianId'>;
+      const payload = parseWithSchema<Omit<EmergencyDispositionInput, 'tenantId' | 'encounterId' | 'clinicianId'>>(EmergencyLooseSchema, request.body, 'emergency disposition');
       const data = await emergencyManagementService.recordDisposition({
         ...payload,
         encounterId: id
@@ -146,16 +166,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     { preHandler: [authenticate, requireRoles(...EMERGENCY_STAFF_ROLES)] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as {
-        vehicleNumber?: string;
-        patientName?: string;
-        latitude?: number;
-        longitude?: number;
-        etaMinutes?: number;
-        heartRate?: number;
-        spo2?: number;
-        bloodPressure?: string;
-      };
+      const body = parseWithSchema<z.infer<typeof AmbulanceTelemetrySchema>>(AmbulanceTelemetrySchema, request.body, 'ambulance telemetry');
 
       const vehicle = body.vehicleNumber || 'DL-01-AMB-9921';
       const patient = body.patientName || 'Virender Sehwag';
@@ -209,12 +220,7 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     { preHandler: [authenticate, requireRoles(...EMERGENCY_STAFF_ROLES)] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as {
-        vehicleNumber?: string;
-        patientName?: string;
-        traumaSeverity?: string;
-        bloodUnitsRequested?: number;
-      };
+      const body = parseWithSchema<z.infer<typeof StageTraumaBaySchema>>(StageTraumaBaySchema, request.body, 'trauma bay staging');
 
       const vehicle = body.vehicleNumber || 'DL-01-AMB-9921';
       const bloodUnits = Number(body.bloodUnitsRequested) || 2;

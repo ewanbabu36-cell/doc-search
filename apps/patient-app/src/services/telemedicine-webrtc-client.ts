@@ -1,3 +1,5 @@
+import { getApiBaseUrl } from '../utils/portal-urls.js';
+
 /**
  * Patient App - WebRTC Telemedicine Client & Cross-Origin Signaling Bridge
  */
@@ -25,10 +27,8 @@ export class TelemedicineWebRtcClient {
   constructor(gatewayBaseUrl?: string) {
     if (gatewayBaseUrl) {
       this.gatewayBaseUrl = gatewayBaseUrl;
-    } else if (typeof window !== 'undefined' && window.location.hostname) {
-      this.gatewayBaseUrl = `${window.location.protocol}//${window.location.hostname}:4000`;
     } else {
-      this.gatewayBaseUrl = 'http://localhost:4000';
+      this.gatewayBaseUrl = getApiBaseUrl();
     }
   }
 
@@ -36,6 +36,7 @@ export class TelemedicineWebRtcClient {
     try {
       const res = await fetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/initiate`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ callId, doctorName, patientName })
       });

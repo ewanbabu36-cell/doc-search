@@ -1,8 +1,12 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { partnerFoundationService } from '../../services/partner/PartnerFoundationService.js';
 import { authenticate, requirePermission } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import { type CreatePartnerData } from '../../repositories/partner/PartnerFoundationRepository.js';
+
+const FoundationLooseSchema = z.object({}).passthrough();
 
 export const partnerFoundationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('OPERATIONS'));
@@ -59,7 +63,7 @@ export const partnerFoundationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('partners', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreatePartnerData, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CreatePartnerData, 'tenantId'>>(FoundationLooseSchema, request.body, 'partner creation payload');
       const created = await partnerFoundationService.createPartner(payload, request.session);
       reply.status(201);
       return { success: true, data: created };
@@ -72,7 +76,7 @@ export const partnerFoundationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const payload = request.body as any;
+      const payload = parseWithSchema<Record<string, unknown>>(FoundationLooseSchema, request.body, 'doctor chamber profile');
       const result = await partnerFoundationService.ensureDoctorChamberProfile(request.session, payload);
       return { success: true, data: result };
     }

@@ -8,7 +8,8 @@ import {
   eq
 } from '@docsearch/database';
 import type { SessionContext } from '@docsearch/auth';
-import { AppError, ErrorCode, createLogger, distributedCache } from '@docsearch/shared-core';
+import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
+import { distributedCache } from '@docsearch/shared-core/server';
 import {
   identitySecurityFoundationService,
   type StaffLifecycleStatus,

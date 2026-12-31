@@ -10,6 +10,7 @@ import { PrintableDoctorPrescriptionModal } from '../dialogs/PrintableDoctorPres
 import { PatientWhatsAppSmartRxModal } from '../dialogs/PatientWhatsAppSmartRxModal.js';
 import { hospitalEventBus } from '../../services/hospital-event-bus.js';
 import { localCatalogSearchEngine, type LocalMedicationCatalogItem } from '../../services/local-catalog-cache.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface DoctorExpressConsultationDeskProps {
   consultation: ConsultationDto;
@@ -1806,7 +1807,7 @@ export const DoctorExpressConsultationDesk: React.FC<DoctorExpressConsultationDe
 
         // POST order directly to real backend API Gateway & PostgreSQL
         try {
-          await fetch('/api/v1/partner/lab/orders', {
+          await secureFetch('/api/v1/partner/lab/orders', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1864,7 +1865,7 @@ export const DoctorExpressConsultationDesk: React.FC<DoctorExpressConsultationDe
             ? 'ULTRASOUND_USG'
             : 'X_RAY_DIGITAL_RADIOGRAPHY';
 
-          await fetch('/api/v1/partner/radiology/orders', {
+          await secureFetch('/api/v1/partner/radiology/orders', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1928,7 +1929,7 @@ export const DoctorExpressConsultationDesk: React.FC<DoctorExpressConsultationDe
       const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
 
       try {
-        await fetch('/api/v1/partner/inpatient/admissions', {
+        await secureFetch('/api/v1/partner/inpatient/admissions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

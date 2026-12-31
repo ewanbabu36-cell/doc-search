@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Badge, Button, Card, Spinner } from '@docsearch/ui-kit';
 import { generateAndDownloadWelcomeKitPdf, openPrintableSpeedPostDossier, getCategoryMenuBookItems } from '../../utils/partnerWelcomeKitPdf.js';
 import { partnerService } from '../../services/partner-service.js';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
 
 export type HealthcareCategoryType =
   | 'PATHOLOGY'
@@ -1482,7 +1483,7 @@ export const UniversalPartnerOnboardingWizard: React.FC<UniversalPartnerOnboardi
             expiryDate: planExpiryFormatted
           },
           credentials: {
-            loginUrl: `http://localhost:5173${getCategoryLoginUrl(formData.classification)}`,
+            loginUrl: getPartnerPortalUrl(getCategoryLoginUrl(formData.classification)),
             userId: formData.email,
             temporaryPassword: formData.password,
             role: getRoleByOrg(formData.classification),
@@ -2776,7 +2777,7 @@ export const UniversalPartnerOnboardingWizard: React.FC<UniversalPartnerOnboardi
                   🔑 Step 4: Issue Partner Login Credentials & Activate Live
                 </h3>
                 <span style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>
-                  Is partner ke liye User ID aur Password set karein jisse wo apne Partner Panel (http://localhost:5173/) me seedhe login kar sake.
+                  Is partner ke liye User ID aur Password set karein jisse wo apne Partner Panel ({getPartnerPortalUrl('/')}) me seedhe login kar sake.
                 </span>
               </div>
               <Badge variant="warning">Ready to Activate</Badge>
@@ -2790,7 +2791,7 @@ export const UniversalPartnerOnboardingWizard: React.FC<UniversalPartnerOnboardi
                   </label>
                   <input
                     type="text"
-                    value="http://localhost:5173/"
+                    value={getPartnerPortalUrl('/')}
                     readOnly
                     style={{
                       width: '100%',
@@ -3618,7 +3619,7 @@ Please change your password upon first login.`}
                     gap: '6px'
                   }}
                 >
-                  <span>🚪 Launch Partner Portal ({activationResult.credentials.loginUrl.replace('http://localhost:5173', '') || '/'}) ➔</span>
+                  <span>🚪 Launch Partner Portal ({activationResult.credentials.loginUrl.replace(/^https?:\/\/[^/]+/, '') || '/'}) ➔</span>
                 </a>
               </div>
             </div>

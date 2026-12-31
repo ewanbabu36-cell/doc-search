@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupTestDatabase, TEST_SEEDS } from '@docsearch/database';
 import {
-  SlotLockManager,
-  TransactionalOutboxManager,
-  PostgresDurableWorker,
   AppError,
   ErrorCode
 } from '@docsearch/shared-core';
+import {
+  SlotLockManager,
+  TransactionalOutboxManager,
+  PostgresDurableWorker
+} from '@docsearch/shared-core/server';
 import {
   claimInFlightIdempotency,
   saveIdempotentResponse,

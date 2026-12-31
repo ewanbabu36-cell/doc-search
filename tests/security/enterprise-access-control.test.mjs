@@ -532,26 +532,29 @@ try {
   // =========================================================================
 
   await runTest('Onboarding Baseline: Newly registered partner without commercial license row is granted 365-day access', async () => {
-    // 1. Bare unapproved tenant without commercial license must FAIL CLOSED (403)
-    const bareTenantId = crypto.randomUUID();
-    await db.insert(tenants).values({
-      id: bareTenantId,
-      name: 'Unapproved Unlicensed Tenant',
-      slug: `unapproved-${bareTenantId.slice(0, 8)}`
-    });
-    const bareToken = makeToken({
-      tenantId: bareTenantId,
-      roles: ['CLINIC_ADMIN'],
-      permissions: ['clinical:encounters:read', 'clinical:consultations:read']
-    });
-    const blockedRes = await app.inject({
-      method: 'GET',
-      url: '/api/v1/partner/clinical/queues',
-      headers: { authorization: `Bearer ${bareToken}` }
-    });
-    assert.equal(blockedRes.statusCode, 403, 'Bare tenant without commercial license must fail closed');
+    const prevFreeMode = process.env.FREE_PLATFORM_MODE;
+    process.env.FREE_PLATFORM_MODE = 'false';
+    try {
+      // 1. Bare unapproved tenant without commercial license must FAIL CLOSED (403)
+      const bareTenantId = crypto.randomUUID();
+      await db.insert(tenants).values({
+        id: bareTenantId,
+        name: 'Unapproved Unlicensed Tenant',
+        slug: `unapproved-${bareTenantId.slice(0, 8)}`
+      });
+      const bareToken = makeToken({
+        tenantId: bareTenantId,
+        roles: ['CLINIC_ADMIN'],
+        permissions: ['clinical:encounters:read', 'clinical:consultations:read']
+      });
+      const blockedRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/partner/clinical/queues',
+        headers: { authorization: `Bearer ${bareToken}` }
+      });
+      assert.equal(blockedRes.statusCode, 403, 'Bare tenant without commercial license must fail closed');
 
-    // 2. Freshly approved onboarding facility with baseline 365-day license gets operational access + headers
+      // 2. Freshly approved onboarding facility with baseline 365-day license gets operational access + headers
     const onboardingTenantId = crypto.randomUUID();
     const onboardingPartnerId = crypto.randomUUID();
     const onboardingSubId = crypto.randomUUID();
@@ -634,6 +637,10 @@ try {
     assert.equal(res.statusCode, 200);
     assert.equal(res.headers['x-commercial-onboarding'], 'true');
     assert.equal(res.headers['x-commercial-days-remaining'], '365');
+    } finally {
+      if (prevFreeMode === undefined) delete process.env.FREE_PLATFORM_MODE;
+      else process.env.FREE_PLATFORM_MODE = prevFreeMode;
+    }
   });
 
   console.log('\n================================================================================');

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Card, Badge, Button } from '@docsearch/ui-kit';
 import { useGlobalWhiteLabel } from '../common/GlobalWhiteLabelContext.js';
 import { generateAndDownloadWelcomeKitPdf, openPrintableSpeedPostDossier } from '../../utils/partnerWelcomeKitPdf.js';
+import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 
 const PRESET_COLORS = [
   { name: 'DocSearch Cyan', primary: '#06B6D4', accent: '#3B82F6' },
@@ -207,9 +208,9 @@ export const HospitalWhiteLabelStudioView: React.FC = () => {
             <Button
               variant="primary"
               size="md"
-              onClick={() => window.open('http://localhost:5175/', '_blank', 'noopener,noreferrer')}
+              onClick={() => window.open(getLandingPortalUrl('/'), '_blank', 'noopener,noreferrer')}
             >
-              ⚡ Test on Localhost :5175 ↗
+              ⚡ Open Public Portal ↗
             </Button>
           </div>
         </div>
@@ -296,7 +297,7 @@ export const HospitalWhiteLabelStudioView: React.FC = () => {
         <div style={{ backgroundColor: 'rgba(6, 182, 212, 0.1)', border: '1px solid rgba(6, 182, 212, 0.3)', borderRadius: '8px', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '1.1rem' }}>💡</span>
           <span style={{ fontSize: '0.75rem', color: '#BAE6FD' }}>
-            <strong>Localhost Test Guide:</strong> Click <strong>"⚡ Test on Localhost :5175 ↗"</strong> (ya direct <code>http://localhost:5175/</code> open karein), wahan <code>whitelabel.admin@docsearch.health</code> aur password <code>Hospital@2026!</code> enter karein — aap seedhe Hospital Ward, Bed Census, OT aur EMR Workbench me login ho jayenge!
+            <strong>Portal Test Guide:</strong> Click <strong>"⚡ Open Public Portal ↗"</strong> (or open <code>{getLandingPortalUrl('/')}</code>), then sign in via provisioned SSO / one-time activation credentials — never hardcode shared demo passwords.
           </span>
         </div>
       </div>

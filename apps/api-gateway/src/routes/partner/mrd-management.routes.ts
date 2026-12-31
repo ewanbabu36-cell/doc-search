@@ -1,7 +1,9 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { mrdManagementService } from '../../services/partner/MRDManagementService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import {
   type CreateMedicalRecordInput,
   type AssignICD10DiagnosisInput,
@@ -11,6 +13,7 @@ import {
 } from '../../repositories/partner/MRDManagementRepository.js';
 
 const MRD_LEGAL_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'COMPLIANCE_OFFICER'] as const;
+const MrdLooseSchema = z.object({}).passthrough();
 
 export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('CLINICAL_EMR'));
@@ -48,7 +51,7 @@ export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateMedicalRecordInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CreateMedicalRecordInput, 'tenantId'>>(MrdLooseSchema, request.body, 'medical record creation');
       const data = await mrdManagementService.createMedicalRecord(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -63,7 +66,7 @@ export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<AssignICD10DiagnosisInput, 'tenantId' | 'recordId' | 'assignedByCoder'>;
+      const payload = parseWithSchema<Omit<AssignICD10DiagnosisInput, 'tenantId' | 'recordId' | 'assignedByCoder'>>(MrdLooseSchema, request.body, 'ICD-10 diagnosis assignment');
       const data = await mrdManagementService.assignICD10Diagnosis({
         ...payload,
         recordId: id
@@ -84,7 +87,7 @@ export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<SubmitCodingReviewInput, 'tenantId' | 'recordId'>;
+      const payload = parseWithSchema<Omit<SubmitCodingReviewInput, 'tenantId' | 'recordId'>>(MrdLooseSchema, request.body, 'coding review payload');
       const data = await mrdManagementService.submitCodingReview({
         ...payload,
         recordId: id
@@ -105,7 +108,7 @@ export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<FinalizeMedicalRecordInput, 'tenantId' | 'recordId' | 'finalizedBy'>;
+      const payload = parseWithSchema<Omit<FinalizeMedicalRecordInput, 'tenantId' | 'recordId' | 'finalizedBy'>>(MrdLooseSchema, request.body, 'record finalization payload');
       const data = await mrdManagementService.finalizeMedicalRecord({
         ...payload,
         recordId: id
@@ -126,7 +129,7 @@ export const mrdManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<AmendMedicalRecordInput, 'tenantId' | 'recordId' | 'amendedBy'>;
+      const payload = parseWithSchema<Omit<AmendMedicalRecordInput, 'tenantId' | 'recordId' | 'amendedBy'>>(MrdLooseSchema, request.body, 'record amendment payload');
       const data = await mrdManagementService.amendMedicalRecord({
         ...payload,
         recordId: id

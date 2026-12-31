@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Badge } from '@docsearch/ui-kit';
 import { isCompanyDestructiveActionAllowed } from '../../navigation/rolePermissions.js';
 import { showConfirm } from '../../utils/feedback.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface PendingVerificationItem {
   id: string;
@@ -560,7 +561,7 @@ export const PartnerVerificationConsole: React.FC = () => {
 
   const fetchAutoOnboardPolicy = async () => {
     try {
-      const res = await fetch('/api/v1/auth/auto-onboard-policy');
+      const res = await secureFetch('/api/v1/auth/auto-onboard-policy');
       if (res.ok) {
         const json = await res.json();
         if (typeof json.isAutoOnboardEnabled === 'boolean') {
@@ -574,7 +575,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     const nextVal = !isAutoOnboardEnabled;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch('/api/v1/auth/auto-onboard-policy', {
+      const res = await secureFetch('/api/v1/auth/auto-onboard-policy', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -606,7 +607,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     setIsBatchAutoApproving(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch('/api/v1/auth/verification-queue/auto-approve-all', {
+      const res = await secureFetch('/api/v1/auth/verification-queue/auto-approve-all', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -649,7 +650,7 @@ export const PartnerVerificationConsole: React.FC = () => {
 
   const fetchFormPolicy = async () => {
     try {
-      const res = await fetch('/api/v1/auth/registration-form-config');
+      const res = await secureFetch('/api/v1/auth/registration-form-config');
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -672,7 +673,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     setIsSavingPolicy(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/auth/registration-form-config', {
+      const res = await secureFetch('/api/v1/auth/registration-form-config', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -704,7 +705,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     setIsRefreshing(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/auth/verification-queue', {
+      const res = await secureFetch('/api/v1/auth/verification-queue', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -766,7 +767,7 @@ export const PartnerVerificationConsole: React.FC = () => {
       setIsLoadingTimeline(true);
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-        const res = await fetch(`/api/v1/auth/verification-queue/${selectedId}/timeline`, {
+        const res = await secureFetch(`/api/v1/auth/verification-queue/${selectedId}/timeline`, {
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
         if (res.ok) {
@@ -1069,7 +1070,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     // Synchronize approval with assigned plan to central API Gateway
     const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
     try {
-      await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(id)}/approve`, {
+      await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(id)}/approve`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1120,7 +1121,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     };
 
     try {
-      const res = await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(item.id)}/approve`, {
+      const res = await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(item.id)}/approve`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1155,7 +1156,7 @@ export const PartnerVerificationConsole: React.FC = () => {
   const handleStartReview = async (id: string) => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch(`/api/v1/auth/verification-queue/${id}/start-review`, {
+      const res = await secureFetch(`/api/v1/auth/verification-queue/${id}/start-review`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1176,7 +1177,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     if (!selectedItem || !assignReviewerEmail) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch(`/api/v1/auth/verification-queue/${selectedItem.id}/assign`, {
+      const res = await secureFetch(`/api/v1/auth/verification-queue/${selectedItem.id}/assign`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1202,7 +1203,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     if (!selectedItem || !requestInfoReason.trim()) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch(`/api/v1/auth/verification-queue/${selectedItem.id}/request-information`, {
+      const res = await secureFetch(`/api/v1/auth/verification-queue/${selectedItem.id}/request-information`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1229,7 +1230,7 @@ export const PartnerVerificationConsole: React.FC = () => {
     const finalReason = rejectReason.trim();
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch(`/api/v1/auth/verification-queue/${selectedItem.id}/reject`, {
+      const res = await secureFetch(`/api/v1/auth/verification-queue/${selectedItem.id}/reject`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1296,7 +1297,7 @@ export const PartnerVerificationConsole: React.FC = () => {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token') : null;
-      await fetch(`/api/v1/company/partners/staged/${encodeURIComponent(id)}`, {
+      await secureFetch(`/api/v1/company/partners/staged/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       }).catch(() => {});

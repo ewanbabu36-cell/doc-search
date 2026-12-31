@@ -1,7 +1,9 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { otManagementService } from '../../services/partner/OTManagementService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import {
   type CreateOTRoomInput,
   type CreateSurgeryBookingInput,
@@ -13,6 +15,7 @@ import {
 
 const DOCTOR_SURGEON_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR'] as const;
 const OT_CLINICAL_STAFF_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE'] as const;
+const OtLooseSchema = z.object({}).passthrough();
 
 export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('OT_SURGERY'));
@@ -35,7 +38,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateOTRoomInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CreateOTRoomInput, 'tenantId'>>(OtLooseSchema, request.body, 'OT room payload');
       const data = await otManagementService.createOTRoom(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -61,7 +64,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateSurgeryBookingInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CreateSurgeryBookingInput, 'tenantId'>>(OtLooseSchema, request.body, 'surgery booking payload');
       const data = await otManagementService.createSurgeryBooking(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -76,7 +79,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<RecordPACAssessmentInput, 'tenantId' | 'scheduleId' | 'anaesthetistId'>;
+      const payload = parseWithSchema<Omit<RecordPACAssessmentInput, 'tenantId' | 'scheduleId' | 'anaesthetistId'>>(OtLooseSchema, request.body, 'PAC assessment payload');
       const data = await otManagementService.recordPACAssessment({
         ...payload,
         scheduleId: id
@@ -97,7 +100,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<RecordOperativeNotesInput, 'tenantId' | 'scheduleId' | 'surgeonId'>;
+      const payload = parseWithSchema<Omit<RecordOperativeNotesInput, 'tenantId' | 'scheduleId' | 'surgeonId'>>(OtLooseSchema, request.body, 'operative notes payload');
       const data = await otManagementService.recordOperativeNotes({
         ...payload,
         scheduleId: id
@@ -118,7 +121,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<RecordPACURecoveryInput, 'tenantId' | 'scheduleId' | 'pacuNurseId'>;
+      const payload = parseWithSchema<Omit<RecordPACURecoveryInput, 'tenantId' | 'scheduleId' | 'pacuNurseId'>>(OtLooseSchema, request.body, 'PACU recovery payload');
       const data = await otManagementService.recordPACURecovery({
         ...payload,
         scheduleId: id
@@ -139,7 +142,7 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<TransferPostOpInput, 'tenantId' | 'scheduleId' | 'transferredBy'>;
+      const payload = parseWithSchema<Omit<TransferPostOpInput, 'tenantId' | 'scheduleId' | 'transferredBy'>>(OtLooseSchema, request.body, 'post-op transfer payload');
       const data = await otManagementService.transferPostOp({
         ...payload,
         scheduleId: id

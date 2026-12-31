@@ -4,6 +4,7 @@ import { MediSphereAiCopilotModal } from './MediSphereAiCopilotModal.js';
 import { DailyOperationsBar } from './DailyOperationsBar.js';
 import { CommandCenterDetailModal, type ActiveDetailModalType } from './CommandCenterDetailModal.js';
 import { executiveService } from '../../services/executive-service.js';
+import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 import type { ExecutiveDashboardData } from '../../types/executive.js';
 import {
   DashboardCustomizerModal,
@@ -1470,7 +1471,7 @@ export const CommandCenterDashboard: React.FC<CommandCenterDashboardProps> = ({
                     type="button"
                     onClick={() => {
                       triggerToast(`Opening white-label portal for ${selectedPartner.tradeName}...`);
-                      window.open(`http://localhost:5175?tenant=${selectedPartner.tenantSlug}`, '_blank');
+                      window.open(getLandingPortalUrl(`/?tenant=${encodeURIComponent(selectedPartner.tenantSlug || '')}`), '_blank', 'noopener,noreferrer');
                     }}
                     className="ds-interactive ds-spring-press"
                     style={{

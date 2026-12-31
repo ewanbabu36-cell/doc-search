@@ -3,7 +3,7 @@
 # Multi-stage build with minimal attack surface, tuned for 10,000,000 tx/day
 # ==============================================================================
 
-FROM node:24-alpine AS base
+FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 RUN npm install -g pnpm@9.15.4
@@ -20,9 +20,9 @@ RUN pnpm --filter @docsearch/api-gateway... build && \
     find /app/packages /app/apps/api-gateway -type f -name '*.map' -delete
 
 # Stage 2: Minimal Production Runtime
-FROM node:24-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
-RUN apk add --no-cache curl
+RUN apk add --no-cache curl dumb-init
 
 ENV NODE_ENV=production
 ENV UV_THREADPOOL_SIZE=64
@@ -40,6 +40,7 @@ COPY --chown=node:node --from=builder /app/apps/api-gateway ./apps/api-gateway
 EXPOSE 4000
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://127.0.0.1:4000/health || exit 1
+  CMD curl -f http://127.0.0.1:4000/api/v1/health || exit 1
 
+ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 CMD ["node", "apps/api-gateway/dist/server.js"]

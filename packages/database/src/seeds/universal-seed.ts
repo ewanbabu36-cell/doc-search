@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../schema/index.js';
 import { seedWorkflowDatabase } from './workflow-seeds.js';
+import { setLocalTenantContext, getRlsSigningKey } from '../security/engine-rls.js';
 
 export const UNIVERSAL_SEED_IDS = {
   TENANT_ID: '11111111-1111-4111-8111-111111111111',
@@ -65,8 +66,10 @@ export async function seedUniversalDatabase(db: NodePgDatabase<typeof schema>): 
   // ============================================================================
 
   // Master 0. Core Platform System Tenant & Platform Core Branch
-  try {
-    await db
+  // Use HMAC-verified super-admin RLS context when configured so FORCE ROW LEVEL SECURITY
+  // tables (e.g., core.branches) accept baseline seed inserts without PostgreSQL ERROR logs.
+  const seedCoreTenantAndBranch = async (tx: NodePgDatabase<typeof schema>) => {
+    await tx
       .insert(schema.tenants)
       .values({
         id: TENANT_ID,
@@ -76,7 +79,7 @@ export async function seedUniversalDatabase(db: NodePgDatabase<typeof schema>): 
       })
       .onConflictDoNothing();
 
-    await db
+    await tx
       .insert(schema.branches)
       .values({
         id: BRANCH_ID,
@@ -86,7 +89,27 @@ export async function seedUniversalDatabase(db: NodePgDatabase<typeof schema>): 
         status: 'ACTIVE'
       })
       .onConflictDoNothing();
-  } catch {}
+  };
+
+  try {
+    let hasRlsKey = false;
+    try {
+      getRlsSigningKey();
+      hasRlsKey = true;
+    } catch {
+      hasRlsKey = false;
+    }
+    if (hasRlsKey) {
+      await db.transaction(async (tx) => {
+        await setLocalTenantContext(tx, TENANT_ID, { isSuperAdmin: true });
+        await seedCoreTenantAndBranch(tx as unknown as NodePgDatabase<typeof schema>);
+      });
+    } else {
+      await seedCoreTenantAndBranch(db);
+    }
+  } catch (err) {
+    console.warn('[universal-seed] Master tenant/branch seed skipped:', err instanceof Error ? err.message : String(err));
+  }
 
   // Master 1. Core Platform Product
   try {
@@ -301,26 +324,45 @@ export async function seedUniversalDatabase(db: NodePgDatabase<typeof schema>): 
 
   // 3. Branches & Facilities
   try {
-    await db
-      .insert(schema.branches)
-      .values([
-        {
-          id: BRANCH_ID,
-          tenantId: TENANT_ID,
-          name: 'Apex Downtown Main Care Center',
-          code: 'BR-DOWNTOWN-01',
-          status: 'ACTIVE'
-        },
-        {
-          id: FACILITY_ID,
-          tenantId: TENANT_ID,
-          name: 'Apex Downtown Main Facility Branch',
-          code: 'FAC-01',
-          status: 'ACTIVE'
-        }
-      ])
-      .onConflictDoNothing();
-  } catch {}
+    const seedDemoBranches = async (tx: NodePgDatabase<typeof schema>) => {
+      await tx
+        .insert(schema.branches)
+        .values([
+          {
+            id: BRANCH_ID,
+            tenantId: TENANT_ID,
+            name: 'Apex Downtown Main Care Center',
+            code: 'BR-DOWNTOWN-01',
+            status: 'ACTIVE'
+          },
+          {
+            id: FACILITY_ID,
+            tenantId: TENANT_ID,
+            name: 'Apex Downtown Main Facility Branch',
+            code: 'FAC-01',
+            status: 'ACTIVE'
+          }
+        ])
+        .onConflictDoNothing();
+    };
+    let hasRlsKey = false;
+    try {
+      getRlsSigningKey();
+      hasRlsKey = true;
+    } catch {
+      hasRlsKey = false;
+    }
+    if (hasRlsKey) {
+      await db.transaction(async (tx) => {
+        await setLocalTenantContext(tx, TENANT_ID, { isSuperAdmin: true });
+        await seedDemoBranches(tx as unknown as NodePgDatabase<typeof schema>);
+      });
+    } else {
+      await seedDemoBranches(db);
+    }
+  } catch (err) {
+    console.warn('[universal-seed] Demo branches seed skipped:', err instanceof Error ? err.message : String(err));
+  }
 
   try {
     await db

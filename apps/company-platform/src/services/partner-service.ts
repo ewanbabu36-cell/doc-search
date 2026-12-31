@@ -6,7 +6,7 @@ import type {
   PartnerType,
   PartnerClassificationDto
 } from '@docsearch/api-contracts';
-import { isMockFallbackAllowed } from './api-client.js';
+import {isMockFallbackAllowed, secureFetch } from './api-client.js';
 
 export const CANONICAL_PARTNER_CLASSIFICATIONS: PartnerClassificationDto[] = [
   {
@@ -509,7 +509,7 @@ export class PartnerService implements IPartnerService {
 
     const qs = params.toString();
     const url = `${this.apiUrl}/api/v1/company/partners/directory-intelligence${qs ? `?${qs}` : ''}`;
-    const response = await fetch(url, {
+    const response = await secureFetch(url, {
       headers: this.getAuthHeaders()
     });
     if (!response.ok) {
@@ -542,11 +542,11 @@ export class PartnerService implements IPartnerService {
     if (filters.sortBy) params.set('sortBy', filters.sortBy);
     if (filters.sortOrder) params.set('sortOrder', filters.sortOrder);
 
-    let response = await fetch(`${this.apiUrl}/api/v1/company/partners/directory?${params.toString()}`, {
+    let response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/directory?${params.toString()}`, {
       headers: this.getAuthHeaders()
     });
     if ((response.status === 401 || response.status === 403) && typeof window !== 'undefined') {
-      response = await fetch(`${this.apiUrl}/api/v1/company/partners/directory?${params.toString()}`, {
+      response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/directory?${params.toString()}`, {
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -564,7 +564,7 @@ export class PartnerService implements IPartnerService {
   }
 
   async getPartnerAnalytics(): Promise<PartnerAnalyticsSummary> {
-    const response = await fetch(`${this.apiUrl}/api/v1/company/partners/analytics`, {
+    const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/analytics`, {
       headers: this.getAuthHeaders()
     });
     if (!response.ok) {
@@ -575,7 +575,7 @@ export class PartnerService implements IPartnerService {
   }
 
   async checkLeadDuplicate(leadId: string): Promise<{ hasDuplicate: boolean; duplicates: any[] }> {
-    const response = await fetch(`${this.apiUrl}/api/v1/company/sales/leads/${leadId}/check-duplicate`, {
+    const response = await secureFetch(`${this.apiUrl}/api/v1/company/sales/leads/${leadId}/check-duplicate`, {
       headers: this.getAuthHeaders()
     });
     if (!response.ok) {
@@ -586,7 +586,7 @@ export class PartnerService implements IPartnerService {
   }
 
   async getPartner360(partnerId: string): Promise<Partner360Profile> {
-    const response = await fetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/360`, {
+    const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/360`, {
       headers: this.getAuthHeaders()
     });
     if (!response.ok) {
@@ -598,7 +598,7 @@ export class PartnerService implements IPartnerService {
 
   async getClassifications(): Promise<PartnerClassificationDto[]> {
     try {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/partner-classifications`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/partner-classifications`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -616,7 +616,7 @@ export class PartnerService implements IPartnerService {
 
   async addClassification(classification: PartnerClassificationDto): Promise<PartnerClassificationDto> {
     try {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/partner-classifications`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/partner-classifications`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
         body: JSON.stringify(classification)
@@ -971,7 +971,7 @@ export class PartnerService implements IPartnerService {
     actorEmail = 'admin@docsearch.health'
   ): Promise<PartnerProfileDto> {
     try {
-      const response = await fetch(`${this.apiUrl}/api/v1/company/partners/${id}/status`, {
+      const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${id}/status`, {
         method: 'PATCH',
         headers: this.getAuthHeaders(),
         body: JSON.stringify({
@@ -1057,7 +1057,7 @@ export class PartnerService implements IPartnerService {
       }
     };
 
-    const response = await fetch(`${this.apiUrl}/api/v1/company/partners`, {
+    const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(payload)
@@ -1115,7 +1115,7 @@ export class PartnerService implements IPartnerService {
       metadata?: Record<string, any>;
     }
   ): Promise<PartnerProfileDto> {
-    const response = await fetch(`${this.apiUrl}/api/v1/company/partners/${encodeURIComponent(partnerId)}`, {
+    const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${encodeURIComponent(partnerId)}`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(input)
@@ -1167,13 +1167,13 @@ export class PartnerService implements IPartnerService {
       if (slug) qs.set('slug', slug);
       const queryStr = qs.toString() ? `?${qs.toString()}` : '';
 
-      const response = await fetch(`${this.apiUrl}/api/v1/company/partners/${encodeURIComponent(partnerId)}${queryStr}`, {
+      const response = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${encodeURIComponent(partnerId)}${queryStr}`, {
         method: 'DELETE',
         headers: this.getAuthHeaders()
       });
       if (!response.ok) {
         // Fallback to staged endpoint if needed
-        await fetch(`${this.apiUrl}/api/v1/company/partners/staged/${encodeURIComponent(partnerId)}${queryStr}`, {
+        await secureFetch(`${this.apiUrl}/api/v1/company/partners/staged/${encodeURIComponent(partnerId)}${queryStr}`, {
           method: 'DELETE',
           headers: this.getAuthHeaders()
         });
@@ -1266,7 +1266,7 @@ export class PartnerService implements IPartnerService {
       payload.partnerId = partnerIdOrEmail;
     }
 
-    const res = await fetch(`${this.apiUrl}/api/v1/company/partners/reset-password`, {
+    const res = await secureFetch(`${this.apiUrl}/api/v1/company/partners/reset-password`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(payload)
@@ -1283,7 +1283,7 @@ export class PartnerService implements IPartnerService {
 
   async getPartnerStaff(partnerId: string): Promise<any[]> {
     try {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -1297,7 +1297,7 @@ export class PartnerService implements IPartnerService {
   }
 
   async addPartnerStaff(partnerId: string, staffData: any): Promise<any> {
-    const res = await fetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff`, {
+    const res = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify(staffData)
@@ -1313,7 +1313,7 @@ export class PartnerService implements IPartnerService {
   }
 
   async updatePartnerStaffStatus(partnerId: string, staffId: string, status: string, reason?: string): Promise<any> {
-    const res = await fetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff/${staffId}/status`, {
+    const res = await secureFetch(`${this.apiUrl}/api/v1/company/partners/${partnerId}/staff/${staffId}/status`, {
       method: 'PATCH',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ status, reason })

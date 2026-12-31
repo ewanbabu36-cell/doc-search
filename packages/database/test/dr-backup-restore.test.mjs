@@ -28,7 +28,11 @@ describe('Disaster Recovery & Encrypted Backup/Restore Verification Gate', () =>
   });
 
   it('3. Restored database state matches authoritative source with zero record loss', async () => {
-    const sourceDbUrl = process.env.DATABASE_URL || 'postgresql://postgres:password@127.0.0.1:5432/docsearch';
+    const sourceDbUrl =
+      process.env.BACKUP_DATABASE_URL ||
+      process.env.MIGRATION_DATABASE_URL ||
+      process.env.DATABASE_URL ||
+      'postgresql://postgres:password@127.0.0.1:5432/docsearch';
     const sourceClient = new pg.Client({ connectionString: sourceDbUrl });
     const restoredClient = new pg.Client({
       connectionString: `postgresql://postgres:password@127.0.0.1:5432/${TEST_RESTORE_DB}`

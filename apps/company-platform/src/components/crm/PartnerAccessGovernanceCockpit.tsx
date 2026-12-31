@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Badge } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface GovernanceModule {
   code: string;
@@ -191,7 +192,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/governance`, {
         headers,
         credentials: 'include'
       });
@@ -256,7 +257,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setActionLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance/modules`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/governance/modules`, {
         method: 'PATCH',
         headers,
         credentials: 'include',
@@ -285,7 +286,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setActionLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance/staff/${editingStaff.id}`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/governance/staff/${editingStaff.id}`, {
         method: 'PATCH',
         headers,
         credentials: 'include',
@@ -332,7 +333,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setActionLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance/kill-switch`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/governance/kill-switch`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -359,7 +360,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setActionLoading(true);
       const headers = getAuthHeaders();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance/quotas`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/governance/quotas`, {
         method: 'PATCH',
         headers,
         credentials: 'include',
@@ -930,7 +931,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
                                     onClick={async () => {
                                       const ok = await showConfirm(`Suspend staff user ${u.name}?`, 'Suspend Staff Member');
                                       if (ok) {
-                                        fetch(`/api/v1/company/partners/${partnerId}/governance/staff/${u.id}`, {
+                                        secureFetch(`/api/v1/company/partners/${partnerId}/governance/staff/${u.id}`, {
                                           method: 'PATCH',
                                           headers: { 'Content-Type': 'application/json' },
                                           body: JSON.stringify({ status: 'SUSPENDED', reason: 'Founder account suspension' })
@@ -952,7 +953,7 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
                                 ) : (
                                   <button
                                     onClick={() => {
-                                      fetch(`/api/v1/company/partners/${partnerId}/governance/staff/${u.id}`, {
+                                      secureFetch(`/api/v1/company/partners/${partnerId}/governance/staff/${u.id}`, {
                                         method: 'PATCH',
                                         headers: { 'Content-Type': 'application/json' },
                                         body: JSON.stringify({ status: 'ACTIVE', reason: 'Founder account reactivation' })

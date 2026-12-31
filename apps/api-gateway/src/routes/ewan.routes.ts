@@ -1,11 +1,19 @@
 import { type FastifyPluginAsync } from 'fastify';
-import { authenticate } from '../plugins/auth-guard.js';
+import { z } from 'zod';
+import { authenticate, requireRoles } from '../plugins/auth-guard.js';
+import { parseWithSchema } from '../plugins/request-validation.js';
 import {
   ewanAssistantService,
   type EwanAskInput,
   type InitiateRenewalOrderInput,
   type VerifyRenewalPaymentInput
 } from '../services/ai/EwanAssistantService.js';
+
+const HQ_EWAN_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HQ_SUPER_ADMIN', 'FOUNDER', 'CEO', 'CTO', 'COO', 'CFO', 'SALES_MANAGER', 'FINANCE_MANAGER', 'BILLING_ADMIN', 'CUSTOMER_SUCCESS_MANAGER', 'SUPPORT_AGENT'] as const;
+const HQ_FINANCE_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HQ_SUPER_ADMIN', 'FOUNDER', 'CEO', 'CFO', 'FINANCE_MANAGER', 'BILLING_ADMIN'] as const;
+const EwanAskSchema = z.object({ prompt: z.string().max(4000).default('') }).passthrough();
+const EwanRenewalOrderSchema = z.object({}).passthrough();
+const EwanVerifyPaymentSchema = z.object({}).passthrough();
 
 export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
   // ---------------------------------------------------------------------------
@@ -35,7 +43,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/ewan/ask',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body as EwanAskInput) || { prompt: '' };
+      const body = parseWithSchema<EwanAskInput>(EwanAskSchema, request.body, 'Ewan prompt');
       const result = await ewanAssistantService.askEwan(request.session, body);
       const statusCode = result.blockedByFirewall ? 403 : result.allowed === false ? 403 : 200;
       return reply.status(statusCode).send({
@@ -66,7 +74,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/ewan/renewal/initiate-order',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body as InitiateRenewalOrderInput) || {};
+      const body = parseWithSchema<InitiateRenewalOrderInput>(EwanRenewalOrderSchema, request.body, 'renewal order');
       const data = await ewanAssistantService.initiateRenewalOrder(request.session, body);
       return reply.status(201).send({ success: true, data });
     }
@@ -81,7 +89,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/ewan/renewal/verify-payment',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body as VerifyRenewalPaymentInput) || ({} as VerifyRenewalPaymentInput);
+      const body = parseWithSchema<VerifyRenewalPaymentInput>(EwanVerifyPaymentSchema, request.body, 'renewal payment verification');
       const data = await ewanAssistantService.verifyAndSettleRenewalPayment(request.session, body);
       return reply.status(200).send({ success: true, data });
     }
@@ -97,7 +105,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
    */
   fastify.get(
     '/api/v1/company/ewan/sales-overview',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...HQ_EWAN_ROLES)] },
     async (request, reply) => {
       const query = (request.query || {}) as {
         partnerType?: string;
@@ -124,7 +132,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
    */
   fastify.get(
     '/api/v1/company/ewan/customer-success/:tenantId',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...HQ_EWAN_ROLES)] },
     async (request, reply) => {
       const { tenantId } = request.params as { tenantId: string };
       const data = await ewanAssistantService.getCustomerSuccessSummary(request.session, tenantId);
@@ -138,7 +146,7 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
    */
   fastify.get(
     '/api/v1/company/ewan/finance-overview',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...HQ_FINANCE_ROLES)] },
     async (request, reply) => {
       const data = await ewanAssistantService.getFinanceManagerOverview(request.session);
       return reply.status(200).send({ success: true, data });
@@ -151,9 +159,9 @@ export const ewanRoutes: FastifyPluginAsync = async (fastify) => {
    */
   fastify.post(
     '/api/v1/company/ewan/ask',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...HQ_EWAN_ROLES)] },
     async (request, reply) => {
-      const body = (request.body as EwanAskInput) || { prompt: '' };
+      const body = parseWithSchema<EwanAskInput>(EwanAskSchema, request.body, 'Ewan prompt');
       const result = await ewanAssistantService.askEwan(request.session, body);
       const statusCode = result.blockedByFirewall ? 403 : result.allowed === false ? 403 : 200;
       return reply.status(statusCode).send({

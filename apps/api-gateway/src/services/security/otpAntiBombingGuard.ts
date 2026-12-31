@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { getDatabase, platformSettings, eq } from '@docsearch/database';
-import { createLogger, distributedCache } from '@docsearch/shared-core';
+import { createLogger } from '@docsearch/shared-core';
+import { distributedCache } from '@docsearch/shared-core/server';
 
 const logger = createLogger('otp-anti-bombing-guard');
 

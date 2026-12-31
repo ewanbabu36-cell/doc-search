@@ -10,6 +10,7 @@ import { ExecutiveBentoGrid } from '../common/ExecutiveBentoGrid.js';
 import { UnifiedFilterRibbon, type UnifiedPartnerFilterType } from './UnifiedFilterRibbon.js';
 import { SlideOverPartnerDrawer } from './SlideOverPartnerDrawer.js';
 import { showConfirm } from '../../utils/feedback.js';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type {
@@ -414,7 +415,7 @@ export const PartnerListView: React.FC<PartnerListViewProps> = ({ onSelectPartne
     const whatsappMessage = `*DOC SEARCH HQ — Account Credentials Updated*\n\n` +
       `Dear ${resetPasswordPartner.primaryContact?.name || resetPasswordPartner.tradeName},\n` +
       `Your Doc Search Partner Portal login credentials have been successfully updated by HQ.\n\n` +
-      `🌐 *Portal Login:* ${typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://partner.docsearch.health/' : 'http://localhost:5173/'}\n` +
+      `🌐 *Portal Login:* ${getPartnerPortalUrl('/')}\n` +
       `👤 *User ID:* ${partnerEmail}\n` +
       `🔑 *New Password:* ${resetSuccessResult?.newPassword || newPasswordInput}\n\n` +
       `You can log in immediately with these credentials. Please keep them secure.\n\n` +
@@ -709,7 +710,7 @@ export const PartnerListView: React.FC<PartnerListViewProps> = ({ onSelectPartne
                 <button
                   type="button"
                   onClick={() => {
-                    const text = `User ID: ${resetSuccessResult.email}\nPassword: ${resetSuccessResult.newPassword}\nPortal: http://localhost:5173/`;
+                    const text = `User ID: ${resetSuccessResult.email}\nPassword: ${resetSuccessResult.newPassword}\nPortal: ${getPartnerPortalUrl('/')}`;
                     handleCopyCredentials(text);
                   }}
                   style={{
@@ -1607,16 +1608,16 @@ export const PartnerListView: React.FC<PartnerListViewProps> = ({ onSelectPartne
                 </span>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <a
-                    href="http://localhost:5173/"
+                    href={getPartnerPortalUrl('/')}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     style={{ color: '#38BDF8', fontWeight: 800, fontSize: '1rem', textDecoration: 'underline' }}
                   >
-                    http://localhost:5173/
+                    {getPartnerPortalUrl('/')}
                   </a>
                   <button
                     type="button"
-                    onClick={() => copyText('http://localhost:5173/', 'Portal URL')}
+                    onClick={() => copyText(getPartnerPortalUrl('/'), 'Portal URL')}
                     style={{ background: '#06B6D4', color: '#070C16', border: 'none', borderRadius: '6px', padding: '6px 12px', fontSize: '0.75rem', fontWeight: 800, cursor: 'pointer' }}
                   >
                     Copy URL
@@ -1748,9 +1749,9 @@ export const PartnerListView: React.FC<PartnerListViewProps> = ({ onSelectPartne
               </div>
 
               <a
-                href="http://localhost:5173/"
+                href={getPartnerPortalUrl('/')}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 style={{
                   backgroundColor: '#4F46E5',
                   color: '#FFFFFF',

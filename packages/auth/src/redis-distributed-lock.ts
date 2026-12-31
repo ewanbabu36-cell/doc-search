@@ -1,6 +1,7 @@
 import { Redis } from 'ioredis';
 import crypto from 'node:crypto';
-import { createLogger, SlotLockManager } from '@docsearch/shared-core';
+import { createLogger } from '@docsearch/shared-core';
+import { SlotLockManager } from '@docsearch/shared-core/server';
 
 const logger = createLogger('redis-distributed-lock');
 

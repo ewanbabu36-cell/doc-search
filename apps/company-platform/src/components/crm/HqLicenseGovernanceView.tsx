@@ -15,6 +15,7 @@ import {
   TableCell
 } from '@docsearch/ui-kit';
 import { HqLicenseKeyGeneratorModal } from './HqLicenseKeyGeneratorModal.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface BoundNodeSeat {
   nodeId: string;
@@ -82,7 +83,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch('/api/v1/company/licenses', {
+      const res = await secureFetch('/api/v1/company/licenses', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
 
@@ -118,7 +119,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${id}/renew`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${id}/renew`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -159,7 +160,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${id}/revoke`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${id}/revoke`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -190,7 +191,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${id}/reactivate`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${id}/reactivate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -220,7 +221,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${id}/verify`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${id}/verify`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -252,7 +253,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${lic.id}/export-file`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${lic.id}/export-file`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
 
@@ -284,7 +285,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/bind`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/bind`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -319,7 +320,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/unbind`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/unbind`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -349,7 +350,7 @@ export const HqLicenseGovernanceView: React.FC = () => {
         ? (localStorage.getItem('docsearch_company_token') || localStorage.getItem('docsearch_auth_token'))
         : null;
 
-      const res = await fetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/${nodeId}/revoke`, {
+      const res = await secureFetch(`/api/v1/company/licenses/${selectedLicenseForSeats.id}/nodes/${nodeId}/revoke`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

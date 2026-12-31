@@ -1,7 +1,9 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { bloodBankManagementService } from '../../services/partner/BloodBankManagementService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import {
   type RegisterDonorInput,
   type CollectDonationInput,
@@ -15,6 +17,19 @@ import {
 
 const BLOOD_BANK_TECH_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'LAB_TECHNICIAN', 'DOCTOR', 'CHIEF_MEDICAL_OFFICER'] as const;
 const BLOOD_TRANSFUSION_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'NURSE', 'DOCTOR', 'CHIEF_MEDICAL_OFFICER'] as const;
+const LooseClinicalRecordSchema = z.object({}).passthrough();
+const BloodTestSchema = z.object({
+  donationId: z.string().trim().min(1).max(128).optional(),
+  unitId: z.string().trim().min(1).max(128).optional(),
+  result: z.string().trim().max(64).optional(),
+  testType: z.string().trim().max(128).optional()
+}).passthrough();
+const BloodRequestSchema = z.object({
+  patientId: z.string().trim().min(1).max(128).optional(),
+  bloodGroup: z.string().trim().min(1).max(16).optional(),
+  componentType: z.string().trim().min(1).max(64).optional(),
+  unitsRequested: z.coerce.number().int().min(1).max(50).optional()
+}).passthrough();
 
 export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('BLOOD_BANK'));
@@ -39,7 +54,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<RegisterDonorInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<RegisterDonorInput, 'tenantId'>>(LooseClinicalRecordSchema, request.body, 'donor registration');
       const data = await bloodBankManagementService.registerDonor(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -53,7 +68,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CollectDonationInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CollectDonationInput, 'tenantId'>>(LooseClinicalRecordSchema, request.body, 'donation record');
       const data = await bloodBankManagementService.collectDonation(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -67,7 +82,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<SeparateComponentsInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<SeparateComponentsInput, 'tenantId'>>(LooseClinicalRecordSchema, request.body, 'component separation payload');
       const data = await bloodBankManagementService.separateComponents(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -81,7 +96,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...BLOOD_BANK_TECH_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<RecordBloodTestInput, 'tenantId' | 'testedBy'>;
+      const payload = parseWithSchema<Omit<RecordBloodTestInput, 'tenantId' | 'testedBy'>>(BloodTestSchema, request.body, 'TTI blood test payload');
       const data = await bloodBankManagementService.recordBloodTest(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -95,7 +110,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create')]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateBloodRequestInput, 'tenantId'>;
+      const payload = parseWithSchema<Omit<CreateBloodRequestInput, 'tenantId'>>(BloodRequestSchema, request.body, 'blood request payload');
       const data = await bloodBankManagementService.createBloodRequest(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -109,7 +124,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...BLOOD_BANK_TECH_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<PerformCrossmatchInput, 'tenantId' | 'technicianId'>;
+      const payload = parseWithSchema<Omit<PerformCrossmatchInput, 'tenantId' | 'technicianId'>>(LooseClinicalRecordSchema, request.body, 'crossmatch payload');
       const data = await bloodBankManagementService.performCrossmatch(payload, request.session);
       if (!data) {
         reply.status(404);
@@ -126,7 +141,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...BLOOD_BANK_TECH_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<IssueBloodUnitInput, 'tenantId' | 'issuedBy'>;
+      const payload = parseWithSchema<Omit<IssueBloodUnitInput, 'tenantId' | 'issuedBy'>>(LooseClinicalRecordSchema, request.body, 'blood issue payload');
       const data = await bloodBankManagementService.issueBloodUnit(payload, request.session);
       if (!data) {
         reply.status(404);
@@ -143,7 +158,7 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...BLOOD_TRANSFUSION_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<RecordTransfusionInput, 'tenantId' | 'transfusedByNurse'>;
+      const payload = parseWithSchema<Omit<RecordTransfusionInput, 'tenantId' | 'transfusedByNurse'>>(LooseClinicalRecordSchema, request.body, 'transfusion record');
       const data = await bloodBankManagementService.recordTransfusion(payload, request.session);
       if (!data) {
         reply.status(404);

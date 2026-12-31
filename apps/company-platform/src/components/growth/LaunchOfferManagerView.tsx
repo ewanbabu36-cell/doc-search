@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Badge, Button, Card } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
 import { getAuthToken } from '../../services/api-client.js';
+import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 import {
   type PromotionalCampaignConfig,
   getPromotionalCampaign,
@@ -916,7 +917,7 @@ export const LaunchOfferManagerView: React.FC = () => {
                   Universal Registration Form Customizer
                 </h2>
                 <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: '#94A3B8' }}>
-                  Make form fields mandatory, optional, or hidden. Control KYC rules, banner announcements, and self-checkout behavior on <code>http://localhost:5175/</code>.
+                  Make form fields mandatory, optional, or hidden. Control KYC rules, banner announcements, and self-checkout behavior on <code>{getLandingPortalUrl('/')}</code>.
                 </p>
               </div>
             </div>

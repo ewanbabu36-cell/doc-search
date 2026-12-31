@@ -17,10 +17,6 @@ export * from './workflow/licence-engine.js';
 export * from './workflow/workflow-engine.js';
 export * from './workflow/promotional-campaign-service.js';
 export * from './workflow/facility-normalizer.js';
-export * from './cache/distributed-cache.js';
-export * from './concurrency/slot-lock.js';
-export * from './queue/async-queue.js';
-export * from './queue/transactional-outbox.js';
 
 export * from './compliance/document-ai-verifier.js';
 export * from './billing/gst-einvoice-engine.js';

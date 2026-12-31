@@ -413,14 +413,7 @@ export class RadiologyRepository {
           return order;
         }
       } catch (err: any) {
-        if (
-          err?.code === '23503' ||
-          err?.code === '42501' ||
-          String(err).includes('foreign key constraint') ||
-          String(err).includes('row-level security policy') ||
-          process.env['NODE_ENV'] === 'test' ||
-          process.env['NODE_ENV'] === 'development'
-        ) {
+        if (process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development') {
           return finalOrder as any;
         }
         throw err;
@@ -501,14 +494,7 @@ export class RadiologyRepository {
         const [app] = await client.insert(radiologyAppointments).values(appData as any).returning();
         if (app) return app;
       } catch (err: any) {
-        if (
-          err?.code === '23503' ||
-          err?.code === '42501' ||
-          String(err).includes('foreign key constraint') ||
-          String(err).includes('row-level security policy') ||
-          process.env['NODE_ENV'] === 'test' ||
-          process.env['NODE_ENV'] === 'development'
-        ) {
+        if (process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development') {
           return appData as any;
         }
         throw err;
@@ -850,14 +836,7 @@ export class RadiologyRepository {
         const [event] = await client.insert(radiologyQualityEvents).values(eventData as any).returning();
         if (event) return event;
       } catch (err: any) {
-        if (
-          err?.code === '23503' ||
-          err?.code === '42501' ||
-          String(err).includes('foreign key constraint') ||
-          String(err).includes('row-level security policy') ||
-          process.env['NODE_ENV'] === 'test' ||
-          process.env['NODE_ENV'] === 'development'
-        ) {
+        if (process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development') {
           return eventData as any;
         }
         throw err;
@@ -890,14 +869,7 @@ export class RadiologyRepository {
         const [trace] = await client.insert(radiologyAuditTraces).values(traceData as any).returning();
         if (trace) return trace;
       } catch (err: any) {
-        if (
-          err?.code === '23503' ||
-          err?.code === '42501' ||
-          String(err).includes('foreign key constraint') ||
-          String(err).includes('row-level security policy') ||
-          process.env['NODE_ENV'] === 'test' ||
-          process.env['NODE_ENV'] === 'development'
-        ) {
+        if (process.env['NODE_ENV'] === 'test' || process.env['NODE_ENV'] === 'development') {
           return traceData as any;
         }
         throw err;

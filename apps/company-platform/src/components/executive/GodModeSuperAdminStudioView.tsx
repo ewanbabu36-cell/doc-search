@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { DocSearchLogo, Button, Badge } from '@docsearch/ui-kit';
 import { apiRequest } from '../../services/api-client.js';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
 
 export interface ImpersonationSession {
   id: string;
@@ -1410,8 +1411,8 @@ export const GodModeSuperAdminStudioView: React.FC<GodModeSuperAdminStudioViewPr
                       founderToken: companyToken,
                       sessionToken: sessionTok
                     }));
-                    const url = `http://localhost:5173/?ghostSession=${payload}&token=${encodeURIComponent(sessionTok)}&sso_token=${encodeURIComponent(sessionTok)}`;
-                    window.open(url, '_blank');
+                    const url = getPartnerPortalUrl(`/?ghostSession=${payload}&token=${encodeURIComponent(sessionTok)}&sso_token=${encodeURIComponent(sessionTok)}`);
+                    window.open(url, '_blank', 'noopener,noreferrer');
                   }}
                   className="text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold"
                 >

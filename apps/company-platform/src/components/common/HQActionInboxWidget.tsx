@@ -6,6 +6,7 @@ import {
   type DocumentAiScorecard,
   type VerificationCheckItem
 } from '@docsearch/shared-core';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface PendingPartnerItem {
   id: string;
@@ -82,14 +83,14 @@ export const HQActionInboxWidget: React.FC<HQActionInboxWidgetProps> = ({
 
       // 1. Central API Gateway verification queue (query with ?status=PENDING_APPROVAL)
       try {
-        let res = await fetch('/api/v1/auth/verification-queue?status=PENDING_APPROVAL', {
+        let res = await secureFetch('/api/v1/auth/verification-queue?status=PENDING_APPROVAL', {
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { 'Authorization': `Bearer ${token}` } : {})
           }
         });
         if (!res.ok) {
-          res = await fetch('/api/v1/auth/verification-queue', {
+          res = await secureFetch('/api/v1/auth/verification-queue', {
             headers: {
               'Content-Type': 'application/json',
               ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -298,18 +299,18 @@ export const HQActionInboxWidget: React.FC<HQActionInboxWidgetProps> = ({
 
       // Call API: try relative first, then fallbacks
       try {
-        const res = await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/approve`, {
+        const res = await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/approve`, {
           method: 'POST',
           headers,
           body: JSON.stringify(approvePayload)
         });
         if (!res.ok) {
-          await fetch('/api/v1/auth/verification-queue/approve', {
+          await secureFetch('/api/v1/auth/verification-queue/approve', {
             method: 'POST',
             headers,
             body: JSON.stringify(approvePayload)
           }).catch(async () => {
-            await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/approve`, {
+            await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/approve`, {
               method: 'POST',
               headers,
               body: JSON.stringify(approvePayload)
@@ -387,18 +388,18 @@ export const HQActionInboxWidget: React.FC<HQActionInboxWidgetProps> = ({
       };
 
       try {
-        const res = await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/reject`, {
+        const res = await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/reject`, {
           method: 'POST',
           headers,
           body: JSON.stringify(rejectPayload)
         });
         if (!res.ok) {
-          await fetch('/api/v1/auth/verification-queue/reject', {
+          await secureFetch('/api/v1/auth/verification-queue/reject', {
             method: 'POST',
             headers,
             body: JSON.stringify(rejectPayload)
           }).catch(async () => {
-            await fetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/reject`, {
+            await secureFetch(`/api/v1/auth/verification-queue/${encodeURIComponent(partner.id)}/reject`, {
               method: 'POST',
               headers,
               body: JSON.stringify(rejectPayload)

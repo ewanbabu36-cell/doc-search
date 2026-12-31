@@ -16,20 +16,49 @@ const VAULT_DIR = path.join(ROOT_DIR, 'backups/encrypted_vault');
 const KEY_PATH = path.join(ROOT_DIR, 'backups/keys/master_dr.key');
 
 export function getMasterKey() {
+  const envKey = process.env.BACKUP_ENCRYPTION_KEY?.trim();
+  if (envKey && /^[0-9a-fA-F]{64}$/.test(envKey)) {
+    return Buffer.from(envKey, 'hex');
+  }
   if (!fs.existsSync(KEY_PATH)) {
-    throw new Error(`Master DR key missing at ${KEY_PATH}`);
+    throw new Error(`Master DR key missing: set BACKUP_ENCRYPTION_KEY (64 hex chars) or provision ${KEY_PATH}`);
   }
   const keyHex = fs.readFileSync(KEY_PATH, 'utf8').trim();
   return Buffer.from(keyHex, 'hex');
 }
 
+function redactDbUrl(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) parsed.password = '***';
+    return parsed.toString();
+  } catch {
+    return '[REDACTED_DB_URL]';
+  }
+}
+
 export async function runFullBackup(options = {}) {
   const startTime = Date.now();
-  const dbUrl = options.connectionString || process.env.DATABASE_URL || 'postgresql://postgres:password@127.0.0.1:5432/docsearch';
-  
-  console.log(`[DR-Backup] Starting enterprise full backup from ${dbUrl}...`);
+  const dbUrl =
+    options.connectionString ||
+    process.env.BACKUP_DATABASE_URL ||
+    process.env.MIGRATION_DATABASE_URL ||
+    process.env.DATABASE_URL ||
+    'postgresql://postgres:password@127.0.0.1:5432/docsearch';
+
+  console.log(`[DR-Backup] Starting enterprise full backup from ${redactDbUrl(dbUrl)}...`);
   const client = new pg.Client({ connectionString: dbUrl });
   await client.connect();
+
+  const roleCheck = await client.query(
+    'SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'
+  );
+  const role = roleCheck.rows[0];
+  if (role && !role.rolsuper && !role.rolbypassrls) {
+    console.warn(
+      `[DR-Backup] WARNING: Connected as "${role.current_user}" (rolsuper=false, rolbypassrls=false). Row-Level Security will filter tenant rows! Set BACKUP_DATABASE_URL or MIGRATION_DATABASE_URL for complete backups.`
+    );
+  }
 
   const schemasRes = await client.query(`
     SELECT schema_name FROM information_schema.schemata 

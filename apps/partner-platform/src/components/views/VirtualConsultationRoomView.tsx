@@ -3,6 +3,7 @@ import { Badge, Button } from '@docsearch/ui-kit';
 import type { TeleconsultationSessionDto } from '@docsearch/api-contracts';
 import { getUnifiedPartnerProfile } from '../../utils/roleProfileResolver.js';
 import { telemedicineWebRtcClient, type TeleLivePrescription } from '../../services/telemedicine-webrtc-client.js';
+import { getPatientPortalUrl } from '../../utils/portal-urls.js';
 
 interface Props {
   session: TeleconsultationSessionDto;
@@ -165,7 +166,7 @@ export const VirtualConsultationRoomView: React.FC<Props> = ({ session: initialS
   };
 
   const handleCopyPatientLink = () => {
-    const link = `http://localhost:5174?call=${CALL_ID}`;
+    const link = getPatientPortalUrl(`/?call=${encodeURIComponent(CALL_ID)}`);
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(link);
     }

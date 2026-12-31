@@ -1,11 +1,28 @@
 import crypto from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
 import { AbdmGatewayService } from '../../services/partner/AbdmGatewayService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 
 const service = new AbdmGatewayService();
+const AbdmLooseSchema = z.object({}).passthrough();
+const AbdmHealthIdSearchSchema = z.object({ abhaAddress: z.string().trim().min(1).max(128) });
+const AbdmDiscoverSchema = z.object({ patientAbhaAddress: z.string().trim().min(1).max(128) });
+const AbdmRevokeConsentSchema = z.object({ artefactId: z.string().trim().min(1).max(128) });
+const AbdmEncryptSchema = z.object({
+  receiverPublicKeyPem: z.string().min(1).max(16384),
+  plainTextPayload: z.union([z.string().max(1048576), z.record(z.string(), z.unknown())])
+});
+const AbdmDecryptSchema = z.object({
+  privateKeyPem: z.string().min(1).max(16384),
+  senderPublicKeyPem: z.string().min(1).max(16384),
+  encryptedData: z.string().min(1).max(2097152),
+  iv: z.string().min(1).max(256),
+  authTag: z.string().min(1).max(256)
+});
 
 const ABDM_AUTHORIZED_ROLES = [
   'DOCTOR',
@@ -59,7 +76,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.generateAadhaarOtp(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -70,7 +87,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.verifyAadhaarOtp(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -81,7 +98,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.generateMobileOtp(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -92,7 +109,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.verifyMobileOtp(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -103,7 +120,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.verifyDemographics(tenantId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -114,7 +131,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId } = request.session;
-      const { abhaAddress } = (request.body || {}) as { abhaAddress: string };
+      const { abhaAddress } = parseWithSchema<{ abhaAddress: string }>(AbdmHealthIdSearchSchema, request.body, 'ABHA search');
       const data = await service.searchByHealthId(tenantId, abhaAddress);
       return reply.send({ success: true, data });
     }
@@ -158,7 +175,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.linkCareContext(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -169,7 +186,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId } = request.session;
-      const { patientAbhaAddress } = (request.body || {}) as { patientAbhaAddress: string };
+      const { patientAbhaAddress } = parseWithSchema<{ patientAbhaAddress: string }>(AbdmDiscoverSchema, request.body, 'care context discovery');
       const data = await service.discoverCareContexts(tenantId, patientAbhaAddress);
       return reply.status(200).send({ success: true, data });
     }
@@ -180,7 +197,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.initCareContextLinking(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -191,7 +208,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.confirmCareContextLinking(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -212,7 +229,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.processScanAndShare(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -236,7 +253,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.createConsentRequest(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -247,7 +264,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const { artefactId } = (request.body || {}) as { artefactId: string };
+      const { artefactId } = parseWithSchema<{ artefactId: string }>(AbdmRevokeConsentSchema, request.body, 'consent revocation');
       const data = await service.revokeConsent(tenantId, branchId || 'branch_default', userId, artefactId);
       return reply.status(200).send({ success: true, data });
     }
@@ -268,7 +285,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.generateFhirBundle(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -279,7 +296,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: abdmGuard },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.requestHealthInformationTransfer(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -289,10 +306,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/abdm/m3/health-information/encrypt-payload',
     { preHandler: abdmGuard },
     async (request, reply) => {
-      const { receiverPublicKeyPem, plainTextPayload } = (request.body || {}) as {
-        receiverPublicKeyPem: string;
-        plainTextPayload: string | Record<string, unknown>;
-      };
+      const { receiverPublicKeyPem, plainTextPayload } = parseWithSchema<z.infer<typeof AbdmEncryptSchema>>(AbdmEncryptSchema, request.body, 'health payload encryption');
       const data = service.encryptHealthPayload(receiverPublicKeyPem, plainTextPayload);
       return reply.status(200).send({ success: true, data });
     }
@@ -302,13 +316,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/abdm/m3/health-information/decrypt-payload',
     { preHandler: abdmGuard },
     async (request, reply) => {
-      const { privateKeyPem, senderPublicKeyPem, encryptedData, iv, authTag } = (request.body || {}) as {
-        privateKeyPem: string;
-        senderPublicKeyPem: string;
-        encryptedData: string;
-        iv: string;
-        authTag: string;
-      };
+      const { privateKeyPem, senderPublicKeyPem, encryptedData, iv, authTag } = parseWithSchema<z.infer<typeof AbdmDecryptSchema>>(AbdmDecryptSchema, request.body, 'health payload decryption');
       const data = service.decryptHealthPayload(privateKeyPem, senderPublicKeyPem, encryptedData, iv, authTag);
       return reply.status(200).send({ success: true, data });
     }
@@ -373,7 +381,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/abdm/callback/v0.5/care-contexts/on-discover',
     async (request, reply) => {
       verifyAbdmCallback(request);
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.handleNhaCallback('ON_DISCOVER_CALLBACK', payload);
       return reply.status(200).send(data);
     }
@@ -383,7 +391,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/abdm/callback/v0.5/consents/hip/on-notify',
     async (request, reply) => {
       verifyAbdmCallback(request);
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseWithSchema<Record<string, unknown>>(AbdmLooseSchema, request.body, 'ABDM payload');
       const data = await service.handleNhaCallback('ON_NOTIFY_CONSENT_CALLBACK', payload);
       return reply.status(200).send(data);
     }

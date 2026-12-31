@@ -12,7 +12,8 @@ import {
 } from '@docsearch/shared-core';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { encounterService } from '../services/encounter-service.js';
-import { getAuthToken } from '../services/api-client.js';
+import { getAuthToken, getCsrfTokenFromCookie } from '../services/api-client.js';
+import { getApiBaseUrl, getCompanyPortalUrl } from '../utils/portal-urls.js';
 import { usePartnerI18n } from '../i18n/PartnerI18nContext.js';
 
 // Lazy-loaded secondary modals & drawers for minimal initial partner platform shell bundle
@@ -2505,9 +2506,14 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
                 const sessionId = parsed?.sessionId || (currentUser as any)?.ghostSessionId;
                 const returnToken = parsed?.founderToken || parsed?.originToken || '';
                 if (sessionId) {
-                  await fetch('http://127.0.0.1:4000/api/v1/company/godmode/impersonate/end', {
+                  const csrf = getCsrfTokenFromCookie();
+                  await fetch(`${getApiBaseUrl()}/api/v1/company/godmode/impersonate/end`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(csrf ? { 'x-csrf-token': csrf } : {})
+                    },
                     body: JSON.stringify({ sessionId })
                   }).catch(() => {});
                 }
@@ -2515,11 +2521,11 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
                 localStorage.removeItem('docsearch_partner_staff_auth');
                 localStorage.removeItem('docsearch_auth_token');
                 const returnUrl = returnToken
-                  ? `http://localhost:5177/?token=${encodeURIComponent(returnToken)}&sso_token=${encodeURIComponent(returnToken)}`
-                  : 'http://localhost:5177';
+                  ? getCompanyPortalUrl(`/?token=${encodeURIComponent(returnToken)}&sso_token=${encodeURIComponent(returnToken)}`)
+                  : getCompanyPortalUrl();
                 window.location.href = returnUrl;
               } catch {
-                window.location.href = 'http://localhost:5177';
+                window.location.href = getCompanyPortalUrl();
               }
             }}
             style={{

@@ -236,6 +236,31 @@ export async function apiRequest<T>(
   }
 }
 
+export async function secureFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {}
+): Promise<Response> {
+  const method = String(init.method || 'GET').toUpperCase();
+  const headers = new Headers(init.headers);
+  if (!headers.has('Authorization')) {
+    const token = getAuthToken();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers.has('x-csrf-token')) {
+    const csrfToken = getCsrfTokenFromCookie();
+    if (csrfToken) {
+      headers.set('x-csrf-token', csrfToken);
+    }
+  }
+  return fetch(input, {
+    ...init,
+    credentials: init.credentials || 'include',
+    headers
+  });
+}
+
 export async function apiCall<T>(
   endpoint: string,
   options: RequestInit = {}

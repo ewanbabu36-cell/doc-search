@@ -17,7 +17,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-docsearch_admin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be configured}
     volumes:
-      - pg-primary-data:/var/lib/postgresql/data
+      - pg-primary-data:/var/lib/postgresql
+      - pg-wal-archive:/var/lib/postgresql-archive
       - ./packages/database/src/partitioning/declarative-partitioning.sql:/docker-entrypoint-initdb.d/01-partitioning.sql:ro
     command: >
       postgres
@@ -36,7 +37,7 @@ services:
         -c wal_level=replica
         -c max_wal_senders=10
         -c archive_mode=on
-        -c archive_command='test ! -f /var/lib/postgresql/data/archive/%f && cp %p /var/lib/postgresql/data/archive/%f'
+        -c archive_command='test ! -f /var/lib/postgresql-archive/%f && cp %p /var/lib/postgresql-archive/%f'
     ports:
       - "5432:5432"
     healthcheck:
@@ -70,7 +71,7 @@ services:
 
   # 3. PgBouncer Connection Pooler (Multiplexes 10,000 incoming conns to 100)
   pgbouncer:
-    image: edoburu/pgbouncer:latest
+    image: edoburu/pgbouncer:v1.26.2-p0
     container_name: docsearch-pgbouncer
     environment:
       DB_USER: ${POSTGRES_USER:-docsearch_admin}
@@ -95,8 +96,10 @@ services:
   redis-cluster:
     image: redis:7.2-alpine
     container_name: docsearch-redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be configured}
     command: >
-      redis-server
+      sh -c 'exec redis-server
         --maxmemory 16gb
         --maxmemory-policy allkeys-lru
         --appendonly yes
@@ -104,13 +107,13 @@ services:
         --tcp-backlog 511
         --timeout 0
         --tcp-keepalive 300
-        --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be configured}
+        --requirepass "$$REDIS_PASSWORD"'
     ports:
       - "6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -120,7 +123,7 @@ services:
   api-gateway:
     build:
       context: .
-      dockerfile: apps/api-gateway/Dockerfile
+      dockerfile: docker/Dockerfile.api-gateway
     container_name: docsearch-gateway
     environment:
       NODE_ENV: production
@@ -130,6 +133,13 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-docsearch_admin}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be configured}@pgbouncer:5432/docsearch
       DATABASE_REPLICA_URL: postgresql://${POSTGRES_USER:-docsearch_admin}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be configured}@postgres-replica:5432/docsearch
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be configured}@redis-cluster:6379
+      REQUIRE_REDIS_IN_PROD: ${REQUIRE_REDIS_IN_PROD:-true}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
+      FREE_PLATFORM_MODE: ${FREE_PLATFORM_MODE:-true}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be configured}
+      JWT_ISSUER: docsearch-api
+      JWT_AUDIENCE: docsearch-platform
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY must be configured}
       RATE_LIMIT_MAX: 10000
       RATE_LIMIT_TIME_WINDOW: 60000
     ports:
@@ -143,13 +153,16 @@ services:
   async-worker:
     build:
       context: .
-      dockerfile: apps/api-gateway/Dockerfile
+      dockerfile: docker/Dockerfile.api-gateway
     container_name: docsearch-worker
     environment:
       NODE_ENV: production
       WORKER_MODE: true
       DATABASE_URL: postgresql://${POSTGRES_USER:-docsearch_admin}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be configured}@pgbouncer:5432/docsearch
       REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be configured}@redis-cluster:6379
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be configured}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY must be configured}
+      FREE_PLATFORM_MODE: ${FREE_PLATFORM_MODE:-true}
     depends_on:
       - pgbouncer
       - redis-cluster
@@ -157,4 +170,5 @@ services:
 
 volumes:
   pg-primary-data:
+  pg-wal-archive:
   redis-data:

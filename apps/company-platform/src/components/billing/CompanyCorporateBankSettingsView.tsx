@@ -12,6 +12,7 @@ import {
   TableHead,
   TableCell
 } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface CompanyCorporateFinancialConfig {
   legalEntityName: string;
@@ -138,7 +139,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
     setErrorMessage(null);
     try {
       // 1. Fetch financial config
-      const res = await fetch('/api/v1/company/financial-settings', {
+      const res = await secureFetch('/api/v1/company/financial-settings', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -150,7 +151,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
       }
 
       // 2. Fetch pending payments
-      const payRes = await fetch('/api/v1/commercial/hq/pending-payments', {
+      const payRes = await secureFetch('/api/v1/commercial/hq/pending-payments', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (payRes.ok) {
@@ -162,7 +163,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
 
       // 3. Fetch partner smart virtual accounts
       try {
-        const vansRes = await fetch('/api/v1/company/financial-settings/partner-vans', {
+        const vansRes = await secureFetch('/api/v1/company/financial-settings/partner-vans', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (vansRes.ok) {
@@ -194,7 +195,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
     setIsVerifyingPennyDrop(true);
     setErrorMessage(null);
     try {
-      const res = await fetch('/api/v1/company/financial-settings/verify-penny-drop', {
+      const res = await secureFetch('/api/v1/company/financial-settings/verify-penny-drop', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -236,7 +237,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
 
     setIsSaving(true);
     try {
-      const res = await fetch('/api/v1/company/financial-settings', {
+      const res = await secureFetch('/api/v1/company/financial-settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -272,7 +273,7 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
           : undefined;
       const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)docsearch_csrf_token=([^;]+)/) : null;
       const csrfToken = csrfMatch?.[1] ? decodeURIComponent(csrfMatch[1]) : null;
-      const res = await fetch('/api/v1/commercial/hq/verify-payment', {
+      const res = await secureFetch('/api/v1/commercial/hq/verify-payment', {
         method: 'POST',
         credentials: 'include',
         headers: {

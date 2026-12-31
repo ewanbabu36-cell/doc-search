@@ -11,8 +11,8 @@ describe('Docker & CI/CD Deployment Architecture Integrity Test Suite', () => {
     assert.ok(fs.existsSync(dockerfilePath), 'Dockerfile.api-gateway must exist');
 
     const content = fs.readFileSync(dockerfilePath, 'utf8');
-    assert.ok(content.includes('FROM node:20-alpine AS builder'), 'Must contain builder stage');
-    assert.ok(content.includes('FROM node:20-alpine AS runner'), 'Must contain runner stage');
+    assert.ok(content.includes('FROM node:22-alpine AS builder'), 'Must contain Node 22 LTS builder stage');
+    assert.ok(content.includes('FROM node:22-alpine AS runner'), 'Must contain Node 22 LTS runner stage');
     assert.ok(content.includes('USER docsearch'), 'Must run as unprivileged docsearch user');
     assert.ok(content.includes('HEALTHCHECK'), 'Must define Docker HEALTHCHECK instruction');
     assert.ok(content.includes('dumb-init'), 'Must use dumb-init for proper signal handling');
@@ -55,7 +55,10 @@ describe('Docker & CI/CD Deployment Architecture Integrity Test Suite', () => {
 
     const content = fs.readFileSync(composePath, 'utf8');
     assert.ok(content.includes('postgres:18-alpine'), 'Must include PostgreSQL 18');
+    assert.ok(content.includes('postgres_data:/var/lib/postgresql\n') || content.includes('postgres_data:/var/lib/postgresql\r\n'), 'Must mount PG 18 volume at /var/lib/postgresql');
     assert.ok(content.includes('redis:7-alpine'), 'Must include Redis 7');
+    assert.ok(content.includes('--requirepass'), 'Must require Redis password authentication');
+    assert.ok(content.includes('REDISCLI_AUTH'), 'Must authenticate Redis healthcheck via REDISCLI_AUTH');
     assert.ok(content.includes('api-gateway:'), 'Must include API Gateway service');
     assert.ok(content.includes('partner-platform:'), 'Must include Partner Platform frontend');
     assert.ok(content.includes('company-platform:'), 'Must include Company Platform frontend');
@@ -79,8 +82,20 @@ describe('Docker & CI/CD Deployment Architecture Integrity Test Suite', () => {
 
     const content = fs.readFileSync(envPath, 'utf8');
     assert.ok(content.includes('POSTGRES_USER='), 'Must define database credentials');
+    assert.ok(content.includes('REDIS_PASSWORD='), 'Must define Redis password');
     assert.ok(content.includes('JWT_SECRET='), 'Must define JWT cryptographic secret');
     assert.ok(content.includes('REDIS_URL='), 'Must define Redis caching URL');
+  });
+
+  it('TEST 07b: docker-compose.scale.yml pins PgBouncer, authenticates Redis healthcheck, and uses PG 18 volume path', () => {
+    const scalePath = path.join(rootDir, 'docker-compose.scale.yml');
+    const content = fs.readFileSync(scalePath, 'utf8');
+    assert.ok(!content.includes(':latest'), 'Must never use unpinned :latest image tags');
+    assert.ok(content.includes('edoburu/pgbouncer:v1.26.2-p0'), 'Must pin PgBouncer to security-patched release');
+    assert.ok(content.includes('REDISCLI_AUTH'), 'Must authenticate redis-cluster healthcheck');
+    assert.ok(content.includes('pg-primary-data:/var/lib/postgresql'), 'Must use PG 18 volume mount root');
+    assert.ok(!content.includes('pg-primary-data:/var/lib/postgresql/data'), 'Must not use legacy PG 17 volume mount');
+    assert.ok(content.includes('dockerfile: docker/Dockerfile.api-gateway'), 'Must use hardened production api-gateway Dockerfile');
   });
 
   it('TEST 08: .github/workflows/docker-publish.yml contains multi-arch build and Trivy vulnerability scan', () => {

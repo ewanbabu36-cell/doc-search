@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { HospitalStaffUser } from '../auth/HospitalStaffLogin.js';
+import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 
 export interface PartnerOffersRewardsHubProps {
   currentUser?: HospitalStaffUser | undefined;
@@ -45,7 +46,7 @@ export const PartnerOffersRewardsHub: React.FC<PartnerOffersRewardsHubProps> = (
   const [calcHospitals, setCalcHospitals] = useState(1);
 
   const referralCode = `DOC-REF-${currentUser?.id || 'PARTNER-2026'}`;
-  const referralUrl = `http://localhost:5175?ref=${referralCode}&view=register`;
+  const referralUrl = getLandingPortalUrl(`/?ref=${encodeURIComponent(referralCode)}&view=register`);
 
   const handleCopyLink = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -58,7 +59,7 @@ export const PartnerOffersRewardsHub: React.FC<PartnerOffersRewardsHubProps> = (
   const handleWhatsAppShare = (customText?: string) => {
     const defaultText = `🏥 *DOC SEARCH PARTNER INVITATION*\n\nDear Doctor / Healthcare Director,\n\nYou have been invited to claim a *100% Free Lifetime Enterprise Grant* on India's Next-Gen ABDM 2.0 & AI-powered Healthcare Platform (DOC SEARCH).\n\n✨ Key Highlights:\n- Ambient AI Voice Consultation Scribe & CDSS\n- ABDM M1-M3 Instant Integration\n- Digital Prescription Dispatch via WhatsApp\n- ₹0 Lifetime License Cost for Early Adopters\n\nClaim your facility seat now:\n👉 ${referralUrl}\n\nReferral Code: *${referralCode}*`;
     const message = encodeURIComponent(customText || defaultText);
-    window.open(`https://api.whatsapp.com/send?text=${message}`, '_blank');
+    window.open(`https://api.whatsapp.com/send?text=${message}`, '_blank', 'noopener,noreferrer');
   };
 
   // Sample tracked referrals

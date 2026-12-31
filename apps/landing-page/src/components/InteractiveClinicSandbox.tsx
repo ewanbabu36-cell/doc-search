@@ -12,7 +12,10 @@ interface Props {
 export const InteractiveClinicSandbox: React.FC<Props> = ({
   onOpenDemoModal,
   onOpenRegisterModal,
-  partnerPortalUrl = 'http://localhost:5173'
+  partnerPortalUrl = ((import.meta as any)?.env?.VITE_PARTNER_URL as string) ||
+    (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:5173'
+      : 'https://partner.docsearch.health')
 }) => {
   const [activePersona, setActivePersona] = useState<SandboxPersona>('SOLO_CLINIC');
 

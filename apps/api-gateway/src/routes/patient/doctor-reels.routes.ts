@@ -1,4 +1,5 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import {
   type DoctorReelDto,
   type ReelCategory,
@@ -7,9 +8,30 @@ import {
   DEFAULT_NMC_HEALTH_DISCLAIMER
 } from '@docsearch/api-contracts';
 import { getDatabase, platformSettings, eq } from '@docsearch/database';
-import { createLogger, distributedCache } from '@docsearch/shared-core';
+import { createLogger } from '@docsearch/shared-core';
+import { distributedCache } from '@docsearch/shared-core/server';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import { env } from '../../config/env.js';
+
+const PresignedReelUploadSchema = z.object({
+  fileName: z.string().trim().max(255).optional(),
+  fileType: z.string().trim().regex(/^video\/[a-z0-9.+-]+$/i, 'Only video MIME types are allowed').optional(),
+  durationSeconds: z.coerce.number().finite().min(1).max(300).optional()
+});
+const PublishReelSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  videoUrl: z.string().trim().url().max(2000),
+  category: z.string().trim().min(1).max(64)
+}).passthrough();
+const ReelEngageSchema = z.object({
+  action: z.enum(['LIKE', 'UNLIKE', 'SAVE', 'UNSAVE', 'SHARE', 'BOOK_CONSULT'])
+});
+const ReelReportSchema = z.object({
+  reelId: z.string().trim().min(1).max(128),
+  reason: z.string().trim().min(1).max(256),
+  comment: z.string().trim().max(1000).optional()
+});
 
 const logger = createLogger('doctor-reels-routes');
 const REELS_SETTINGS_KEY = 'DOCTOR_HEALTH_REELS';
@@ -148,7 +170,7 @@ export const doctorReelsRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/reels/presigned-upload',
     { preHandler: [authenticate, requireRoles('DOCTOR', 'SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN')] },
     async (request, reply) => {
-      const body = (request.body || {}) as { fileName?: string; fileType?: string; durationSeconds?: number };
+      const body = parseWithSchema<z.infer<typeof PresignedReelUploadSchema>>(PresignedReelUploadSchema, request.body, 'presigned upload request');
       const cdnBase = env.MEDIA_CDN_BASE_URL?.replace(/\/$/, '');
       if (env.NODE_ENV === 'production' && !cdnBase) {
         return reply.status(503).send({
@@ -179,7 +201,7 @@ export const doctorReelsRoutes: FastifyPluginAsync = async (fastify) => {
    * Doctor Creator Studio publishes a verified Swasthya Short with NMC Ethics & Drug Brand checks.
    */
   fastify.post('/api/v1/reels/publish', { preHandler: [authenticate, requireRoles('DOCTOR', 'SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN')] }, async (request, reply) => {
-    const body = request.body as Partial<DoctorReelDto>;
+    const body = parseWithSchema<Partial<DoctorReelDto>>(PublishReelSchema, request.body, 'reel publish payload');
 
     if (!body.title || !body.videoUrl || !body.category) {
       return reply.status(400).send({
@@ -284,7 +306,7 @@ export const doctorReelsRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { action } = (request.body || {}) as { action: ReelEngagementAction };
+    const { action } = parseWithSchema<{ action: ReelEngagementAction }>(ReelEngageSchema, request.body, 'reel engagement action');
     const reels = await loadReelsStore();
     const reel = reels.find((r) => r.id === id);
 
@@ -335,7 +357,7 @@ export const doctorReelsRoutes: FastifyPluginAsync = async (fastify) => {
    * Patient safety mechanism to report medical misinformation or policy violations.
    */
   fastify.post('/api/v1/reels/report', async (request) => {
-    const body = (request.body || {}) as { reelId: string; reason: string; comment?: string };
+    const body = parseWithSchema<z.infer<typeof ReelReportSchema>>(ReelReportSchema, request.body, 'reel report payload');
     logger.warn('Patient reported medical awareness reel', body);
     return {
       success: true,

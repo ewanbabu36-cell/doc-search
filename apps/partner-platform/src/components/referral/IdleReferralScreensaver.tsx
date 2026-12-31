@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { HospitalStaffUser } from '../auth/HospitalStaffLogin.js';
+import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 
 export interface IdleReferralScreensaverProps {
   currentUser?: HospitalStaffUser | undefined;
@@ -31,7 +32,7 @@ export const IdleReferralScreensaver: React.FC<IdleReferralScreensaverProps> = (
   const timerRef = useRef<any>(null);
 
   const referralCode = `DOC-REF-${currentUser?.id || 'PARTNER-2026'}`;
-  const referralUrl = `http://localhost:5175?ref=${referralCode}&view=register`;
+  const referralUrl = getLandingPortalUrl(`/?ref=${encodeURIComponent(referralCode)}&view=register`);
 
   // Total 5 rich informative slides
   const slides: SlideData[] = [

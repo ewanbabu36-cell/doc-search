@@ -9,6 +9,7 @@
  */
 
 import { showToast } from './feedback';
+import { getPartnerPortalUrl } from './portal-urls.js';
 
 export interface PartnerWelcomeKitData {
   partnerId: string;
@@ -51,9 +52,10 @@ function escapeHtml(text: string | number | undefined | null): string {
 }
 
 function safeHttpUrl(url: string | undefined): string {
-  if (!url) return 'http://localhost:5173/';
+  const fallback = getPartnerPortalUrl('/');
+  if (!url) return fallback;
   const trimmed = url.trim();
-  return /^https?:\/\//i.test(trimmed) ? trimmed : 'http://localhost:5173/';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : fallback;
 }
 
 export function getCategoryMenuBookItems(classification: string): Array<{ label: string; val: string }> {
@@ -305,7 +307,7 @@ export function generateAndDownloadWelcomeKitPdf(data: PartnerWelcomeKitData): v
   contentLines.push('/F1 8.5 Tf');
   contentLines.push('0.7 0.8 0.9 rg');
   contentLines.push(`1 0 0 1 ${margin + 14} ${credTop - 38} Tm`);
-  contentLines.push(`(${escapePdfText(`Partner Portal URL: ${data.loginUrl || 'http://localhost:5173/'}  (Accessible 24x7 from any device/browser)`)}) Tj`);
+  contentLines.push(`(${escapePdfText(`Partner Portal URL: ${safeHttpUrl(data.loginUrl)}  (Accessible 24x7 from any device/browser)`)}) Tj`);
 
   contentLines.push('/F2 10 Tf');
   contentLines.push('1 1 1 rg');

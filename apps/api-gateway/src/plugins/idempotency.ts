@@ -258,7 +258,13 @@ export async function claimInFlightIdempotency(
     const existing = await getIdempotentResponse(tenantId, key);
     return { claimed: false, existingRecord: existing };
   } catch (err: any) {
-    const isConflict = String(err).includes('unique constraint') || String(err).includes('duplicate key') || err?.code === '23505';
+    const cause = err?.cause;
+    const errText = `${String(err)} ${String(cause?.message || cause || '')}`.toLowerCase();
+    const pgCode = err?.code || cause?.code;
+    const isConflict =
+      pgCode === '23505' ||
+      errText.includes('unique constraint') ||
+      errText.includes('duplicate key');
     if (isConflict) {
       const existing = await getIdempotentResponse(tenantId, key);
       if (existing && existing.isStale) {
@@ -266,8 +272,13 @@ export async function claimInFlightIdempotency(
       }
       return { claimed: false, existingRecord: existing };
     }
-    logger.error('Failed to register in-flight idempotency lease', { error: String(err), tenantId, key });
-    return { claimed: true };
+    logger.error('Failed to register in-flight idempotency lease (fail-closed)', {
+      error: errText.trim(),
+      code: pgCode,
+      tenantId,
+      key
+    });
+    return { claimed: false };
   }
 }
 

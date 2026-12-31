@@ -4,6 +4,7 @@ import type { RoleType } from '@docsearch/api-contracts';
 import { SYSTEM_STAFF_PRESETS } from './systemStaffCredentials.js';
 import {
   getDatabase,
+  withSecurityContext,
   users,
   userCredentials,
   operationalStaff,
@@ -1100,21 +1101,25 @@ export class RealAuthService {
 
     if (db && user.tenantId && user.branchId && user.branchId.length === 36 && user.tenantId.length === 36) {
       try {
-        await db.insert(tenants).values({
-          id: user.tenantId,
-          name: user.tenantName || 'Healthcare Facility',
-          slug: `tenant-${user.tenantId.slice(0, 8)}`,
-          status: 'ACTIVE'
-        }).onConflictDoNothing();
+        await withSecurityContext(db, { tenantId: user.tenantId, branchId: user.branchId, isSuperAdmin: true }, async (tx) => {
+          await tx.insert(tenants).values({
+            id: user.tenantId,
+            name: user.tenantName || 'Healthcare Facility',
+            slug: `tenant-${user.tenantId.slice(0, 8)}`,
+            status: 'ACTIVE'
+          }).onConflictDoNothing();
 
-        await db.insert(branches).values({
-          id: user.branchId,
-          tenantId: user.tenantId,
-          name: `${user.tenantName || 'Healthcare'} Main Branch`,
-          code: `BR-${user.branchId.slice(0, 6).toUpperCase()}`,
-          status: 'ACTIVE'
-        }).onConflictDoNothing();
-      } catch {}
+          await tx.insert(branches).values({
+            id: user.branchId,
+            tenantId: user.tenantId,
+            name: `${user.tenantName || 'Healthcare'} Main Branch`,
+            code: `BR-${user.branchId.slice(0, 6).toUpperCase()}`,
+            status: 'ACTIVE'
+          }).onConflictDoNothing();
+        });
+      } catch (err) {
+        logger.warn('Failed to ensure tenant/branch baseline rows during login', { error: err instanceof Error ? err.message : String(err) });
+      }
     }
 
     return user;
@@ -1275,17 +1280,21 @@ export class RealAuthService {
 
         if (record.branchId && record.branchId.length === 36) {
           try {
-            await db
-              .insert(branches)
-              .values({
-                id: record.branchId,
-                tenantId: record.tenantId,
-                name: `${record.tenantName || 'Healthcare'} Main Branch`,
-                code: `BR-${record.branchId.slice(0, 6).toUpperCase()}`,
-                status: 'ACTIVE'
-              })
-              .onConflictDoNothing();
-          } catch {}
+            await withSecurityContext(db, { tenantId: record.tenantId, branchId: record.branchId, isSuperAdmin: true }, async (tx) => {
+              await tx
+                .insert(branches)
+                .values({
+                  id: record.branchId,
+                  tenantId: record.tenantId,
+                  name: `${record.tenantName || 'Healthcare'} Main Branch`,
+                  code: `BR-${record.branchId.slice(0, 6).toUpperCase()}`,
+                  status: 'ACTIVE'
+                })
+                .onConflictDoNothing();
+            });
+          } catch (err) {
+            logger.warn('Failed to ensure partner branch row during credential registration', { error: err instanceof Error ? err.message : String(err) });
+          }
         }
       }
 
