@@ -445,7 +445,7 @@ export const DocSearchLandingPage: React.FC = () => {
 
           {/* Offer Headline & Benefits */}
           <span style={{ color: '#F8FAFC', fontWeight: 600 }}>
-            🎉 <strong>{campaign.title}:</strong> 100% Free {campaign.durationMonths}-Month {campaign.planName} Access (Worth ₹{campaign.originalPriceInr.toLocaleString('en-IN')})
+            🎉 <strong>{campaign.title}:</strong> 100% Free Forever — Zero Subscriptions, Zero Seat Caps, All Modules Included
           </span>
 
           {/* Seats Counter Badge */}
@@ -2935,8 +2935,8 @@ export const DocSearchLandingPage: React.FC = () => {
               a: 'DocSearch provides automated data ingestion pipelines supporting CSV, Excel, JSON, and HL7 FHIR R4 imports. Our deployment engineering team extracts and sanitizes previous OPD consultation registries, IPD bed histories, and pharmacy stock ledgers within 48 hours, ensuring zero data loss and seamless continuity from Day 1.'
             },
             {
-              q: 'What is the commercial model after the Pioneer Free Onboarding Phase (first 10,000 partners)?',
-              a: 'The Pioneer Phase is a complimentary onboarding tier for the first 10,000 registered healthcare partners to experience the full foundational DocSearch Operating System. As your hospital scales or requires high-throughput advanced capabilities (multi-bed ICU telemetry streams, high-volume Web PACS cloud storage, dedicated enterprise ABDM gateways), transparent, scalable subscription tiers are available with zero restrictive multi-year lock-ins.'
+              q: 'Is DocSearch really 100% free and subscription-less?',
+              a: 'Yes. DocSearch runs in 100% Free, Subscription-Less Mode by default (FREE_PLATFORM_MODE=true) with zero monthly fees, zero renewal lockouts, and zero doctor/staff/bed seat caps for all KYC-verified healthcare facilities. Enterprise security controls — KYC approval, RBAC, MFA, multi-tenant PostgreSQL RLS, and regulatory document compliance — remain strictly enforced.'
             }
           ].map((faq, fidx) => {
             const isOpen = openFaqIndex === fidx;

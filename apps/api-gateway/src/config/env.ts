@@ -32,6 +32,10 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().optional(),
   REQUIRE_REDIS_IN_PROD: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
   REQUIRE_ADMIN_MFA: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
+  FREE_PLATFORM_MODE: z.preprocess(
+    (val) => (val === undefined || val === '' ? true : !(val === 'false' || val === false || val === '0')),
+    z.boolean()
+  ).default(true),
 
   // External ABDM National Health Gateway Configuration
   ABDM_BASE_URL: z.string().url().optional(),
@@ -115,6 +119,26 @@ const EnvSchema = z.object({
 export type Env = z.infer<typeof EnvSchema>;
 
 export const env = validateEnv(EnvSchema);
+
+/**
+ * Resolves whether DocSearch is operating in 100% Free, Subscription-Less Mode.
+ * Precedence:
+ * 1. Explicit env override `FREE_PLATFORM_MODE=false|0` forces commercial/paid enforcement.
+ * 2. Explicit env override `FREE_PLATFORM_MODE=true|1` forces free subscription-less mode.
+ * 3. Otherwise follows the live HQ Monetization toggle (`globalFreeModeEnabled`, default true).
+ */
+export function isFreePlatformMode(hqGlobalFreeMode?: boolean): boolean {
+  const raw = process.env['FREE_PLATFORM_MODE'];
+  if (raw !== undefined && raw.trim() !== '') {
+    const normalized = raw.trim().toLowerCase();
+    if (normalized === 'false' || normalized === '0') return false;
+    if (normalized === 'true' || normalized === '1') return true;
+  }
+  if (typeof hqGlobalFreeMode === 'boolean') {
+    return hqGlobalFreeMode;
+  }
+  return env.FREE_PLATFORM_MODE;
+}
 
 export const DEV_DEFAULT_JWT_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
 export const DEV_DEFAULT_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';

@@ -172,6 +172,8 @@ describe('DOC SEARCH — P0 & P1 Controlled Remediation & Independent Verificati
   before(async () => {
     process.env['JWT_SECRET'] = MASTER_SECRET;
     process.env['NODE_ENV'] = 'test';
+    // Explicitly test commercial paywall/seat-quota enforcement when FREE_PLATFORM_MODE=false (paid mode opt-in).
+    process.env['FREE_PLATFORM_MODE'] = 'false';
 
     const dbInstance = await setupTestDatabase({ seedBaseline: true });
     await partnerOnboardingRepository.seedBaselinePartnersIfEmpty(dbInstance.db);

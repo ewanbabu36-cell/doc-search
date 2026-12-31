@@ -16,6 +16,8 @@ import {
 } from '@docsearch/database';
 import { AppError, ErrorCode, createLogger, isModuleAllowedForPartnerProfile } from '@docsearch/shared-core';
 import { partnerGovernanceService } from './PartnerGovernanceService.js';
+import { monetizationEngineService } from './MonetizationEngineService.js';
+import { isFreePlatformMode } from '../../config/env.js';
 
 
 const logger = createLogger('entitlement-service');
@@ -34,6 +36,7 @@ export interface LimitCheckResult {
   limit?: number;
   currentCount: number;
   limitType: 'DOCTORS' | 'USERS' | 'BRANCHES';
+  unlimited?: boolean;
 }
 
 export class EntitlementService {
@@ -186,6 +189,67 @@ export class EntitlementService {
               l.status === 'GRACE_PERIOD'
           ) || tenantLicenses[0]
         : undefined;
+
+    // 100% Free, Subscription-Less Mode: grant all profile-permitted modules with zero plan/paywall gate.
+    // Still enforces: kill-switch freeze, explicit HQ module disable override (checked above),
+    // explicitly SUSPENDED/REVOKED license kill-switch, KYC approval status, and partner profile boundaries.
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
+    if (freeModeActive) {
+      if (license) {
+        const licStatus = String(license.status || '').toUpperCase().trim();
+        if (licStatus === 'SUSPENDED' || licStatus === 'REVOKED' || licStatus === 'TERMINATED') {
+          return false;
+        }
+      }
+      const db = getDatabase();
+      if (db) {
+        try {
+          const [prof] = await withSecurityContext(
+            db,
+            {
+              userId: session?.userId || '00000000-0000-4000-8000-000000000001',
+              tenantId,
+              isSuperAdmin: Boolean(session?.isSuperAdmin)
+            },
+            (tx) =>
+              tx
+                .select()
+                .from(partnerProfiles)
+                .where(eq(partnerProfiles.tenantId, tenantId))
+                .limit(1)
+          );
+          if (prof) {
+            const blockedStatuses = new Set([
+              'PENDING',
+              'PENDING_APPROVAL',
+              'PENDING_HQ_REVIEW',
+              'PENDING_VERIFICATION',
+              'REJECTED',
+              'SUSPENDED',
+              'REVOKED',
+              'TERMINATED',
+              'BLOCKED',
+              'LOCKED'
+            ]);
+            const lifecycle = String(prof.lifecycleStatus || '').toUpperCase().trim();
+            const verification = String(prof.verificationStatus || '').toUpperCase().trim();
+            if (blockedStatuses.has(lifecycle) || blockedStatuses.has(verification)) {
+              return false;
+            }
+          }
+        } catch {
+          // Non-fatal in non-DB unit environments
+        }
+      }
+      const normalizedFreeCode = featureCode.toUpperCase().trim();
+      const freePartnerType = await this.resolvePartnerType(tenantId, session, license);
+      if (freePartnerType && !isModuleAllowedForPartnerProfile(freePartnerType, normalizedFreeCode)) {
+        return false;
+      }
+      return true;
+    }
 
     if (!license) {
       return false;
@@ -537,20 +601,14 @@ export class EntitlementService {
   async checkDoctorLimit(tenantId: string, currentCount?: number): Promise<LimitCheckResult> {
     const govQuotas = partnerGovernanceService.getGovernanceSnapshot(tenantId)?.quotas;
     const hasQuotaOverride = partnerGovernanceService.hasExplicitQuotaOverride(tenantId);
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
     const tenantLicenses = await licenseRepository.findByTenantId(tenantId);
     const license =
       (tenantLicenses &&
         tenantLicenses.find((l) => l.status === 'ACTIVE' || l.status === 'EXPIRING_SOON' || l.status === 'GRACE_PERIOD')) ||
       (tenantLicenses && tenantLicenses.length > 0 ? tenantLicenses[0] : null);
-
-    const maxAllowed =
-      (hasQuotaOverride ? govQuotas?.maxDoctorSeats : undefined) ??
-      (license?.metadata as any)?.maxDoctors ??
-      (license?.metadata as any)?.maxDoctorSeats ??
-      (license?.metadata as any)?.doctorSeats ??
-      license?.maxDoctors ??
-      govQuotas?.maxDoctorSeats ??
-      20;
 
     let countVal = currentCount;
     if (countVal === undefined) {
@@ -576,6 +634,26 @@ export class EntitlementService {
       }
     }
 
+    if (freeModeActive && !hasQuotaOverride) {
+      return {
+        allowed: true,
+        maxAllowed: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+        currentCount: countVal,
+        limitType: 'DOCTORS',
+        unlimited: true
+      };
+    }
+
+    const maxAllowed =
+      (hasQuotaOverride ? govQuotas?.maxDoctorSeats : undefined) ??
+      (license?.metadata as any)?.maxDoctors ??
+      (license?.metadata as any)?.maxDoctorSeats ??
+      (license?.metadata as any)?.doctorSeats ??
+      license?.maxDoctors ??
+      govQuotas?.maxDoctorSeats ??
+      20;
+
     return {
       allowed: countVal < maxAllowed,
       maxAllowed,
@@ -590,18 +668,15 @@ export class EntitlementService {
    */
   async checkStaffLimit(tenantId: string, currentCount?: number): Promise<LimitCheckResult> {
     const govQuotas = partnerGovernanceService.getGovernanceSnapshot(tenantId)?.quotas;
+    const hasQuotaOverride = partnerGovernanceService.hasExplicitQuotaOverride(tenantId);
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
     const tenantLicenses = await licenseRepository.findByTenantId(tenantId);
     const license =
       (tenantLicenses &&
         tenantLicenses.find((l) => l.status === 'ACTIVE' || l.status === 'EXPIRING_SOON' || l.status === 'GRACE_PERIOD')) ||
       (tenantLicenses && tenantLicenses.length > 0 ? tenantLicenses[0] : null);
-
-    const maxAllowed =
-      (license?.metadata as any)?.maxStaff ??
-      (license?.metadata as any)?.staffSeatsQuota ??
-      license?.maxConcurrentUsers ??
-      (govQuotas as any)?.maxStaffSeats ??
-      30;
 
     let countVal = currentCount;
     if (countVal === undefined) {
@@ -626,6 +701,24 @@ export class EntitlementService {
       }
     }
 
+    if (freeModeActive && !hasQuotaOverride) {
+      return {
+        allowed: true,
+        maxAllowed: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+        currentCount: countVal,
+        limitType: 'STAFF' as any,
+        unlimited: true
+      };
+    }
+
+    const maxAllowed =
+      (license?.metadata as any)?.maxStaff ??
+      (license?.metadata as any)?.staffSeatsQuota ??
+      license?.maxConcurrentUsers ??
+      (govQuotas as any)?.maxStaffSeats ??
+      30;
+
     return {
       allowed: countVal < maxAllowed,
       maxAllowed,
@@ -640,10 +733,12 @@ export class EntitlementService {
    */
   async checkBedLimit(tenantId: string, currentCount?: number): Promise<LimitCheckResult> {
     const govQuotas = partnerGovernanceService.getGovernanceSnapshot(tenantId)?.quotas;
+    const hasQuotaOverride = partnerGovernanceService.hasExplicitQuotaOverride(tenantId);
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
     const tenantLicenses = await licenseRepository.findByTenantId(tenantId);
     const license = tenantLicenses && tenantLicenses.length > 0 ? tenantLicenses[0] : null;
-
-    let maxAllowed = govQuotas?.maxBeds || (license?.metadata as any)?.maxBeds || 25;
 
     let countVal = currentCount;
     if (countVal === undefined) {
@@ -663,6 +758,19 @@ export class EntitlementService {
       }
     }
 
+    if (freeModeActive && !hasQuotaOverride) {
+      return {
+        allowed: true,
+        maxAllowed: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+        currentCount: countVal,
+        limitType: 'BEDS' as any,
+        unlimited: true
+      };
+    }
+
+    const maxAllowed = govQuotas?.maxBeds || (license?.metadata as any)?.maxBeds || 25;
+
     return {
       allowed: countVal < maxAllowed,
       maxAllowed,
@@ -676,9 +784,12 @@ export class EntitlementService {
    * Database-driven doctor / user limit check.
    */
   async checkUserLimit(tenantId: string, currentCount?: number): Promise<LimitCheckResult> {
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
+    const hasQuotaOverride = partnerGovernanceService.hasExplicitQuotaOverride(tenantId);
     const tenantLicenses = await licenseRepository.findByTenantId(tenantId);
     const license = tenantLicenses && tenantLicenses.length > 0 ? tenantLicenses[0] : null;
-    const maxAllowed = license ? license.maxDoctors || 25 : 25;
 
     let countVal = currentCount;
     if (countVal === undefined) {
@@ -698,6 +809,19 @@ export class EntitlementService {
       }
     }
 
+    if (freeModeActive && !hasQuotaOverride) {
+      return {
+        allowed: true,
+        maxAllowed: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+        currentCount: countVal,
+        limitType: 'DOCTORS',
+        unlimited: true
+      };
+    }
+
+    const maxAllowed = license ? license.maxDoctors || 25 : 25;
+
     return {
       allowed: countVal < maxAllowed,
       maxAllowed,
@@ -710,9 +834,12 @@ export class EntitlementService {
    * Database-driven branch / facility limit check.
    */
   async checkBranchLimit(tenantId: string, currentCount?: number): Promise<LimitCheckResult> {
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
+    const hasQuotaOverride = partnerGovernanceService.hasExplicitQuotaOverride(tenantId);
     const tenantLicenses = await licenseRepository.findByTenantId(tenantId);
     const license = tenantLicenses && tenantLicenses.length > 0 ? tenantLicenses[0] : null;
-    const maxAllowed = license ? license.maxBranches || 3 : 3;
 
     let countVal = currentCount;
     if (countVal === undefined) {
@@ -731,6 +858,19 @@ export class EntitlementService {
         countVal = 0;
       }
     }
+
+    if (freeModeActive && !hasQuotaOverride) {
+      return {
+        allowed: true,
+        maxAllowed: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+        currentCount: countVal,
+        limitType: 'BRANCHES',
+        unlimited: true
+      };
+    }
+
+    const maxAllowed = license ? license.maxBranches || 3 : 3;
 
     return {
       allowed: countVal < maxAllowed,

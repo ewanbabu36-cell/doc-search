@@ -582,6 +582,7 @@ export class StaffAdministrationService {
     });
 
     const limitCheck = await entitlementService.checkDoctorLimit(session.tenantId, activeDoctors.length);
+    if (limitCheck.unlimited) return;
     if (!limitCheck.allowed || activeDoctors.length >= limitCheck.maxAllowed) {
       throw AppError.forbidden(
         `Doctor seat quota exceeded (${activeDoctors.length}/${limitCheck.maxAllowed} active doctor seats used). Please upgrade your subscription plan or deactivate an existing doctor seat.`
@@ -606,6 +607,7 @@ export class StaffAdministrationService {
     });
 
     const limitCheck = await entitlementService.checkStaffLimit(session.tenantId, activeStaff.length);
+    if (limitCheck.unlimited) return;
     if (!limitCheck.allowed || activeStaff.length >= limitCheck.maxAllowed) {
       throw AppError.forbidden(
         `Staff seat quota exceeded (${activeStaff.length}/${limitCheck.maxAllowed} active staff seats used). Please upgrade your subscription plan or deactivate an existing staff member.`

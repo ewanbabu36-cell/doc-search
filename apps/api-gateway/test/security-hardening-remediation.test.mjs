@@ -1329,4 +1329,113 @@ describe('Post-Remediation Security Hardening Verification Suite', () => {
     });
     assert.equal(corrRes.headers['x-request-id'], 'req-world-std-001');
   });
+
+  test('21. [FREE-MODE] 100% Free Subscription-Less Mode removes paywalls/seat caps while preserving KYC, kill-switch, and profile boundaries', async () => {
+    const prevFreeEnv = process.env['FREE_PLATFORM_MODE'];
+    delete process.env['FREE_PLATFORM_MODE'];
+    try {
+      const { entitlementService } = await import('../dist/services/company/EntitlementService.js');
+      const { partnerAccountService } = await import('../dist/services/partner/PartnerAccountService.js');
+      const { licenseRepository } = await import('../dist/repositories/company/LicenseRepository.js');
+      const { monetizationEngineService } = await import('../dist/services/company/MonetizationEngineService.js');
+      const { launchOfferCampaignService } = await import('../dist/services/core/LaunchOfferCampaignService.js');
+
+      assert.equal(monetizationEngineService.getGlobalConfig().globalFreeModeEnabled, true);
+      assert.equal(launchOfferCampaignService.getCampaign().originalPriceInr, 0);
+      assert.equal(launchOfferCampaignService.getCampaign().discountedPriceInr, 0);
+
+      // 1. Verified tenant with ZERO license row still gets free AI Copilot & unlimited limits
+      const noLicenseTenantId = crypto.randomUUID();
+      const freeSession = {
+        userId: crypto.randomUUID(),
+        tenantId: noLicenseTenantId,
+        roles: ['PARTNER_ADMIN'],
+        permissions: ['*'],
+        dataScope: 'tenant',
+        isSuperAdmin: false
+      };
+      assert.equal(await entitlementService.canAccess(freeSession, 'MODULE_AI_COPILOT'), true);
+      assert.equal((await entitlementService.checkDoctorLimit(noLicenseTenantId, 500)).unlimited, true);
+      assert.equal((await entitlementService.checkStaffLimit(noLicenseTenantId, 2000)).unlimited, true);
+      assert.equal((await entitlementService.checkBedLimit(noLicenseTenantId, 5000)).unlimited, true);
+      assert.equal((await entitlementService.checkBranchLimit(noLicenseTenantId, 100)).unlimited, true);
+
+      // 2. PartnerAccountService returns subscription-less lifetime free DTO (₹0, no renewal tenures, unlimited -1)
+      const acctDto = await partnerAccountService.getPlanAndFeatures(freeSession);
+      assert.equal(acctDto.currentPlan?.code, 'LIFETIME_FREE_SUBSCRIPTIONLESS');
+      assert.equal(acctDto.currentPlan?.basePrice, 0);
+      assert.equal(acctDto.subscription.billingCycle, 'LIFETIME_FREE');
+      assert.equal(acctDto.subscription.isExpired, false);
+      assert.equal(acctDto.subscription.availableRenewalTenures.length, 0);
+      assert.equal(acctDto.limits.doctorSeats.limit, -1);
+
+      // 3. HTTP route with NO license row succeeds in Free Mode with x-platform-mode header
+      const freeJwt = makeJwt({
+        sub: freeSession.userId,
+        roles: ['PARTNER_ADMIN'],
+        permissions: ['*'],
+        tenantId: noLicenseTenantId
+      });
+      const freeRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/partner/ai-copilot/overview',
+        headers: { authorization: `Bearer ${freeJwt}` }
+      });
+      assert.equal(freeRes.statusCode, 200);
+      assert.equal(freeRes.headers['x-platform-mode'], 'FREE_SUBSCRIPTIONLESS');
+      assert.equal(freeRes.headers['x-free-platform-mode'], 'true');
+
+      // 4. Partner profile boundary STILL enforced in Free Mode (PATHOLOGY cannot access PHARMACY_POS)
+      const pathSession = {
+        ...freeSession,
+        partnerType: 'PATHOLOGY'
+      };
+      assert.equal(await entitlementService.canAccess(pathSession, 'PATHOLOGY_LIMS'), true);
+      assert.equal(await entitlementService.canAccess(pathSession, 'PHARMACY_POS'), false);
+
+      // 5. Explicit SUSPENDED license kill-switch STILL blocks even in Free Mode
+      const suspendedTenantId = crypto.randomUUID();
+      await licenseRepository.create({
+        licenseKey: `LIC-FREE-KILL-${Date.now()}`,
+        partnerId: suspendedTenantId,
+        tenantId: suspendedTenantId,
+        subscriptionId: crypto.randomUUID(),
+        planId: TEST_SEEDS.PLAN_PRO_ID,
+        licenseType: 'COMMERCIAL',
+        status: 'SUSPENDED',
+        activationStatus: 'SUSPENDED',
+        maxConcurrentUsers: 10,
+        maxDoctors: 5,
+        maxBranches: 1,
+        issuedAt: new Date(),
+        startDate: new Date(),
+        expiryDate: new Date(Date.now() + 86400000),
+        signature: 'suspended-kill-switch-sig'
+      });
+      const suspJwt = makeJwt({
+        sub: crypto.randomUUID(),
+        roles: ['PARTNER_ADMIN'],
+        permissions: ['*'],
+        tenantId: suspendedTenantId
+      });
+      const suspRes = await app.inject({
+        method: 'GET',
+        url: '/api/v1/partner/ai-copilot/overview',
+        headers: { authorization: `Bearer ${suspJwt}` }
+      });
+      assert.equal(suspRes.statusCode, 403);
+
+      // 6. Switching FREE_PLATFORM_MODE=false immediately restores strict commercial license enforcement
+      process.env['FREE_PLATFORM_MODE'] = 'false';
+      const paidModeBlocked = await app.inject({
+        method: 'GET',
+        url: '/api/v1/partner/ai-copilot/overview',
+        headers: { authorization: `Bearer ${freeJwt}` }
+      });
+      assert.equal(paidModeBlocked.statusCode, 403);
+    } finally {
+      if (prevFreeEnv === undefined) delete process.env['FREE_PLATFORM_MODE'];
+      else process.env['FREE_PLATFORM_MODE'] = prevFreeEnv;
+    }
+  });
 });

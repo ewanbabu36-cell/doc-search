@@ -2,9 +2,12 @@ import { type FastifyRequest, type FastifyReply } from 'fastify';
 import { licenseRepository } from '../repositories/company/LicenseRepository.js';
 import { licenseService } from '../services/company/LicenseService.js';
 import { entitlementService } from '../services/company/EntitlementService.js';
+import { monetizationEngineService } from '../services/company/MonetizationEngineService.js';
+import { partnerGovernanceService } from '../services/company/PartnerGovernanceService.js';
 import { machineFingerprintService } from '../services/security/MachineFingerprintService.js';
 import { antiTamperClockService } from '../services/security/AntiTamperClockService.js';
 import { documentVerificationRepository } from '../repositories/core/DocumentVerificationRepository.js';
+import { isFreePlatformMode } from '../config/env.js';
 import { authenticate, requirePermission } from './auth-guard.js';
 import type { PermissionAction } from '@docsearch/api-contracts';
 import {
@@ -82,7 +85,108 @@ export async function requireActiveCommercialAccess(
     });
   }
 
-  // Canonical Fail-Closed Rule: Look up active license in company.licenses
+  // =========================================================================
+  // 100% FREE, SUBSCRIPTION-LESS PLATFORM MODE (default: enabled)
+  // Removes paywalls, plan-expiry lockouts, renewal gates, HMAC expiry & node-locks.
+  // Strictly preserves: authentication, kill-switch freeze, KYC/approval status,
+  // explicit SUSPENDED/REVOKED license kill-switch, compliance expiry hold,
+  // partner profile capability boundaries, RBAC, and PostgreSQL tenant RLS.
+  // =========================================================================
+  const freeModeActive = isFreePlatformMode(
+    monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+  );
+
+  if (freeModeActive) {
+    if (partnerGovernanceService.isTenantFrozen(tenantId)) {
+      throw new AppError({
+        message: 'TENANT_FROZEN: Organization operations are temporarily suspended by platform governance.',
+        code: ErrorCode.COMMERCIAL_ACCESS_DENIED,
+        statusCode: 403
+      });
+    }
+
+    // Check explicit partner KYC/onboarding status if a partner profile exists
+    const db = getDatabase();
+    if (db) {
+      try {
+        const whereConditions = [eq(partnerProfiles.tenantId, tenantId)];
+        if (isValidUuid(tenantId)) {
+          whereConditions.push(eq(partnerProfiles.id, tenantId));
+        }
+        const [profile] = await withSecurityContext(db, request.session, (tx) =>
+          tx
+            .select()
+            .from(partnerProfiles)
+            .where(whereConditions.length > 1 ? or(...whereConditions) : whereConditions[0]!)
+            .limit(1)
+        );
+        if (profile) {
+          const blockedStatuses = new Set([
+            'PENDING',
+            'PENDING_APPROVAL',
+            'PENDING_HQ_REVIEW',
+            'PENDING_VERIFICATION',
+            'REJECTED',
+            'SUSPENDED',
+            'REVOKED',
+            'TERMINATED',
+            'BLOCKED',
+            'LOCKED'
+          ]);
+          const lifecycle = String(profile.lifecycleStatus || '').toUpperCase().trim();
+          const verification = String(profile.verificationStatus || '').toUpperCase().trim();
+          if (blockedStatuses.has(lifecycle) || blockedStatuses.has(verification)) {
+            throw new AppError({
+              message: `PARTNER_NOT_APPROVED: Organization is currently '${lifecycle || verification}'. Complete KYC verification / HQ approval before accessing operational APIs.`,
+              code: ErrorCode.COMMERCIAL_ACCESS_DENIED,
+              statusCode: 403
+            });
+          }
+        }
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+      }
+    }
+
+    // If a license row exists and was explicitly SUSPENDED or REVOKED by HQ admin, honor that kill-switch.
+    // Missing or EXPIRED / GRACE_PERIOD / EXPIRING_SOON licenses do NOT block access in free mode.
+    const existingLicenses = await licenseRepository.findByTenantId(tenantId);
+    const activeFreeLicense =
+      existingLicenses.find(
+        (l) =>
+          l.status === 'ACTIVE' ||
+          l.status === 'FREE_ACTIVE' ||
+          l.status === 'EXPIRING_SOON' ||
+          l.status === 'GRACE_PERIOD'
+      ) || existingLicenses[0];
+    if (activeFreeLicense) {
+      const licStatus = String(activeFreeLicense.status || '').toUpperCase().trim();
+      if (licStatus === 'SUSPENDED' || licStatus === 'REVOKED' || licStatus === 'TERMINATED') {
+        throw new AppError({
+          message: `ACCESS_SUSPENDED: Organization access has been ${licStatus} by platform administration.`,
+          code: ErrorCode.COMMERCIAL_ACCESS_DENIED,
+          statusCode: 403
+        });
+      }
+      (request as any).__activeCommercialLicense = activeFreeLicense;
+    }
+
+    // Mandatory regulatory compliance document expiry hold remains strictly enforced for clinical/patient safety
+    const complianceHold = await documentVerificationRepository.hasExpiredMandatoryComplianceHold(tenantId);
+    if (complianceHold.onHold) {
+      throw new AppError({
+        message: complianceHold.reason || 'EXPIRED_COMPLIANCE_HOLD: Mandatory regulatory document expired.',
+        code: ErrorCode.FORBIDDEN,
+        statusCode: 403
+      });
+    }
+
+    reply.header('x-platform-mode', 'FREE_SUBSCRIPTIONLESS');
+    reply.header('x-free-platform-mode', 'true');
+    return;
+  }
+
+  // Canonical Fail-Closed Rule (Paid / Commercial Mode only): Look up active license in company.licenses
   // A partner must NOT receive operational commercial access merely because no license row exists.
   let tenantLicenses = await licenseRepository.findByTenantId(tenantId);
   let license =

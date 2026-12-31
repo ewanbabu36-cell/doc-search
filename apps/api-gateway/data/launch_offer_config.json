@@ -1,17 +1,17 @@
 {
-  "campaignId": "early-bird-launch-2026",
-  "title": "Founder's 1000 Early-Bird Launch Initiative",
-  "subtitle": "First 100 Healthcare Facilities Get 1-Year Free Enterprise Suite!",
-  "badgeText": "LIMITED LAUNCH OFFER",
-  "targetSeats": 1000,
-  "claimedBaseline": 680,
-  "offerEndDate": "2026-11-11T23:59",
-  "planName": "Early-Bird Launch Partner License",
-  "planTier": "Enterprise Suite (Early-Bird Launch Partner)",
-  "originalPriceInr": 59999,
+  "campaignId": "lifetime-free-subscriptionless",
+  "title": "100% Free & Subscription-Less Healthcare OS",
+  "subtitle": "Zero subscription fees, zero seat caps, zero paywalls for verified clinics, labs, pharmacies & hospitals.",
+  "badgeText": "100% FREE FOREVER",
+  "targetSeats": 1000000,
+  "claimedBaseline": 0,
+  "offerEndDate": "2099-12-31T23:59:59",
+  "planName": "Lifetime Free (Subscription-Less)",
+  "planTier": "Full Clinical & ERP Suite — Forever Free",
+  "originalPriceInr": 0,
   "discountedPriceInr": 0,
-  "durationMonths": 12,
-  "promoCode": "LAUNCH100",
+  "durationMonths": 1200,
+  "promoCode": "FREEFOREVER",
   "status": "ACTIVE",
   "allowedFacilityTypes": [
     "HOSPITAL",
@@ -21,11 +21,11 @@
   ],
   "autoLockOnTargetReached": false,
   "highlightFeatures": [
-    "₹0 Platform & Setup Fee for Full Year 1 (Worth ₹59,999)",
-    "100% ABDM M1/M2/M3 National Health Gateway Certified",
-    "AI Ambient Voice Scribe 3.0 & E-Prescriptions Included",
-    "Full Multi-Department Clinical Operations & LIS/RIS/POS"
+    "₹0 Subscription Fee Forever — No Credit Card, No Renewal Lockouts",
+    "Unlimited Doctors, Staff, Branches & Beds (No Artificial Seat Caps)",
+    "100% ABDM M1/M2/M3 Ready, AI Scribe, LIS/RIS/PACS & Pharmacy POS Included",
+    "Strict KYC Verification, RBAC, MFA & Multi-Tenant PostgreSQL RLS Enforced"
   ],
-  "updatedAt": "2026-09-11T05:25:27.156Z",
+  "updatedAt": "2026-12-31T00:00:00.000Z",
   "updatedBy": "DocSearch Founder Command"
 }

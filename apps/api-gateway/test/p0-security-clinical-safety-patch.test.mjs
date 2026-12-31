@@ -80,6 +80,8 @@ describe('P0 SECURITY + CLINICAL SAFETY PATCH TEST SUITE', () => {
   const UNENTITLED_PLAN_ID = '88888888-8888-4888-8888-888888888899';
 
   before(async () => {
+    // This legacy suite tests explicit commercial paywall/entitlement enforcement when opted into paid mode.
+    process.env['FREE_PLATFORM_MODE'] = 'false';
     const testDb = await setupTestDatabase();
     const pool = testDb.pool;
     poolRef = pool;

@@ -55,6 +55,7 @@ services:
       REDIS_URL: redis://redis:6379
       REQUIRE_REDIS_IN_PROD: ${REQUIRE_REDIS_IN_PROD:-true}
       REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
+      FREE_PLATFORM_MODE: ${FREE_PLATFORM_MODE:-true}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       JWT_ISSUER: docsearch-api
       JWT_AUDIENCE: docsearch-platform

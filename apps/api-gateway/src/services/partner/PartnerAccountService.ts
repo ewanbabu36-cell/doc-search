@@ -13,8 +13,10 @@ import { subscriptionRepository } from '../../repositories/company/SubscriptionR
 import { productRepository } from '../../repositories/company/ProductRepository.js';
 import { licenseService } from '../company/LicenseService.js';
 import { entitlementService } from '../company/EntitlementService.js';
+import { monetizationEngineService } from '../company/MonetizationEngineService.js';
 import { partnerGovernanceService } from '../company/PartnerGovernanceService.js';
 import { masterFoundationService } from '../company/MasterFoundationService.js';
+import { isFreePlatformMode } from '../../config/env.js';
 import {
   partnerOnboardingRepository,
   toDeterministicUuid
@@ -373,13 +375,25 @@ export class PartnerAccountService {
       daysRemaining = Math.max(0, Math.ceil(msDiff / (1000 * 60 * 60 * 24)));
     }
 
+    const freeModeActive = isFreePlatformMode(
+      monetizationEngineService.getGlobalConfig().globalFreeModeEnabled
+    );
+
+    const isPendingOrRejectedPartner = ['PENDING', 'PENDING_APPROVAL', 'PENDING_HQ_REVIEW', 'PENDING_VERIFICATION', 'REJECTED'].includes(
+      String(organizationProfile.lifecycleStatus || '').toUpperCase().trim()
+    );
+
     const subStatus = activeLicense
       ? (activeSub?.status || activeLicense.status || 'ACTIVE')
-      : (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW');
-    const isExpired = Boolean(activeLicense && (licenseEval.status === 'EXPIRED' || subStatus === 'EXPIRED' || (daysRemaining !== null && daysRemaining <= 0 && !licenseEval.isInGracePeriod)));
+      : (freeModeActive && !isPendingOrRejectedPartner
+          ? 'LIFETIME_FREE'
+          : (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW'));
+    const isExpired = freeModeActive
+      ? false
+      : Boolean(activeLicense && (licenseEval.status === 'EXPIRED' || subStatus === 'EXPIRED' || (daysRemaining !== null && daysRemaining <= 0 && !licenseEval.isInGracePeriod)));
     const isSuspended = Boolean(licenseEval.status === 'SUSPENDED' || subStatus === 'SUSPENDED' || partnerGovernanceService.isTenantFrozen(tenantId));
 
-    const isFirstYearFree = Boolean(
+    const isFirstYearFree = freeModeActive || Boolean(
       activeSub?.metadata?.isFirstYearFree ||
       activeSub?.billingCycle === 'PROMOTIONAL_FREE_1_YEAR' ||
       planRecord?.metadata?.isFirstYearFreeEligible ||
@@ -387,13 +401,19 @@ export class PartnerAccountService {
       (!activeSub?.metadata?.agreedLumpSum && !activeSub?.metadata?.finalPayableAmount)
     );
 
-    const freePeriodEndDate = activeLicense
-      ? (activeSub?.metadata?.freePeriodEndDate || (expiryDate ? new Date(expiryDate).toISOString() : null))
-      : null;
-    const planTermDays = Number((planRecord?.metadata as any)?.durationDays || stagedRegFallback?.requestedPlan?.durationDays || 365);
-    const daysRemainingInFreeYear = activeLicense ? (daysRemaining ?? planTermDays) : null;
+    const freePeriodEndDate = freeModeActive
+      ? null
+      : (activeLicense
+          ? (activeSub?.metadata?.freePeriodEndDate || (expiryDate ? new Date(expiryDate).toISOString() : null))
+          : null);
+    const planTermDays = freeModeActive
+      ? null
+      : Number((planRecord?.metadata as any)?.durationDays || stagedRegFallback?.requestedPlan?.durationDays || 365);
+    const daysRemainingInFreeYear = freeModeActive ? null : (activeLicense ? (daysRemaining ?? planTermDays) : null);
 
-    const annualBase = Number(planRecord?.basePrice ?? (planRecord?.metadata as any)?.basePrice ?? (planRecord?.code?.includes('HOSPITAL') ? 20000 : 6000));
+    const annualBase = freeModeActive
+      ? 0
+      : Number(planRecord?.basePrice ?? (planRecord?.metadata as any)?.basePrice ?? (planRecord?.code?.includes('HOSPITAL') ? 20000 : 6000));
     const tenureConfigs = [
       { code: 'HALF_YEARLY', label: 'Half-Yearly (6 Months)', years: 0.5, months: 6, discount: 0, badge: 'Flexible (6-Month)' },
       { code: 'YEARLY', label: '1 Year (12 Months)', years: 1, months: 12, discount: 0, badge: '⭐ Standard 1-Year' },
@@ -419,28 +439,38 @@ export class PartnerAccountService {
       };
     });
 
-    const isRenewalWindow = Boolean(activeLicense && (licenseEval.status === 'RENEWAL_WINDOW' || (daysRemaining !== null && daysRemaining <= 60 && daysRemaining > 30)));
-    const isExpiringSoon = Boolean(activeLicense && (licenseEval.status === 'EXPIRING_SOON' || (daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0)));
-    const isLocked = Boolean(activeLicense && (licenseEval.status === 'LOCKED' || isExpired));
+    const isRenewalWindow = freeModeActive
+      ? false
+      : Boolean(activeLicense && (licenseEval.status === 'RENEWAL_WINDOW' || (daysRemaining !== null && daysRemaining <= 60 && daysRemaining > 30)));
+    const isExpiringSoon = freeModeActive
+      ? false
+      : Boolean(activeLicense && (licenseEval.status === 'EXPIRING_SOON' || (daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0)));
+    const isLocked = freeModeActive
+      ? false
+      : Boolean(activeLicense && (licenseEval.status === 'LOCKED' || isExpired));
 
     const subscription = {
       id: activeSub?.id || activeLicense?.subscriptionId || null,
       status: isSuspended ? 'SUSPENDED' : isLocked ? 'LOCKED' : isExpired ? 'EXPIRED' : subStatus,
-      billingCycle: activeSub?.billingCycle || (planRecord?.metadata as any)?.billingCadence || 'ANNUAL',
+      billingCycle: freeModeActive ? 'LIFETIME_FREE' : (activeSub?.billingCycle || (planRecord?.metadata as any)?.billingCadence || 'ANNUAL'),
       planTermDays,
       startDate: startDate ? new Date(startDate).toISOString() : null,
-      expiryDate: expiryDate ? new Date(expiryDate).toISOString() : null,
-      renewalDate: renewalDate ? new Date(renewalDate).toISOString() : null,
-      gracePeriodEnd: gracePeriodEnd ? new Date(gracePeriodEnd).toISOString() : null,
-      daysRemaining,
+      expiryDate: freeModeActive ? null : (expiryDate ? new Date(expiryDate).toISOString() : null),
+      renewalDate: freeModeActive ? null : (renewalDate ? new Date(renewalDate).toISOString() : null),
+      gracePeriodEnd: freeModeActive ? null : (gracePeriodEnd ? new Date(gracePeriodEnd).toISOString() : null),
+      daysRemaining: freeModeActive ? null : daysRemaining,
       licenseKey: activeLicense?.licenseKey || null,
-      licenseStatus: !activeLicense
-        ? (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW')
-        : (isLocked ? 'LOCKED' : (activeLicense.status || 'ACTIVE')),
-      licenseType: activeLicense?.licenseType || 'COMMERCIAL',
+      licenseStatus: freeModeActive && !isSuspended && !isPendingOrRejectedPartner
+        ? 'FREE_ACTIVE'
+        : (!activeLicense
+            ? (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW')
+            : (isLocked ? 'LOCKED' : (activeLicense.status || 'ACTIVE'))),
+      licenseType: freeModeActive ? 'LIFETIME_FREE' : (activeLicense?.licenseType || 'COMMERCIAL'),
       isSignatureValid: isSigValid,
-      isAccessAllowed: Boolean(activeLicense && !isSuspended && !isLocked && !isExpired && licenseEval.isAccessAllowed),
-      isInGracePeriod: licenseEval.isInGracePeriod,
+      isAccessAllowed: freeModeActive
+        ? (!isSuspended && !isPendingOrRejectedPartner)
+        : Boolean(activeLicense && !isSuspended && !isLocked && !isExpired && licenseEval.isAccessAllowed),
+      isInGracePeriod: freeModeActive ? false : licenseEval.isInGracePeriod,
       isRenewalWindow,
       isExpiringSoon,
       isExpired,
@@ -449,31 +479,45 @@ export class PartnerAccountService {
       isFirstYearFree,
       freePeriodEndDate,
       daysRemainingInFreeYear,
-      availableRenewalTenures
+      availableRenewalTenures: freeModeActive ? [] : availableRenewalTenures
     };
 
     // Current / Requested / Approved / Active Plan Objects
-    const currentPlan = planRecord
+    const currentPlan = freeModeActive
       ? {
-          id: planRecord.id,
-          code: planRecord.code,
-          name: planRecord.name,
-          description: planRecord.description || '',
-          version: planRecord.version || '1.0.0',
-          basePrice: planRecord.basePrice ?? (planRecord.metadata as any)?.basePrice ?? 0,
-          currency: planRecord.currency || (planRecord.metadata as any)?.currency || 'INR',
-          billingInterval: activeSub?.billingCycle || planRecord.billingInterval || (planRecord.metadata as any)?.billingCadence || 'MONTHLY',
-          planTermDays,
-          status: activeLicense ? (planRecord.status || 'ACTIVE') : (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW'),
-          isTrial: subStatus === 'TRIAL' || activeLicense?.licenseType === 'TRIAL'
+          id: planRecord?.id || 'DOCSEARCH-FREE-FOREVER',
+          code: 'LIFETIME_FREE_SUBSCRIPTIONLESS',
+          name: 'DocSearch 100% Free Forever (Subscription-Less)',
+          description: 'All modules unlocked with zero subscription fees, zero seat caps, and zero paywalls. Security, KYC, RBAC, and regulatory compliance remain strictly enforced.',
+          version: planRecord?.version || '1.0.0',
+          basePrice: 0,
+          currency: 'INR',
+          billingInterval: 'LIFETIME_FREE',
+          planTermDays: null,
+          status: isPendingOrRejectedPartner ? (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW') : 'ACTIVE',
+          isTrial: false
         }
-      : null;
+      : planRecord
+        ? {
+            id: planRecord.id,
+            code: planRecord.code,
+            name: planRecord.name,
+            description: planRecord.description || '',
+            version: planRecord.version || '1.0.0',
+            basePrice: planRecord.basePrice ?? (planRecord.metadata as any)?.basePrice ?? 0,
+            currency: planRecord.currency || (planRecord.metadata as any)?.currency || 'INR',
+            billingInterval: activeSub?.billingCycle || planRecord.billingInterval || (planRecord.metadata as any)?.billingCadence || 'MONTHLY',
+            planTermDays,
+            status: activeLicense ? (planRecord.status || 'ACTIVE') : (stagedRegFallback?.status === 'REJECTED' ? 'REJECTED' : 'PENDING_HQ_REVIEW'),
+            isTrial: subStatus === 'TRIAL' || activeLicense?.licenseType === 'TRIAL'
+          }
+        : null;
 
     const requestedPlan = stagedRegFallback?.originalRequestedPlan || stagedRegFallback?.requestedPlan || currentPlan;
-    const approvedPlan = (activeLicense || stagedRegFallback?.status === 'APPROVED')
+    const approvedPlan = (activeLicense || stagedRegFallback?.status === 'APPROVED' || (freeModeActive && !isPendingOrRejectedPartner))
       ? (stagedRegFallback?.assignedPlan || stagedRegFallback?.requestedPlan || currentPlan)
       : null;
-    const activePlan = (activeLicense && !isSuspended && !isLocked && !isExpired) ? currentPlan : null;
+    const activePlan = (subscription.isAccessAllowed) ? currentPlan : null;
 
     // 3. Features & Entitlements Matrix (Authoritative from Database)
     const allFeatures = await productRepository.findAllFeatures();
@@ -497,7 +541,7 @@ export class PartnerAccountService {
         return false;
       });
 
-      const isEntitledInPlan = Boolean(matched && (matched.value as any)?.enabled !== false);
+      const isEntitledInPlan = freeModeActive ? true : Boolean(matched && (matched.value as any)?.enabled !== false);
       const govOverride = partnerGovernanceService.getModuleOverride(tenantId, feat.code);
 
       // Determine Staff Role Clearance (preserving Rule 5 distinction)
@@ -560,24 +604,24 @@ export class PartnerAccountService {
     const limits = {
       doctorSeats: {
         name: 'Doctor Seats',
-        limit: docCheck.maxAllowed,
+        limit: docCheck.unlimited ? -1 : docCheck.maxAllowed,
         used: docCheck.currentCount,
-        remaining: Math.max(0, docCheck.maxAllowed - docCheck.currentCount),
-        status: (docCheck.currentCount >= docCheck.maxAllowed ? 'EXCEEDED' : docCheck.currentCount >= docCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
+        remaining: docCheck.unlimited ? -1 : Math.max(0, docCheck.maxAllowed - docCheck.currentCount),
+        status: (docCheck.unlimited ? 'NORMAL' : docCheck.currentCount >= docCheck.maxAllowed ? 'EXCEEDED' : docCheck.currentCount >= docCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
       },
       inpatientBeds: {
         name: 'Inpatient Beds',
-        limit: bedCheck.maxAllowed,
+        limit: bedCheck.unlimited ? -1 : bedCheck.maxAllowed,
         used: bedCheck.currentCount,
-        remaining: Math.max(0, bedCheck.maxAllowed - bedCheck.currentCount),
-        status: (bedCheck.currentCount >= bedCheck.maxAllowed ? 'EXCEEDED' : bedCheck.currentCount >= bedCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
+        remaining: bedCheck.unlimited ? -1 : Math.max(0, bedCheck.maxAllowed - bedCheck.currentCount),
+        status: (bedCheck.unlimited ? 'NORMAL' : bedCheck.currentCount >= bedCheck.maxAllowed ? 'EXCEEDED' : bedCheck.currentCount >= bedCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
       },
       branches: {
         name: 'Operating Branches',
-        limit: branchCheck.maxAllowed,
+        limit: branchCheck.unlimited ? -1 : branchCheck.maxAllowed,
         used: branchCheck.currentCount,
-        remaining: Math.max(0, branchCheck.maxAllowed - branchCheck.currentCount),
-        status: (branchCheck.currentCount >= branchCheck.maxAllowed ? 'EXCEEDED' : branchCheck.currentCount >= branchCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
+        remaining: branchCheck.unlimited ? -1 : Math.max(0, branchCheck.maxAllowed - branchCheck.currentCount),
+        status: (branchCheck.unlimited ? 'NORMAL' : branchCheck.currentCount >= branchCheck.maxAllowed ? 'EXCEEDED' : branchCheck.currentCount >= branchCheck.maxAllowed * 0.85 ? 'NEAR_LIMIT' : 'NORMAL') as any
       },
       concurrentUsers: {
         name: 'Concurrent Active Users',

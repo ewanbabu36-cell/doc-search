@@ -1,6 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { monetizationEngineService } from '../../services/company/MonetizationEngineService.js';
+import { entitlementService } from '../../services/company/EntitlementService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 
 export const monetizationEngineRoutes: FastifyPluginAsync = async (fastify) => {
@@ -30,6 +31,7 @@ export const monetizationEngineRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/api/v1/company/monetization/config', { preHandler: [authenticate] }, async (request) => {
     const parsed = UpdateStrategySchema.parse(request.body || {});
     const updated = monetizationEngineService.updateGlobalStrategy(parsed);
+    entitlementService.invalidateTenantCache();
     return {
       success: true,
       data: updated
