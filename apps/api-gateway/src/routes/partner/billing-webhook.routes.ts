@@ -24,10 +24,12 @@ export const billingWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       const rawBody = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(request.body));
       const payload = typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawBody);
 
+      const eventId = request.headers['x-razorpay-event-id'] as string | undefined;
+
       try {
-        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload);
+        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, undefined, eventId);
         return reply.status(200).send({
-          status: 'ok',
+          status: (result as any)?.isDuplicate ? 'duplicate_ignored' : 'ok',
           event: (payload as any)?.event,
           result
         });

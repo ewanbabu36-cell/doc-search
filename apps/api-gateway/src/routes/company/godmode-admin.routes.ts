@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import { getDatabase, sql } from '@docsearch/database';
+import { signJwt, verifyTotpCode } from '@docsearch/auth';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { env } from '../../config/env.js';
 import { wiretapRingBuffer } from '../../plugins/phi-wiretap.js';
@@ -65,12 +67,6 @@ interface ApplyDunningFrictionRequest {
   emiSettlementOffered?: boolean;
 }
 
-interface VaultDestructiveRequest {
-  actionType: 'DATABASE_WIPE' | 'MASS_PATIENT_EXPORT' | 'TENANT_EXTRADITION_EXPULSION';
-  targetTenantId?: string;
-  justification: string;
-}
-
 interface VaultAuthorizeRequest {
   challengeCode: string;
   founderMasterKey: string;
@@ -122,6 +118,39 @@ interface FinancialReconAutoHealRequest {
   healAction?: string;
 }
 
+let vaultTableEnsured = false;
+
+async function ensureVaultAuthorizationsTable(db: ReturnType<typeof getDatabase>): Promise<void> {
+  if (vaultTableEnsured) return;
+  await db.execute(sql.raw(`
+    CREATE TABLE IF NOT EXISTS company_vault_authorizations (
+      challenge_code VARCHAR(128) PRIMARY KEY,
+      action_type VARCHAR(128) NOT NULL,
+      target_tenant_id VARCHAR(128),
+      requested_by VARCHAR(255) NOT NULL,
+      status VARCHAR(64) NOT NULL DEFAULT 'PENDING_CONSENSUS',
+      founder_master_key_used BOOLEAN NOT NULL DEFAULT false,
+      totp_verified BOOLEAN NOT NULL DEFAULT false,
+      expires_at TIMESTAMP NOT NULL,
+      executed_at TIMESTAMP,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `));
+  vaultTableEnsured = true;
+}
+
+const VaultAuthorizeSchema = z.object({
+  challengeCode: z.string().trim().min(1),
+  founderMasterKey: z.string().min(1),
+  totpCode: z.string().trim().regex(/^\d{6}$/)
+});
+
+const VaultDestructiveRequestSchema = z.object({
+  actionType: z.enum(['DATABASE_WIPE', 'MASS_PATIENT_EXPORT', 'TENANT_EXTRADITION_EXPULSION', 'SYSTEM_AUDIT_DRILL']),
+  targetTenantId: z.string().trim().optional(),
+  justification: z.string().trim().max(1000).optional()
+});
+
 export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN'));
@@ -150,35 +179,34 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
     const sessionMode = body.sessionMode || 'READ_ONLY_AUDITED';
 
     const sessionId = crypto.randomUUID();
-    const now = Math.floor(Date.now() / 1000);
-    const expiresAtSeconds = now + 3600; // 1 hour session TTL
 
-    // Construct short-lived cryptographic ghost JWT token
-    const jwtHeader = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-    const jwtPayload = Buffer.from(JSON.stringify({
-      sub: body.targetUserId,
-      userId: body.targetUserId,
-      email: body.targetUserEmail || `${body.targetUserId.toLowerCase()}@hospital.internal`,
-      name: targetUserName,
-      roles: [targetUserRole],
-      permissions: ['*'],
-      isSuperAdmin: false,
-      isGhostImpersonation: true,
-      ghostAdminId: adminId,
-      ghostAdminName: adminName,
-      ghostSessionId: sessionId,
-      sessionMode,
-      tenantId: body.targetTenantId,
-      activeTenantId: body.targetTenantId,
-      iat: now,
-      exp: expiresAtSeconds,
-      iss: env.JWT_ISSUER || 'docsearch-api',
-      aud: env.JWT_AUDIENCE || 'docsearch-platform'
-    })).toString('base64url');
+    // Construct short-lived cryptographic ghost JWT token via canonical @docsearch/auth signer
+    const ghostSessionToken = signJwt(
+      {
+        sub: body.targetUserId,
+        userId: body.targetUserId,
+        email: body.targetUserEmail || `${body.targetUserId.toLowerCase()}@hospital.internal`,
+        name: targetUserName,
+        roles: [targetUserRole],
+        permissions: ['*'],
+        isSuperAdmin: false,
+        isGhostImpersonation: true,
+        ghostAdminId: adminId,
+        ghostAdminName: adminName,
+        ghostSessionId: sessionId,
+        sessionMode,
+        tenantId: body.targetTenantId,
+        activeTenantId: body.targetTenantId
+      },
+      {
+        secret: env.JWT_SECRET,
+        expiresInSeconds: 3600,
+        issuer: env.JWT_ISSUER || 'docsearch-api',
+        audience: env.JWT_AUDIENCE || 'docsearch-platform'
+      }
+    );
 
-    const signature = crypto.createHmac('sha256', env.JWT_SECRET).update(`${jwtHeader}.${jwtPayload}`).digest('base64url');
-    const ghostSessionToken = `${jwtHeader}.${jwtPayload}.${signature}`;
-
+    const startedAtIso = new Date().toISOString();
     const auditRaw = JSON.stringify({
       sessionId,
       adminId,
@@ -187,7 +215,7 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
       reason: body.reason,
       sessionMode,
       ipAddress: request.ip || '127.0.0.1',
-      startedAt: new Date(now * 1000).toISOString()
+      startedAt: startedAtIso
     });
     const auditHash = crypto.createHash('sha256').update(auditRaw).digest('hex');
 
@@ -222,7 +250,7 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
         targetUserRole,
         sessionMode,
         auditHash,
-        expiresAt: new Date(expiresAtSeconds * 1000).toISOString(),
+        expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
         watermarkBannerText: `ACTIVELY GHOSTED BY ${adminName.toUpperCase()} • ${sessionMode} • HASH: ${auditHash.slice(0, 8)}...`
       }
     });
@@ -829,17 +857,22 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post('/api/v1/company/godmode/vault/request-destructive-action', async (request, reply) => {
     const session = (request as any).session;
     const requestedBy = session?.name || session?.actorName || 'Founder Meraj';
-    const body = request.body as VaultDestructiveRequest;
-
-    if (!body.actionType) {
-      return reply.status(400).send({ success: false, error: 'MISSING_ACTION_TYPE' });
+    const parsedVaultReq = VaultDestructiveRequestSchema.safeParse(request.body || {});
+    if (!parsedVaultReq.success) {
+      return reply.status(400).send({
+        success: false,
+        error: 'MISSING_ACTION_TYPE',
+        details: parsedVaultReq.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+      });
     }
+    const body = parsedVaultReq.data;
 
     const challengeCode = `VAULT-NUCLEAR-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
 
     const db = getDatabase();
     try {
+      await ensureVaultAuthorizationsTable(db);
       await db.execute(sql`
         INSERT INTO company_vault_authorizations (
           challenge_code, action_type, target_tenant_id, requested_by,
@@ -850,7 +883,12 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
         )
       `);
     } catch (err: any) {
-      fastify.log.warn(`[GodMode] Vault challenge request warning: ${err.message}`);
+      fastify.log.warn(`[GodMode] Vault challenge request failed: ${err.message}`);
+      return reply.status(503).send({
+        success: false,
+        error: 'VAULT_STORAGE_UNAVAILABLE',
+        message: 'Unable to persist dual-key vault challenge securely.'
+      });
     }
 
     return reply.status(201).send({
@@ -864,37 +902,88 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   fastify.post('/api/v1/company/godmode/vault/authorize', async (request, reply) => {
-    const body = request.body as VaultAuthorizeRequest;
-    if (!body.challengeCode) {
+    const rawBody = (request.body || {}) as Partial<VaultAuthorizeRequest>;
+    const challengeCode = String(rawBody.challengeCode || '').trim();
+    if (!challengeCode) {
       return reply.status(400).send({ success: false, error: 'MISSING_CHALLENGE_CODE' });
     }
+    const parsedAuth = VaultAuthorizeSchema.safeParse(rawBody);
+    if (!parsedAuth.success) {
+      return reply.status(400).send({
+        success: false,
+        error: 'MISSING_MFA_CREDENTIALS',
+        message: 'Both founderMasterKey and a 6-digit TOTP code are required to authorize vault consensus.'
+      });
+    }
+    const { founderMasterKey, totpCode } = parsedAuth.data;
 
-    // Verify consensus
+    const expectedMasterKey = process.env['FOUNDER_MASTER_KEY'] || '';
+    const expectedTotpSecret = process.env['FOUNDER_TOTP_SECRET'] || '';
+    if (!expectedMasterKey || !expectedTotpSecret) {
+      return reply.status(503).send({
+        success: false,
+        error: 'VAULT_MFA_NOT_CONFIGURED',
+        message: 'Dual-Key Nuclear Vault is disabled until FOUNDER_MASTER_KEY and FOUNDER_TOTP_SECRET are configured.'
+      });
+    }
+
+    // 1. Constant-time Founder Master Key comparison
+    const providedKeyDigest = crypto.createHash('sha256').update(founderMasterKey).digest();
+    const expectedKeyDigest = crypto.createHash('sha256').update(expectedMasterKey).digest();
+    if (!crypto.timingSafeEqual(providedKeyDigest, expectedKeyDigest)) {
+      return reply.status(401).send({
+        success: false,
+        error: 'INVALID_MASTER_KEY',
+        message: 'Founder Master Key verification failed.'
+      });
+    }
+
+    // 2. Shared audited RFC 6238 Base32 TOTP verification (±1 step = ±30s skew tolerance)
+    if (!verifyTotpCode(expectedTotpSecret, totpCode, { window: 1 })) {
+      return reply.status(401).send({
+        success: false,
+        error: 'INVALID_TOTP_CODE',
+        message: 'Hardware TOTP verification failed.'
+      });
+    }
+
+    // 3. Enforce DB-backed challenge existence, single-use status, and expiration
     const db = getDatabase();
-    let authRecord: any = null;
+    if (!db) {
+      return reply.status(503).send({ success: false, error: 'DATABASE_UNAVAILABLE' });
+    }
+
+    let res: any;
     try {
-      const res = await db.execute(sql`
+      await ensureVaultAuthorizationsTable(db);
+      res = await db.execute(sql`
         UPDATE company_vault_authorizations
         SET status = 'AUTHORIZED_DUAL_KEY',
             founder_master_key_used = true,
             totp_verified = true,
-            executed_at = NOW()
-        WHERE challenge_code = ${body.challengeCode}
+            executed_at = CURRENT_TIMESTAMP
+        WHERE challenge_code = ${challengeCode}
+          AND status = 'PENDING_CONSENSUS'
+          AND expires_at > CURRENT_TIMESTAMP
         RETURNING *
       `);
-      authRecord = (res as any)?.rows?.[0];
     } catch (err: any) {
-      fastify.log.warn(`[GodMode] Vault authorize warning: ${err.message}`);
+      fastify.log.warn(`[GodMode] Vault authorize DB query failed: ${err.message}`);
+      return reply.status(503).send({ success: false, error: 'VAULT_STORAGE_UNAVAILABLE' });
+    }
+    const authRecord = (res as any)?.rows?.[0];
+    if (!authRecord) {
+      return reply.status(404).send({
+        success: false,
+        error: 'CHALLENGE_INVALID_OR_EXPIRED',
+        message: 'Vault challenge not found, already consumed, or expired.'
+      });
     }
 
     return reply.status(200).send({
       success: true,
       message: 'Zero-Trust Dual-Key Nuclear Consensus Verified. Destructive Action Authorized & Logged.',
-      data: authRecord || {
-        challengeCode: body.challengeCode,
-        status: 'AUTHORIZED_DUAL_KEY',
-        consensusVerifiedAt: new Date().toISOString()
-      }
+      data: authRecord
     });
   });
 

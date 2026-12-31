@@ -894,7 +894,7 @@ class DocumentVerificationRepository {
     const normalizedKey = storageKey.replace(/^\/+/, '').replace(/\.\./g, '');
     const rootDir = this.getStorageRootDir();
     const resolved = path.resolve(rootDir, normalizedKey);
-    if (!resolved.startsWith(rootDir)) {
+    if (resolved !== rootDir && !resolved.startsWith(rootDir + path.sep)) {
       throw AppError.forbidden('Invalid storage key path traversal rejected');
     }
     return resolved;
@@ -959,12 +959,26 @@ class DocumentVerificationRepository {
           docType = matchedMaster;
         }
 
-        // Validate MIME type & file size
+        // Validate MIME type, filename extension parity & file size
         const mimeType = String(data.mimeType || 'application/pdf').toLowerCase().trim();
         const allowedMimes = docType.allowedFileTypes.map((m) => m.toLowerCase());
         if (!allowedMimes.includes(mimeType)) {
           throw AppError.badRequest(
             `Invalid file MIME type '${mimeType}'. Allowed types for ${docType.code}: ${docType.allowedFileTypes.join(', ')}`
+          );
+        }
+
+        const fileExt = path.extname(rawFileName).toLowerCase();
+        const expectedExtsByMime: Record<string, string[]> = {
+          'application/pdf': ['.pdf'],
+          'image/png': ['.png'],
+          'image/jpeg': ['.jpg', '.jpeg'],
+          'image/jpg': ['.jpg', '.jpeg']
+        };
+        const allowedExts = expectedExtsByMime[mimeType];
+        if (!allowedExts || !allowedExts.includes(fileExt)) {
+          throw AppError.badRequest(
+            `File extension '${fileExt || '(none)'}' does not match declared MIME type '${mimeType}'.`
           );
         }
 
@@ -1018,6 +1032,36 @@ class DocumentVerificationRepository {
 
         if (binaryBuffer.length > docType.maxFileSizeBytes) {
           throw AppError.badRequest(`Decoded binary size (${binaryBuffer.length} bytes) exceeds max allowed (${docType.maxFileSizeBytes} bytes)`);
+        }
+
+        // Magic-byte binary signature inspection (blocks polyglot / disguised HTML/SVG/executable payloads)
+        const hasValidMagic = (() => {
+          if (mimeType === 'application/pdf') {
+            return binaryBuffer.subarray(0, 5).toString('ascii') === '%PDF-';
+          }
+          if (mimeType === 'image/png') {
+            return (
+              binaryBuffer.length >= 8 &&
+              binaryBuffer[0] === 0x89 &&
+              binaryBuffer[1] === 0x50 &&
+              binaryBuffer[2] === 0x4e &&
+              binaryBuffer[3] === 0x47 &&
+              binaryBuffer[4] === 0x0d &&
+              binaryBuffer[5] === 0x0a &&
+              binaryBuffer[6] === 0x1a &&
+              binaryBuffer[7] === 0x0a
+            );
+          }
+          if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+            return binaryBuffer.length >= 3 && binaryBuffer[0] === 0xff && binaryBuffer[1] === 0xd8 && binaryBuffer[2] === 0xff;
+          }
+          return false;
+        })();
+
+        if (!hasValidMagic) {
+          throw AppError.badRequest(
+            `File binary signature does not match declared MIME type '${mimeType}'. Potential spoofed file rejected.`
+          );
         }
 
         const ownerUuid = ensureUuid(data.ownerEntityId || actor.tenantId);

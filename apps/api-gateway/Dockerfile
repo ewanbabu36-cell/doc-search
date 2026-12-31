@@ -16,7 +16,8 @@ COPY packages/ ./packages/
 COPY apps/api-gateway/ ./apps/api-gateway/
 
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @docsearch/api-gateway... build
+RUN pnpm --filter @docsearch/api-gateway... build && \
+    find /app/packages /app/apps/api-gateway -type f -name '*.map' -delete
 
 # Stage 2: Minimal Production Runtime
 FROM node:24-alpine AS runner

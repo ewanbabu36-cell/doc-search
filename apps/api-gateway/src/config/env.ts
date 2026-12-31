@@ -138,6 +138,14 @@ if (env.NODE_ENV === 'production') {
     fatalErrors.push('FATAL: Production database connection must enforce SSL (DATABASE_SSL=true) unless explicitly bypassed via ALLOW_INSECURE_DB_IN_PROD=true.');
   }
 
+  if (env.META_WA_WEBHOOK_VERIFY_TOKEN === 'docsearch_wa_webhook_verify_token_prod') {
+    fatalErrors.push('FATAL: META_WA_WEBHOOK_VERIFY_TOKEN must be customized in production and cannot use the default placeholder.');
+  }
+
+  if (env.UPI_SOUNDBOX_WEBHOOK_SECRET === 'docsearch_soundbox_secret_default') {
+    fatalErrors.push('FATAL: UPI_SOUNDBOX_WEBHOOK_SECRET must be customized in production and cannot use the default placeholder.');
+  }
+
   if (fatalErrors.length > 0) {
     console.error('================================================================================');
     console.error('CRITICAL PRODUCTION SECURITY CONFIGURATION FAILURE (FAIL-CLOSED):');

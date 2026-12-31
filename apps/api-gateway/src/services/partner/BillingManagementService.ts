@@ -33,6 +33,25 @@ import { cashierShiftService } from './CashierShiftService.js';
 const logger = createLogger('billing-management-service');
 
 export class BillingManagementService {
+  private readonly processedWebhookEvents = new Map<string, number>();
+
+  private checkAndRecordWebhookReplay(replayKey: string, ttlMs = 10 * 60 * 1000): boolean {
+    const now = Date.now();
+    for (const [k, exp] of this.processedWebhookEvents.entries()) {
+      if (exp <= now) this.processedWebhookEvents.delete(k);
+    }
+    const existingExp = this.processedWebhookEvents.get(replayKey);
+    if (existingExp && existingExp > now) {
+      return true;
+    }
+    if (this.processedWebhookEvents.size >= 5000) {
+      const oldestKey = this.processedWebhookEvents.keys().next().value;
+      if (oldestKey) this.processedWebhookEvents.delete(oldestKey);
+    }
+    this.processedWebhookEvents.set(replayKey, now + ttlMs);
+    return false;
+  }
+
   async getFinancialOverview(
     session: SessionContext,
     requestedScope?: { tenantId?: string | undefined; branchId?: string | undefined }
@@ -386,13 +405,14 @@ export class BillingManagementService {
     rawBody: string | Buffer,
     signature: string,
     eventPayload: any,
-    webhookSecret = process.env['RAZORPAY_WEBHOOK_SECRET']
+    webhookSecret = process.env['RAZORPAY_WEBHOOK_SECRET'],
+    eventId?: string
   ) {
     if (!webhookSecret) {
       throw new AppError({
         message: 'Server missing RAZORPAY_WEBHOOK_SECRET configuration.',
         code: ErrorCode.INTERNAL_SERVER_ERROR,
-        statusCode: 500
+        statusCode: 503
       });
     }
     const isValid = verifyRazorpaySignature(rawBody, signature, webhookSecret);
@@ -403,6 +423,32 @@ export class BillingManagementService {
         code: ErrorCode.UNAUTHORIZED,
         statusCode: 401
       });
+    }
+
+    const createdAtSec = typeof eventPayload?.created_at === 'number' ? eventPayload.created_at : 0;
+    if (createdAtSec > 0) {
+      const ageSec = Math.floor(Date.now() / 1000) - createdAtSec;
+      if (ageSec > 86400 || ageSec < -300) {
+        throw new AppError({
+          message: 'Webhook timestamp outside permitted replay window.',
+          code: ErrorCode.BAD_REQUEST,
+          statusCode: 400
+        });
+      }
+    }
+
+    const bodyDigest = crypto
+      .createHash('sha256')
+      .update(typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'))
+      .digest('hex');
+    const replayKey = String(eventId || eventPayload?.id || bodyDigest);
+    if (this.checkAndRecordWebhookReplay(replayKey)) {
+      logger.info('Ignoring duplicate Razorpay webhook replay', { replayKey });
+      return {
+        status: 'duplicate_ignored',
+        isDuplicate: true,
+        message: 'Duplicate Razorpay webhook event ignored.'
+      };
     }
 
     const event = eventPayload?.event;

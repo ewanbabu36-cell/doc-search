@@ -1,0 +1,36 @@
+# DOC SEARCH — Security Remediation Report
+
+This report details every security fix applied during Phases 9–18, including before/after security behavior, exact modified files, and post-edit verification proof.
+
+---
+
+## 1. Summary of Code & Configuration Changes
+
+| Category | Modified / Added Files | Core Security Objective |
+|---|---|---|
+| **Patient Auth, IDOR & ABHA** | [patient-mobile.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/patient/patient-mobile.routes.ts) | Close cross-patient OTP IDOR, enforce `PATIENT` role claim, strip `?token=` from lab PDF route, block `'123456'` OTP in production, query real DB for ABHA records |
+| **Webhook Fail-Closed Auth** | [WhatsAppEngagementService.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/services/partner/WhatsAppEngagementService.ts), [whatsapp-engagement.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/partner/whatsapp-engagement.routes.ts), [billing-management.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/partner/billing-management.routes.ts), [omnichannel-integrations.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/communication/omnichannel-integrations.routes.ts), [notification-webhook.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/webhooks/notification-webhook.routes.ts), [abdm.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/partner/abdm.routes.ts) | Remove hardcoded webhook secrets, enforce timing-safe / HMAC verification, fail closed `503` in production if secret env vars are unset, protect notification dispatch with clinical/admin RBAC |
+| **Lab Authenticity Verification** | [lab-diagnostics.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/partner/lab-diagnostics.routes.ts) | Replace always-true mock in `GET /api/v1/partner/lab/verify-report/:token` with PostgreSQL query returning `404` on unknown tokens |
+| **Credential & Role Integrity** | [StaffAdministrationRepository.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/repositories/partner/StaffAdministrationRepository.ts), [partner.routes.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/routes/company/partner.routes.ts), [RealAuthService.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/services/core/RealAuthService.ts) | Remove `'123456'` & `'PartnerPass2026!'` defaults, never write plaintext passwords into JSON metadata, remove automatic `'HOSPITAL_ADMIN'` escalation, fix `effectiveWorkEmail` & async DB password changes |
+| **XSS, Proxy & Storage** | [app.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/app.ts), [env.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/config/env.ts), [DocumentVerificationRepository.ts](file:///D:/DOC%20SEARCH/apps/api-gateway/src/repositories/core/DocumentVerificationRepository.ts), [CreateStaffDialog.tsx](file:///D:/DOC%20SEARCH/apps/partner-platform/src/components/dialogs/CreateStaffDialog.tsx), [unique-identifier-service.ts](file:///D:/DOC%20SEARCH/apps/partner-platform/src/services/unique-identifier-service.ts), [PartnerAccessGovernanceCockpit.tsx](file:///D:/DOC%20SEARCH/apps/company-platform/src/components/crm/PartnerAccessGovernanceCockpit.tsx) | Enable `trustProxy`, validate webhook defaults in prod startup, enforce strict `path.sep` storage prefix, escape printable HTML & barcode SVG XML, remove dead `quick-session` call |
+| **Mobile, PACS & Infrastructure** | [nginx-production-ingress.conf](file:///D:/DOC%20SEARCH/docker/nginx/nginx-production-ingress.conf), [docsearch-pacs-server.mjs](file:///D:/DOC%20SEARCH/scripts/docsearch-pacs-server.mjs), [docker-compose.yml](file:///D:/DOC%20SEARCH/docker-compose.yml), [docker-compose.scale.yml](file:///D:/DOC%20SEARCH/docker-compose.scale.yml), [04-secrets.yaml](file:///D:/DOC%20SEARCH/k8s/04-secrets.yaml), [deploy-production.sh](file:///D:/DOC%20SEARCH/deploy/deploy-production.sh), [.env.example](file:///D:/DOC%20SEARCH/.env.example), [.env.production.example](file:///D:/DOC%20SEARCH/.env.production.example), [.gitignore](file:///D:/DOC%20SEARCH/.gitignore), [userlist.txt.example](file:///D:/DOC%20SEARCH/deploy/pgbouncer/userlist.txt.example), [capacitor.config.ts](file:///D:/DOC%20SEARCH/apps/partner-platform/capacitor.config.ts), [AndroidManifest.xml](file:///D:/DOC%20SEARCH/apps/patient-app/android/app/src/main/AndroidManifest.xml), [network_security_config.xml](file:///D:/DOC%20SEARCH/apps/patient-app/android/app/src/main/res/xml/network_security_config.xml), [package.json](file:///D:/DOC%20SEARCH/tooling/eslint/package.json) | Lock down PACS to internal subnets & bearer auth, remove static infra passwords (`:?` mandatory env checks), remove tracked plaintext `userlist.txt`, harden Android backup/CA trust/cleartext, clean prod dependency graph |
+| **Regression Suite Added** | [security-hardening-remediation.test.mjs](file:///D:/DOC%20SEARCH/apps/api-gateway/test/security-hardening-remediation.test.mjs) | Automated negative & positive verification of every remediated control |
+
+---
+
+## 2. Verification Highlights (Defects Caught & Fixed During Verification)
+
+During automated post-remediation testing (`security-hardening-remediation.test.mjs`), our own negative/positive tests caught and verified 3 subtle implementation issues prior to sign-off:
+1. **`GET /api/v1/patient/abha/records` Table/Column Alignment:** Initial SQL referenced `core.organizations` / `core.partners` instead of `clinical.operational_organizations (organization_name)` and `clinical.operational_partners (legal_business_name)`. Corrected and re-verified against SQL execution with HTTP `200`.
+2. **`POST /api/v1/partner/billing/soundbox-webhook` Hook Precedence:** `requireModuleCommercialAccess('TPA_INSURANCE')` ran via `fastify.addHook('preHandler', ...)` before the route handler's `x-soundbox-secret` check, blocking hardware webhooks with `401`. Added explicit route-level bypass on `/api/v1/partner/billing/soundbox-webhook` so hardware secret auth works cleanly alongside authenticated `[authenticate, requireRoles(...)]` staff access.
+3. **`StaffAdministrationRepository.ts` Credential Email Propagation:** `createStaffAccount` computed `effectiveWorkEmail` on line 897 (`req.workEmail || req.email || ...`) yet passed potentially undefined `req.workEmail` into `realAuthService.registerPartnerUserCredential()` on line 998, emitting a non-fatal `.toLowerCase()` warning when callers supplied `email`. Switched to `effectiveWorkEmail`; verified clean PostgreSQL user creation across both `security-hardening-remediation.test.mjs` and `p0-p1-remediation-verification.test.mjs`.
+
+---
+
+## 3. Re-Audit Confirmation
+
+- Gateway TypeScript compilation (`tsc.cmd --noEmit -p apps/api-gateway/tsconfig.json`): **`EXIT=0`** after final edit.
+- Gateway ESLint on final edited backend files (`--max-warnings=0`): **`EXIT=0`** after final edit.
+- `apps/api-gateway/test/security-hardening-remediation.test.mjs`: **`8/8 PASS, 0 FAIL`** (`HARDENING_EXIT=0`).
+- `packages/auth/test/*.test.mjs`, `p0-p1-remediation-verification.test.mjs`, `p0-security-clinical-safety-patch.test.mjs`: **`93/93 PASS, 0 FAIL`** (`AUTH_P0_EXIT=0`).
+- Full breakdown across all security, DB, load, and failure-injection suites is recorded in [SECURITY_TEST_RESULTS.md](file:///D:/DOC%20SEARCH/docs/security/SECURITY_TEST_RESULTS.md).

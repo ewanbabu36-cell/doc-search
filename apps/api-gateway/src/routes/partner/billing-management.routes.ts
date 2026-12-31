@@ -23,7 +23,7 @@ import { accountsPayableService } from '../../services/partner/AccountsPayableSe
 import { cashierShiftService } from '../../services/partner/CashierShiftService.js';
 import { eodClosingService } from '../../services/partner/EodClosingService.js';
 import { reconciliationService } from '../../services/partner/ReconciliationService.js';
-import { authenticate, requirePermission } from '../../plugins/auth-guard.js';
+import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { enforceIdempotency } from '../../plugins/idempotency.js';
 import {
@@ -179,7 +179,11 @@ export const RefundInvoiceSchema = z.object({
 });
 
 export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.addHook('preHandler', requireModuleCommercialAccess('TPA_INSURANCE'));
+  const tpaCommercialGuard = requireModuleCommercialAccess('TPA_INSURANCE');
+  fastify.addHook('preHandler', async (request, reply) => {
+    if (request.url.startsWith('/api/v1/partner/billing/soundbox-webhook')) return;
+    await tpaCommercialGuard(request, reply);
+  });
 
   // 1. Invoices List
   fastify.get(
@@ -382,10 +386,51 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 4d. Counter Soundbox Ingestion Webhook (PayTM / PhonePe / Soundbox Simulator)
+  // 4d. Counter Soundbox Ingestion Webhook (Requires either verified Soundbox secret header OR authenticated Billing Staff)
   fastify.post(
     '/api/v1/partner/billing/soundbox-webhook',
     async (request, reply) => {
+      const providedSecret = String(
+        request.headers['x-soundbox-secret'] ||
+        request.headers['x-soundbox-signature'] ||
+        request.headers['x-api-key'] ||
+        ''
+      );
+      const configuredSecret = process.env['UPI_SOUNDBOX_WEBHOOK_SECRET'] || '';
+      const hasValidConfiguredSecret =
+        configuredSecret.length > 0 && configuredSecret !== 'docsearch_soundbox_secret_default';
+
+      if (providedSecret) {
+        if (!hasValidConfiguredSecret) {
+          throw new AppError({
+            message: 'Soundbox webhook secret validation unavailable: configure a dedicated UPI_SOUNDBOX_WEBHOOK_SECRET.',
+            code: ErrorCode.SERVICE_UNAVAILABLE,
+            statusCode: 503
+          });
+        }
+        const providedDigest = crypto.createHash('sha256').update(providedSecret).digest();
+        const expectedDigest = crypto.createHash('sha256').update(configuredSecret).digest();
+        if (!crypto.timingSafeEqual(providedDigest, expectedDigest)) {
+          throw new AppError({
+            message: 'Unauthorized Soundbox webhook: Invalid secret header.',
+            code: ErrorCode.UNAUTHORIZED,
+            statusCode: 401
+          });
+        }
+      } else {
+        await authenticate(request, reply);
+        await requireRoles(
+          'SUPER_ADMIN',
+          'COMPANY_ADMIN',
+          'HOSPITAL_ADMIN',
+          'CLINIC_ADMIN',
+          'BILLING_EXECUTIVE',
+          'CASHIER_BILLING_OFFICER',
+          'CASHIER',
+          'RECEPTIONIST'
+        )(request, reply);
+      }
+
       const body = (request.body || {}) as {
         txnRef?: string;
         transactionReference?: string;

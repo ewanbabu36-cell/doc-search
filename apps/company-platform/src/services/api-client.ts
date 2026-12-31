@@ -14,6 +14,22 @@ export class ApiError extends Error {
   }
 }
 
+export function getCsrfTokenFromCookie(): string {
+  if (typeof document === 'undefined' || typeof document.cookie !== 'string') return '';
+  for (const part of document.cookie.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    if (part.slice(0, eqIdx).trim() === 'docsearch_csrf_token') {
+      try {
+        return decodeURIComponent(part.slice(eqIdx + 1).trim());
+      } catch {
+        return part.slice(eqIdx + 1).trim();
+      }
+    }
+  }
+  return '';
+}
+
 export function getAuthToken(): string {
   if (typeof window === 'undefined') return '';
   const token = (
@@ -47,6 +63,7 @@ export async function apiRequest<T>(
 ): Promise<{ success: boolean; data?: T; error?: { code: string; message: string } }> {
   try {
     const token = getAuthToken();
+    const method = String(options.method || 'GET').toUpperCase();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(options.headers as Record<string, string> || {})
@@ -54,9 +71,16 @@ export async function apiRequest<T>(
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers['x-csrf-token'] && !headers['X-CSRF-Token']) {
+      const csrfToken = getCsrfTokenFromCookie();
+      if (csrfToken) {
+        headers['x-csrf-token'] = csrfToken;
+      }
+    }
 
     const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
+      credentials: options.credentials || 'include',
       headers
     });
 

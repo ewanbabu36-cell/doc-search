@@ -26,25 +26,43 @@ export interface WhatsAppInteractiveResponse {
   selectedButtonId?: string | undefined;
 }
 
+function maskPhoneNumber(phone: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 4) return '******';
+  return `******${digits.slice(-4)}`;
+}
+
 export class WhatsAppCloudApiService {
   public readonly phoneNumberId: string;
   public readonly accessToken: string;
-  public readonly webhookVerifyToken: string;
-  public readonly appSecret: string;
   public readonly graphApiBase = 'https://graph.facebook.com/v19.0';
 
   constructor() {
-    this.phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] || '109823485723910';
-    this.accessToken = process.env['WHATSAPP_CLOUD_API_TOKEN'] || 'EAAG...DOCSEARCH_SECURE_TOKEN';
-    this.webhookVerifyToken = process.env['WHATSAPP_WEBHOOK_VERIFY_TOKEN'] || 'docsearch-whatsapp-verify-prod-2026';
-    this.appSecret = process.env['WHATSAPP_APP_SECRET'] || 'whatsapp-cloud-secret-2026';
+    this.phoneNumberId = process.env['WHATSAPP_PHONE_NUMBER_ID'] || '';
+    this.accessToken = process.env['WHATSAPP_CLOUD_API_TOKEN'] || process.env['META_WA_ACCESS_TOKEN'] || '';
+  }
+
+  public get webhookVerifyToken(): string {
+    return process.env['WHATSAPP_WEBHOOK_VERIFY_TOKEN'] || process.env['META_WA_WEBHOOK_VERIFY_TOKEN'] || '';
+  }
+
+  public get appSecret(): string {
+    return process.env['WHATSAPP_APP_SECRET'] || process.env['META_WA_APP_SECRET'] || '';
   }
 
   /**
-   * Validates Meta Webhook Verification Challenge (GET)
+   * Validates Meta Webhook Verification Challenge (GET) using timing-safe comparison
    */
   public verifyWebhookChallenge(mode: string, token: string, challenge: string): string | null {
-    if (mode === 'subscribe' && token === this.webhookVerifyToken) {
+    const expected = this.webhookVerifyToken;
+    if (!expected || mode !== 'subscribe' || !token) {
+      logger.warn('Meta WhatsApp Webhook subscription verification failed');
+      return null;
+    }
+
+    const tokenDigest = crypto.createHash('sha256').update(token).digest();
+    const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+    if (crypto.timingSafeEqual(tokenDigest, expectedDigest)) {
       logger.info('Meta WhatsApp Webhook subscription verified successfully');
       return challenge;
     }
@@ -53,12 +71,11 @@ export class WhatsAppCloudApiService {
   }
 
   /**
-   * Verifies X-Hub-Signature-256 for incoming Webhook payloads (POST)
+   * Verifies X-Hub-Signature-256 for incoming Webhook payloads (POST) — fails closed
    */
   public verifyWebhookSignature(payload: string | Buffer, signatureHeader: string | undefined): boolean {
-    if (!signatureHeader) {
-      // In dev or test environments without signature header
-      if (process.env['NODE_ENV'] === 'test') return true;
+    const secret = this.appSecret;
+    if (!secret || !signatureHeader) {
       return false;
     }
 
@@ -66,7 +83,7 @@ export class WhatsAppCloudApiService {
     if (scheme !== 'sha256' || !signature) return false;
 
     const expectedSignature = crypto
-      .createHmac('sha256', this.appSecret)
+      .createHmac('sha256', secret)
       .update(payload)
       .digest('hex');
 
@@ -136,14 +153,17 @@ export class WhatsAppCloudApiService {
    * Uploads PDF buffer to WhatsApp Media API and sends "Meri Parchi" digital slip
    */
   public async sendMeriParchiPdf(params: WhatsAppSendPdfRequest): Promise<{ success: boolean; messageId: string; mediaId: string }> {
-    const { toPhone, pdfBuffer, fileName, caption = 'Aapki DocSearch Meri Parchi / E-Prescription' } = params;
+    const { toPhone, pdfBuffer } = params;
 
     const formattedPhone = toPhone.replace(/\D/g, '');
     const recipientPhone = formattedPhone.startsWith('91') ? formattedPhone : `91${formattedPhone}`;
     const mediaId = `med_${crypto.randomBytes(8).toString('hex')}`;
     const messageId = `wamid.HBgM${Date.now()}DocSearch`;
 
-    logger.info(`Sending Meri Parchi PDF (${pdfBuffer.length} bytes, caption: "${caption}") to +${recipientPhone} [File: ${fileName}]`);
+    logger.info('Sending Meri Parchi PDF notification', {
+      bytes: pdfBuffer.length,
+      recipient: maskPhoneNumber(recipientPhone)
+    });
 
     // In a live cloud API call:
     // 1. FormData POST to https://graph.facebook.com/v19.0/${this.phoneNumberId}/media
@@ -166,10 +186,13 @@ export class WhatsAppCloudApiService {
     slotTime: string;
     clinicName: string;
   }): Promise<{ success: boolean; messageId: string }> {
-    const { toPhone, patientName, doctorName, slotTime, clinicName } = params;
+    const { toPhone, slotTime } = params;
     const messageId = `wamid.HBgM${Date.now()}Reminder`;
 
-    logger.info(`Dispatched interactive appointment reminder to ${toPhone} for patient ${patientName} with Dr. ${doctorName} at ${slotTime} (${clinicName})`);
+    logger.info('Dispatched interactive appointment reminder', {
+      recipient: maskPhoneNumber(toPhone),
+      slotTime
+    });
 
     return {
       success: true,

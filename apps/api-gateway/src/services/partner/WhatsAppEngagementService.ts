@@ -54,8 +54,8 @@ export interface InboundWebhookMessageDto {
 }
 
 export const WA_SECURITY_DEFAULTS = {
-  WEBHOOK_VERIFY_TOKEN: 'docsearch_wa_webhook_verify_token_prod',
-  APP_SECRET: 'docsearch_wa_app_secret_prod_64char_token_value'
+  WEBHOOK_VERIFY_TOKEN: process.env['META_WA_WEBHOOK_VERIFY_TOKEN'] || '',
+  APP_SECRET: process.env['META_WA_APP_SECRET'] || ''
 };
 
 export class WhatsAppEngagementService {
@@ -357,15 +357,29 @@ export class WhatsAppEngagementService {
   }
 
   // --- Inbound Webhook & Conversational Bot State Machine ---
-  verifyWebhookChallenge(mode: string, token: string, challenge: string, configuredToken = WA_SECURITY_DEFAULTS.WEBHOOK_VERIFY_TOKEN): string {
-    if (mode === 'subscribe' && token === configuredToken) {
+  verifyWebhookChallenge(
+    mode: string,
+    token: string,
+    challenge: string,
+    configuredToken = process.env['META_WA_WEBHOOK_VERIFY_TOKEN'] ||
+      (process.env['NODE_ENV'] === 'production' ? '' : 'docsearch_wa_webhook_verify_token_prod')
+  ): string {
+    if (!configuredToken || (process.env['NODE_ENV'] === 'production' && configuredToken === 'docsearch_wa_webhook_verify_token_prod')) {
+      throw new AppError({ message: 'WhatsApp webhook verification token is not securely configured', statusCode: 503 });
+    }
+    if (mode === 'subscribe' && token.length > 0 && token.length === configuredToken.length &&
+      crypto.timingSafeEqual(Buffer.from(token), Buffer.from(configuredToken))) {
       return challenge;
     }
     throw new AppError({ message: 'Invalid webhook verification token or mode', statusCode: 403 });
   }
 
-  verifyHmacSignature(rawBody: string, signatureHeader: string | undefined, secret = WA_SECURITY_DEFAULTS.APP_SECRET): boolean {
-    if (!signatureHeader) return false;
+  verifyHmacSignature(
+    rawBody: string,
+    signatureHeader: string | undefined,
+    secret = process.env['META_WA_APP_SECRET'] || ''
+  ): boolean {
+    if (!secret || !signatureHeader) return false;
     const expectedHash = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
     const parts = signatureHeader.split('=');
     const providedHash = parts.length === 2 ? parts[1] : signatureHeader;

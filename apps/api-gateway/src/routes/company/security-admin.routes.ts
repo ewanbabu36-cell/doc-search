@@ -1,6 +1,16 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { securityAdminService } from '../../services/company/SecurityAdminService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const ReasonBodySchema = z.object({
+  reason: z.string().trim().max(500).optional()
+}).optional();
+
+const ResolutionBodySchema = z.object({
+  resolutionNotes: z.string().trim().max(1000).optional()
+}).optional();
 
 export const securityAdminRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -70,8 +80,11 @@ export const securityAdminRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { reason?: string };
-      const terminated = await securityAdminService.terminateSession(id, body?.reason || 'Revoked via Admin Console', request.session);
+      const parsed = ReasonBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError({ message: 'Invalid session termination reason', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const terminated = await securityAdminService.terminateSession(id, parsed.data?.reason || 'Revoked via Admin Console', request.session);
       return { success: true, data: terminated };
     }
   );
@@ -99,8 +112,11 @@ export const securityAdminRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { reason?: string };
-      const rotated = await securityAdminService.rotateCredential(id, body?.reason || 'Rotated via Security Console', request.session);
+      const parsed = ReasonBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError({ message: 'Invalid credential rotation reason', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const rotated = await securityAdminService.rotateCredential(id, parsed.data?.reason || 'Rotated via Security Console', request.session);
       return { success: true, data: rotated };
     }
   );
@@ -116,8 +132,11 @@ export const securityAdminRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { reason?: string };
-      const revoked = await securityAdminService.revokeCredential(id, body?.reason || 'Revoked via Security Console', request.session);
+      const parsed = ReasonBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError({ message: 'Invalid credential revocation reason', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const revoked = await securityAdminService.revokeCredential(id, parsed.data?.reason || 'Revoked via Security Console', request.session);
       return { success: true, data: revoked };
     }
   );
@@ -161,8 +180,11 @@ export const securityAdminRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { resolutionNotes?: string };
-      const incident = await securityAdminService.resolveIncident(id, body?.resolutionNotes || 'Incident resolved and verified.', request.session);
+      const parsed = ResolutionBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError({ message: 'Invalid incident resolution notes', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const incident = await securityAdminService.resolveIncident(id, parsed.data?.resolutionNotes || 'Incident resolved and verified.', request.session);
       return { success: true, data: incident };
     }
   );

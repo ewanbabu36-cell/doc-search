@@ -100,6 +100,7 @@ terraform.rc
 
 .env.backup*
 .env.*.backup*
+deploy/pgbouncer/userlist.txt
 
 # Native Mobile Builds & Keystores
 apps/*/android/.gradle/

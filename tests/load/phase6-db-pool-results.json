@@ -71,21 +71,21 @@
     {
       "queryType": "Indexed Tenant Patient Lookup",
       "sqlPattern": "SELECT * FROM clinical.patients WHERE tenant_id = ?",
-      "avgExecutionMs": 1.2,
+      "avgExecutionMs": 6.779,
       "scanType": "Index Scan (idx_patients_tenant_id)",
       "status": "OPTIMAL (< 5ms)"
     },
     {
       "queryType": "RLS Transaction with SET LOCAL session variables",
       "sqlPattern": "SET LOCAL app.current_tenant_id ... SELECT ... FROM billing_invoices",
-      "avgExecutionMs": 1.08,
+      "avgExecutionMs": 8.37,
       "scanType": "Transaction Bound Index Scan",
       "status": "OPTIMAL (< 10ms)"
     },
     {
       "queryType": "Relational Plan Entitlements Join",
       "sqlPattern": "SELECT ... FROM company.plans LEFT JOIN company.plan_entitlements ON ...",
-      "avgExecutionMs": 0.277,
+      "avgExecutionMs": 1.166,
       "scanType": "Hash Join on Foreign Key",
       "status": "OPTIMAL (< 5ms)"
     }

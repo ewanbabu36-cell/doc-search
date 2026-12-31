@@ -1,0 +1,3 @@
+;; Template PgBouncer userlist (copy to userlist.txt locally / generate SCRAM-SHA-256 hashes, NEVER commit real passwords)
+;; "postgres" "SCRAM-SHA-256$<iterations>:<salt>$<storedKey>:<serverKey>"
+;; "docsearch_app" "SCRAM-SHA-256$<iterations>:<salt>$<storedKey>:<serverKey>"

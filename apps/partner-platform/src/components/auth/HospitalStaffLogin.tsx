@@ -414,6 +414,8 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
   const [rememberMe, setRememberMe] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [mfaTicket, setMfaTicket] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
 
   // Self-Registration Form State
   const [regFacilityType, setRegFacilityType] = useState<OrganizationWorkspaceType>('HOSPITAL');
@@ -652,6 +654,78 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
     const email = emailInput.trim();
     const password = passwordInput.trim();
 
+    if (mfaTicket) {
+      const code = mfaCode.trim();
+      if (!code) {
+        setAuthError('Please enter your 6-digit authenticator code or recovery code.');
+        return;
+      }
+      setIsAuthenticating(true);
+      setAuthError(null);
+      try {
+        const isTotp = /^\d{6}$/.test(code);
+        const res = await fetch('/api/v1/auth/mfa/verify-login', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(isTotp ? { mfaTicket, totpCode: code } : { mfaTicket, recoveryCode: code })
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          const returnedUser = json.data?.user;
+          const normalizedProf = normalizeFacilityProfile(returnedUser?.organizationType);
+          const effectiveOrg = (normalizedProf.workspace as OrganizationWorkspaceType) || 'HOSPITAL';
+          const effectiveTenant = returnedUser?.tenantName || 'Healthcare Facility';
+          const effectiveRole = (returnedUser?.roles?.[0] && returnedUser.roles[0] !== 'HOSPITAL_DIRECTOR' ? returnedUser.roles[0] : (normalizedProf.workspace === 'HOSPITAL' ? 'HOSPITAL_DIRECTOR' : normalizedProf.primaryRole));
+          const orgDetails = getHealthcareOrgDetails(effectiveOrg, effectiveTenant, effectiveRole);
+          const resolvedUser: HospitalStaffUser = {
+            id: returnedUser?.id || `user_${Date.now()}`,
+            tenantId: returnedUser?.tenantId || returnedUser?.partnerId || '',
+            category: 'HEALTHCARE',
+            name: `${returnedUser?.firstName || ''} ${returnedUser?.lastName || ''}`.trim() || 'Hospital Staff',
+            email,
+            role: effectiveRole,
+            roleTitle: orgDetails.roleTitle,
+            department: orgDetails.department,
+            tenantName: effectiveTenant,
+            organizationType: effectiveOrg,
+            allowedWorkspaces: orgDetails.allowedWorkspaces,
+            defaultModule: orgDetails.defaultModule,
+            planTier: returnedUser?.planTier || orgDetails.planTier,
+            planExpiryDate: returnedUser?.planExpiryDate || '30 Days Validity',
+            accessibleFeatures: (returnedUser?.accessibleFeatures && returnedUser.accessibleFeatures.length > 0)
+              ? returnedUser.accessibleFeatures
+              : normalizedProf.accessibleFeatures,
+            restrictedFeatures: orgDetails.restrictedFeatures,
+            kycStatus: returnedUser?.kycStatus || (returnedUser?.status === 'ACTIVE' ? 'KYC_VERIFIED' : 'PENDING_ADMIN_VERIFICATION'),
+            isProfileCompleted: Boolean(returnedUser?.isProfileCompleted ?? (returnedUser?.partner as any)?.isProfileCompleted ?? (returnedUser?.metadata as any)?.isProfileCompleted ?? (returnedUser?.partner as any)?.metadata?.isProfileCompleted)
+          };
+          if (json.data?.accessToken) {
+            localStorage.setItem('docsearch_auth_token', json.data.accessToken);
+            localStorage.setItem('docsearch_partner_token', json.data.accessToken);
+            localStorage.setItem('docsearch_sso_master_token', json.data.accessToken);
+            localStorage.setItem('docsearch_user_session', JSON.stringify(returnedUser));
+          }
+          if (json.data?.refreshToken) {
+            localStorage.setItem('docsearch_refresh_token', json.data.refreshToken);
+          }
+          localStorage.setItem('docsearch_partner_staff_auth', JSON.stringify(resolvedUser));
+          localStorage.removeItem('docsearch_logged_out');
+          setMfaTicket(null);
+          setMfaCode('');
+          setIsAuthenticating(false);
+          onLoginSuccess(resolvedUser);
+          return;
+        }
+        setAuthError(json.error?.message || json.message || 'Invalid MFA verification code.');
+        setIsAuthenticating(false);
+      } catch {
+        setAuthError('Authentication service is currently unavailable. Please check your network connection.');
+        setIsAuthenticating(false);
+      }
+      return;
+    }
+
     if (!email) {
       setAuthError('Please enter your registered email address or Staff ID.');
       return;
@@ -669,11 +743,19 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
     try {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
       });
 
       const json = await res.json();
+
+      if (res.ok && json.success && json.data?.mfaRequired && json.data?.mfaTicket) {
+        setMfaTicket(String(json.data.mfaTicket));
+        setIsAuthenticating(false);
+        setAuthError(null);
+        return;
+      }
 
       if (res.ok && json.success) {
         const returnedUser = json.data?.user;
@@ -1236,6 +1318,55 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
                 </button>
               </div>
             </div>
+
+            {mfaTicket && (
+              <div style={{ marginTop: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#CBD5E1', marginBottom: '6px' }}>
+                  Authenticator Code (TOTP) or Recovery Code
+                </label>
+                <input
+                  type="text"
+                  autoComplete="one-time-code"
+                  value={mfaCode}
+                  onChange={(e) => {
+                    setMfaCode(e.target.value);
+                    if (authError) setAuthError(null);
+                  }}
+                  placeholder="123456 or XXXX-XXXX"
+                  style={{
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                    border: '1.5px solid rgba(6, 182, 212, 0.4)',
+                    color: '#F8FAFC',
+                    fontSize: '0.9375rem',
+                    letterSpacing: '0.12em',
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMfaTicket(null);
+                    setMfaCode('');
+                    setAuthError(null);
+                  }}
+                  style={{
+                    marginTop: '6px',
+                    background: 'none',
+                    border: 'none',
+                    color: '#94A3B8',
+                    fontSize: '0.75rem',
+                    cursor: 'pointer',
+                    padding: 0
+                  }}
+                >
+                  ← Back to email & password
+                </button>
+              </div>
+            )}
 
             {/* Remember Me & Help */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>

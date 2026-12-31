@@ -6,12 +6,14 @@ import {
   RedisSessionStore,
   type SessionStore,
   type VerifiedTokenClaims,
+  signJwt,
   verifyJwt,
   hashRefreshToken,
   buildSessionContext
 } from '@docsearch/auth';
 import { PostgresSessionStore } from '../services/core/PostgresSessionStore.js';
 import { sessionRevocationService } from '../services/core/SessionRevocationService.js';
+import { mfaService } from '../services/security/MfaService.js';
 import { realAuthService } from '../services/core/RealAuthService.js';
 import { auditRepository } from '../repositories/core/AuditRepository.js';
 import {
@@ -162,6 +164,98 @@ const RefreshSchema = z.object({
   refreshToken: z.string().min(10)
 });
 
+const MfaVerifyEnrollmentSchema = z.object({
+  totpCode: z.string().trim().regex(/^\d{6}$/, '6-digit TOTP code required')
+});
+
+const MfaVerifyLoginSchema = z.object({
+  mfaTicket: z.string().min(10),
+  totpCode: z.string().trim().regex(/^\d{6}$/).optional(),
+  recoveryCode: z.string().trim().min(6).max(32).optional()
+});
+
+const MfaDisableSchema = z.object({
+  password: z.string().min(1),
+  totpCode: z.string().trim().regex(/^\d{6}$/).optional(),
+  recoveryCode: z.string().trim().min(6).max(32).optional()
+});
+
+const ChangePasswordSchema = z.object({
+  email: z.string().email(),
+  currentPassword: z.string().min(1).optional(),
+  oldPassword: z.string().min(1).optional(),
+  newPassword: z.string().min(1)
+});
+
+const ForgotPasswordSchema = z.object({
+  email: z.string().email()
+});
+
+const ResetPasswordSchema = z.object({
+  token: z.string().min(6),
+  newPassword: z.string().min(1)
+});
+
+const WEAK_PASSWORDS = new Set([
+  '123456',
+  '1234567',
+  '12345678',
+  '123456789',
+  '1234567890',
+  'password',
+  'password123',
+  'qwerty',
+  'qwerty123',
+  'admin123',
+  'welcome123',
+  'docsearch123'
+]);
+
+function assertStrongPassword(password: string): void {
+  if (!password || password.length < 8) {
+    throw new AppError({
+      message: 'Password must be at least 8 characters in length',
+      code: ErrorCode.VALIDATION_ERROR,
+      statusCode: 400
+    });
+  }
+  if (WEAK_PASSWORDS.has(password.trim().toLowerCase())) {
+    throw new AppError({
+      message: 'Password is too common or weak. Please choose a stronger password.',
+      code: ErrorCode.VALIDATION_ERROR,
+      statusCode: 400
+    });
+  }
+}
+
+function shouldSetSecureCookies(request: FastifyRequest): boolean {
+  if (env.NODE_ENV === 'production') return true;
+  const proto = String(request.headers['x-forwarded-proto'] || '').toLowerCase();
+  return proto === 'https' || request.protocol === 'https';
+}
+
+function issueSessionCookies(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  accessToken: string,
+  maxAgeSeconds: number
+): void {
+  const secureFlag = shouldSetSecureCookies(request) ? '; Secure' : '';
+  const csrfToken = crypto.randomBytes(24).toString('hex');
+  reply.header('Set-Cookie', [
+    `docsearch_auth_token=${encodeURIComponent(accessToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secureFlag}`,
+    `docsearch_csrf_token=${encodeURIComponent(csrfToken)}; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}${secureFlag}`
+  ]);
+}
+
+function clearSessionCookies(reply: FastifyReply, request: FastifyRequest): void {
+  const secureFlag = shouldSetSecureCookies(request) ? '; Secure' : '';
+  reply.header('Set-Cookie', [
+    `docsearch_auth_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`,
+    `docsearch_csrf_token=; Path=/; SameSite=Lax; Max-Age=0${secureFlag}`
+  ]);
+}
+
 export const authRoutes: FastifyPluginAsync = async (fastify) => {
   const authStrictRateLimit = {
     config: {
@@ -244,6 +338,40 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
+    // Check whether TOTP MFA is enrolled on this account
+    if (await mfaService.isMfaEnabled(user.id)) {
+      const mfaTicket = signJwt(
+        {
+          sub: user.id,
+          email: user.email,
+          tenantId: user.tenantId,
+          branchId: user.branchId,
+          purpose: 'mfa_challenge',
+          type: 'mfa_challenge'
+        },
+        {
+          secret: env.JWT_SECRET,
+          expiresInSeconds: 300,
+          issuer: env.JWT_ISSUER,
+          audience: env.JWT_AUDIENCE
+        }
+      );
+      return reply.status(200).send({
+        success: true,
+        mfaRequired: true,
+        data: {
+          mfaRequired: true,
+          mfaTicket,
+          expiresIn: 300,
+          user: {
+            id: user.id,
+            email: user.email,
+            roles: user.roles
+          }
+        }
+      });
+    }
+
     const sessionRes = await sessionService.createSession({
       userId: user.id,
       tenantId: user.tenantId,
@@ -268,6 +396,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       branchId: user.branchId,
       metadata: { email: user.email, roles: user.roles, ipAddress: request.ip }
     }, sessionRes.session);
+
+    issueSessionCookies(reply, request, sessionRes.accessToken, 86400);
 
     return reply.status(200).send({
       success: true,
@@ -586,6 +716,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       loginLastName = '';
     }
 
+    issueSessionCookies(reply, request, sessionRes.accessToken, 86400);
+
     return reply.status(200).send({
       success: true,
       data: {
@@ -664,6 +796,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         statusCode: 403
       });
     }
+
+    issueSessionCookies(reply, request, res.newAccessToken, 3600);
 
     return reply.status(200).send({
       success: true,
@@ -748,6 +882,8 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         fastify.log.warn(`[AuthLogout] Refresh token logout cleanup warning: ${String(refreshLogoutErr)}`);
       }
     }
+
+    clearSessionCookies(reply, request);
 
     return reply.status(200).send({
       success: true,
@@ -1404,14 +1540,16 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
   // POST /api/v1/auth/change-password (First-time password setup and self-service password updates)
   fastify.post('/api/v1/auth/change-password', authStrictRateLimit, async (request, reply) => {
-    const body = request.body as { email: string; currentPassword?: string; oldPassword?: string; newPassword: string };
-    if (!body || !body.email || !(body.currentPassword || body.oldPassword) || !body.newPassword) {
+    const parsed = ChangePasswordSchema.safeParse(request.body);
+    if (!parsed.success || !(parsed.data.currentPassword || parsed.data.oldPassword)) {
       throw new AppError({
         message: 'email, currentPassword, and newPassword are required',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400
       });
     }
+    const body = parsed.data;
+    assertStrongPassword(body.newPassword);
     const currentPass = body.currentPassword || body.oldPassword || '';
     try {
       await realAuthService.changePassword(body.email, currentPass, body.newPassword);
@@ -1430,14 +1568,15 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
   // POST /api/v1/auth/forgot-password (Self-service password recovery initiation)
   fastify.post('/api/v1/auth/forgot-password', authStrictRateLimit, async (request, reply) => {
-    const body = request.body as { email?: string };
-    if (!body?.email || typeof body.email !== 'string') {
+    const parsedForgot = ForgotPasswordSchema.safeParse(request.body);
+    if (!parsedForgot.success) {
       throw new AppError({
         message: 'A valid email address is required',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400
       });
     }
+    const body = parsedForgot.data;
 
     const { token } = await realAuthService.requestPasswordReset(body.email);
 
@@ -1454,22 +1593,17 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
   // POST /api/v1/auth/reset-password (Secure password token consumption & session invalidation)
   fastify.post('/api/v1/auth/reset-password', authStrictRateLimit, async (request, reply) => {
-    const body = request.body as { token?: string; newPassword?: string };
-    if (!body?.token || !body?.newPassword) {
+    const parsedReset = ResetPasswordSchema.safeParse(request.body);
+    if (!parsedReset.success) {
       throw new AppError({
         message: 'Reset token and newPassword are required',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400
       });
     }
+    const body = parsedReset.data;
 
-    if (body.newPassword.length < 8) {
-      throw new AppError({
-        message: 'Password must be at least 8 characters in length',
-        code: ErrorCode.VALIDATION_ERROR,
-        statusCode: 400
-      });
-    }
+    assertStrongPassword(body.newPassword);
 
     try {
       await realAuthService.resetPasswordWithToken(body.token, body.newPassword);
@@ -1484,6 +1618,202 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         statusCode: 400
       });
     }
+  });
+
+  // =========================================================================
+  // INTERACTIVE LOGIN TOTP MFA & RECOVERY CODE ENDPOINTS (GAP-09B)
+  // =========================================================================
+  fastify.get('/api/v1/auth/mfa/status', { preHandler: [authenticate] }, async (request, reply) => {
+    const status = await mfaService.getStatus(request.session.userId);
+    return reply.status(200).send({ success: true, data: status });
+  });
+
+  fastify.post('/api/v1/auth/mfa/enroll', { preHandler: [authenticate] }, async (request, reply) => {
+    try {
+      const email = request.session.actorEmail || 'user@docsearch.health';
+      const enrollment = await mfaService.startEnrollment(request.session.userId, email);
+      return reply.status(200).send({
+        success: true,
+        data: enrollment
+      });
+    } catch (err: any) {
+      throw new AppError({
+        message: err.message || 'MFA enrollment failed',
+        code: ErrorCode.BAD_REQUEST,
+        statusCode: 400
+      });
+    }
+  });
+
+  fastify.post('/api/v1/auth/mfa/verify-enrollment', { preHandler: [authenticate] }, async (request, reply) => {
+    const parsed = MfaVerifyEnrollmentSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError({
+        message: 'A valid 6-digit totpCode is required.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+    try {
+      const result = await mfaService.confirmEnrollment(request.session.userId, parsed.data.totpCode);
+      await auditRepository.recordEvent({
+        eventType: 'AUTH_MFA_ENABLED',
+        resourceType: 'user',
+        resourceId: request.session.userId,
+        tenantId: request.session.tenantId,
+        branchId: request.session.branchId,
+        metadata: { actorEmail: request.session.actorEmail, recoveryCodesIssued: result.recoveryCodes.length }
+      }, request.session);
+      return reply.status(200).send({
+        success: true,
+        data: result
+      });
+    } catch (err: any) {
+      throw new AppError({
+        message: err.message || 'MFA enrollment verification failed',
+        code: ErrorCode.UNAUTHORIZED,
+        statusCode: 401
+      });
+    }
+  });
+
+  fastify.post('/api/v1/auth/mfa/disable', { preHandler: [authenticate] }, async (request, reply) => {
+    const parsed = MfaDisableSchema.safeParse(request.body);
+    if (!parsed.success || (!parsed.data.totpCode && !parsed.data.recoveryCode)) {
+      throw new AppError({
+        message: 'password and either totpCode or recoveryCode are required to disable MFA.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+    const email = request.session.actorEmail;
+    const verifiedUser = await realAuthService.authenticateUser(email, parsed.data.password);
+    if (!verifiedUser || verifiedUser.id !== request.session.userId) {
+      throw new AppError({
+        message: 'Current password verification failed.',
+        code: ErrorCode.UNAUTHORIZED,
+        statusCode: 401
+      });
+    }
+    try {
+      await mfaService.disable(request.session.userId, {
+        totpCode: parsed.data.totpCode,
+        recoveryCode: parsed.data.recoveryCode
+      });
+      await auditRepository.recordEvent({
+        eventType: 'AUTH_MFA_DISABLED',
+        resourceType: 'user',
+        resourceId: request.session.userId,
+        tenantId: request.session.tenantId,
+        branchId: request.session.branchId,
+        metadata: { actorEmail: email }
+      }, request.session);
+      return reply.status(200).send({ success: true, data: { enabled: false } });
+    } catch (err: any) {
+      throw new AppError({
+        message: err.message || 'Failed to disable MFA',
+        code: ErrorCode.UNAUTHORIZED,
+        statusCode: 401
+      });
+    }
+  });
+
+  fastify.post('/api/v1/auth/mfa/verify-login', authStrictRateLimit, async (request, reply) => {
+    const parsed = MfaVerifyLoginSchema.safeParse(request.body);
+    if (!parsed.success || (!parsed.data.totpCode && !parsed.data.recoveryCode)) {
+      throw new AppError({
+        message: 'mfaTicket and either a 6-digit totpCode or recoveryCode are required.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+
+    let claims: VerifiedTokenClaims & Record<string, any>;
+    try {
+      claims = verifyJwt<VerifiedTokenClaims & Record<string, any>>(parsed.data.mfaTicket, {
+        secret: env.JWT_SECRET,
+        expectedIssuer: env.JWT_ISSUER,
+        expectedAudience: env.JWT_AUDIENCE
+      });
+    } catch {
+      throw AppError.unauthorized('Invalid or expired MFA challenge ticket.', ErrorCode.TOKEN_INVALID);
+    }
+
+    if (claims['purpose'] !== 'mfa_challenge' || !claims['sub'] || !claims['email']) {
+      throw AppError.unauthorized('Invalid MFA challenge ticket purpose.', ErrorCode.TOKEN_INVALID);
+    }
+
+    const challengeCheck = await mfaService.verifyChallenge(String(claims['sub']), {
+      totpCode: parsed.data.totpCode,
+      recoveryCode: parsed.data.recoveryCode
+    });
+    if (!challengeCheck.verified) {
+      throw new AppError({
+        message: challengeCheck.reason || 'MFA verification failed.',
+        code: ErrorCode.UNAUTHORIZED,
+        statusCode: 401
+      });
+    }
+
+    const user = await realAuthService.getUserByEmailAsync(String(claims['email']));
+    if (!user || user.id !== String(claims['sub'])) {
+      throw AppError.unauthorized('User account is no longer valid.', ErrorCode.UNAUTHORIZED);
+    }
+
+    const sessionRes = await sessionService.createSession({
+      userId: user.id,
+      tenantId: user.tenantId,
+      organizationId: user.organizationId,
+      branchId: user.branchId,
+      actorEmail: user.email,
+      roles: user.roles,
+      permissions: user.permissions,
+      jwtSecret: env.JWT_SECRET,
+      jwtIssuer: env.JWT_ISSUER,
+      jwtAudience: env.JWT_AUDIENCE,
+      accessTokenExpiresInSeconds: 86400,
+      ipAddress: request.ip,
+      userAgent: request.headers['user-agent']
+    });
+
+    await auditRepository.recordEvent({
+      eventType: 'AUTH_USER_MFA_LOGIN_VERIFIED',
+      resourceType: 'session',
+      resourceId: sessionRes.sessionId,
+      tenantId: user.tenantId,
+      branchId: user.branchId,
+      metadata: { email: user.email, roles: user.roles, method: challengeCheck.method, ipAddress: request.ip }
+    }, sessionRes.session);
+
+    issueSessionCookies(reply, request, sessionRes.accessToken, 86400);
+
+    return reply.status(200).send({
+      success: true,
+      data: {
+        accessToken: sessionRes.accessToken,
+        refreshToken: sessionRes.refreshToken,
+        expiresIn: 86400,
+        mfaMethod: challengeCheck.method,
+        user: {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          tenantId: user.tenantId,
+          organizationId: user.organizationId,
+          branchId: user.branchId,
+          roles: user.roles,
+          permissions: user.permissions,
+          tenantName: user.tenantName,
+          organizationType: user.organizationType,
+          planTier: user.planTier,
+          planExpiryDate: user.planExpiryDate,
+          accessibleFeatures: user.accessibleFeatures,
+          status: user.status || 'ACTIVE',
+          kycStatus: (user.status === 'ACTIVE' || user.email.toLowerCase() === 'founder@docsearch.health') ? 'KYC_VERIFIED' : 'PENDING_ADMIN_VERIFICATION'
+        }
+      }
+    });
   });
 
   // Shared Global State across all platforms (Port 5175, Port 5174, Port 5173)
@@ -1525,8 +1855,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Register in realAuthService if password provided
     if (p.email && p.password) {
+      assertStrongPassword(String(p.password));
       try {
         const nameParts = (p.name || v?.submittedBy || 'Owner').split(' ');
+        const assignedRoles =
+          orgType === 'HOSPITAL'
+            ? ([effectiveRole as RoleType, 'HOSPITAL_ADMIN' as RoleType] as RoleType[])
+            : ([effectiveRole as RoleType] as RoleType[]);
         realAuthService.registerPartnerUserCredential({
           email: p.email,
           plainPassword: p.password,
@@ -1537,11 +1872,13 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           planTier: hospPlanTier,
           accessibleFeatures: hospAccessibleFeatures,
           phone: p.phone || v?.details?.['Phone / Mobile'],
-          roles: [effectiveRole as RoleType, 'HOSPITAL_ADMIN' as RoleType],
+          roles: assignedRoles,
           status: 'PENDING_APPROVAL'
         });
       } catch {}
     }
+
+    const { password: _strippedPassword, ...safeRegistrationPayload } = p;
 
     let documentsToSave: any[] = [];
     if (Array.isArray(v?.documents) && v.documents.length > 0) {
@@ -1580,7 +1917,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       registeredByRole: effectiveRole,
       registrationSource: 'SELF_REGISTRATION_PORTAL',
       registrationPayload: {
-        ...p,
+        ...safeRegistrationPayload,
         requestedPlan: canonicalPlan,
         originalRequestedPlan: canonicalPlan,
         advancePayment: p.advancePayment || v?.advancePayment || null,

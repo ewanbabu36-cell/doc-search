@@ -13,6 +13,16 @@ import {
   type StaffPermissions
 } from '../../types/partner-staff-rbac.js';
 
+const escapeHtml = (str: unknown): string => {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
 export interface CreateStaffDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -96,8 +106,13 @@ export const CreateStaffDialog: React.FC<CreateStaffDialogProps> = ({
   const [accessibleModules, setAccessibleModules] = useState<string[]>([]);
   const [showAdvancedPerms, setShowAdvancedPerms] = useState(false);
 
-  // PIN / Password
-  const [initialPassword, setInitialPassword] = useState('123456');
+  // PIN / Password — generated per-dialog via CSPRNG instead of a static default
+  const [initialPassword, setInitialPassword] = useState(() => {
+    const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+    const bytes = new Uint8Array(10);
+    globalThis.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => charset[b % charset.length]).join('');
+  });
   const [showPassword, setShowPassword] = useState(false);
 
   // Step 3: Success Summary
@@ -317,11 +332,19 @@ export const CreateStaffDialog: React.FC<CreateStaffDialogProps> = ({
       window.print();
       return;
     }
+    printWindow.opener = null;
+    const escapePrintHtml = (value: string) =>
+      String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     const html = `
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Staff Credential Handover - ${createdCredentialSummary.fullName}</title>
+          <title>Staff Credential Handover - ${escapePrintHtml(createdCredentialSummary.fullName)}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 36px; color: #1e293b; background: #fff; }
             .card { border: 2px solid #0284c7; border-radius: 12px; padding: 24px; max-width: 520px; margin: 0 auto; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
@@ -342,29 +365,27 @@ export const CreateStaffDialog: React.FC<CreateStaffDialogProps> = ({
               <h1>🏥 DocSearch Healthcare Partner Platform</h1>
               <p>Confidential Employee Login Credential Handover</p>
             </div>
-            <div class="field"><span class="label">Staff Full Name:</span><span class="val">${createdCredentialSummary.fullName}</span></div>
-            <div class="field"><span class="label">Operational Role:</span><span class="val">${createdCredentialSummary.roleName}</span></div>
-            <div class="field"><span class="label">Staff ID / Code:</span><span class="val">${createdCredentialSummary.staffCode}</span></div>
-            <div class="field"><span class="label">Login Email:</span><span class="val">${createdCredentialSummary.workEmail}</span></div>
+            <div class="field"><span class="label">Staff Full Name:</span><span class="val">${escapeHtml(createdCredentialSummary.fullName)}</span></div>
+            <div class="field"><span class="label">Operational Role:</span><span class="val">${escapeHtml(createdCredentialSummary.roleName)}</span></div>
+            <div class="field"><span class="label">Staff ID / Code:</span><span class="val">${escapeHtml(createdCredentialSummary.staffCode)}</span></div>
+            <div class="field"><span class="label">Login Email:</span><span class="val">${escapeHtml(createdCredentialSummary.workEmail)}</span></div>
             <div class="pin-box">
               <div style="font-size: 12px; color: #166534; margin-bottom: 4px; font-weight: 600;">TEMPORARY LOGIN PIN</div>
-              <div class="pin">${createdCredentialSummary.password}</div>
+              <div class="pin">${escapeHtml(createdCredentialSummary.password)}</div>
               <div style="font-size: 11px; color: #166534; margin-top: 4px;">Update this PIN upon first login</div>
             </div>
-            <div class="field"><span class="label">Portal Web Address:</span><span class="val">${window.location.origin}/partner</span></div>
+            <div class="field"><span class="label">Portal Web Address:</span><span class="val">${escapeHtml(window.location.origin)}/partner</span></div>
             <div class="footer">
-              Generated securely on ${new Date().toLocaleString()} by Partner Administrator.<br/>
+              Generated securely on ${escapeHtml(new Date().toLocaleString())} by Partner Administrator.<br/>
               Authorized internal access only.
             </div>
           </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
         </body>
       </html>
     `;
     printWindow.document.write(html);
     printWindow.document.close();
+    printWindow.addEventListener('load', () => printWindow.print());
   };
 
   const categoryInfo = PARTNER_CATEGORIES[partnerCategory] || PARTNER_CATEGORIES.INDEPENDENT_CLINIC;

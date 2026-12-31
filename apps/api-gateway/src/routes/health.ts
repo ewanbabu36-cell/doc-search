@@ -3,6 +3,7 @@ import { getDatabase, getDatabaseStatus, getDatabasePoolMetrics } from '@docsear
 import { distributedCache } from '../services/cache/DistributedCacheService.js';
 import { horizontalSocketGateway } from '../services/realtime/HorizontalSocketGateway.js';
 import { circuitBreakerRegistry } from '../services/reliability/CircuitBreakerService.js';
+import { authenticate, requireRoles } from '../plugins/auth-guard.js';
 
 export const healthRoutes: FastifyPluginAsync = async (app: FastifyInstance): Promise<void> => {
   // Liveness Probe (process is alive & event loop responsive)
@@ -110,8 +111,14 @@ export const healthRoutes: FastifyPluginAsync = async (app: FastifyInstance): Pr
   app.get('/api/readyz', readyHandler);
   app.get('/api/v1/readyz', readyHandler);
 
-  // Comprehensive Detailed APM Observability Probe
-  app.get('/api/v1/health/detailed', async (_req: any, reply: any) => {
+  // Comprehensive Detailed APM Observability Probe (admin-only in production)
+  app.get('/api/v1/health/detailed', async (req: any, reply: any) => {
+    if (process.env['NODE_ENV'] === 'production') {
+      await authenticate(req, reply);
+      if (reply.sent) return reply;
+      await requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')(req, reply);
+      if (reply.sent) return reply;
+    }
     const start = Date.now();
     let dbConnected = false;
     let dbLatencyMs = -1;

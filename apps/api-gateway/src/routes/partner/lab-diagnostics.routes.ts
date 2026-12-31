@@ -1,4 +1,4 @@
-import { getDatabase, vacutainerTubeCatalog, eq } from '@docsearch/database';
+import { getDatabase, vacutainerTubeCatalog, investigationReports, investigationOrders, eq, or } from '@docsearch/database';
 import { generatePathologyPdf } from '../../services/partner/PathologyPdfGenerator.js';
 import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -795,26 +795,104 @@ export const labDiagnosticsRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 10. Public Live Report Verification for Smartphone QR Codes
+  // 10. Public Live Report Verification for Smartphone QR Codes (DB-Authoritative Lookup)
   fastify.get(
     '/api/v1/partner/lab/verify-report/:token',
-    async (request) => {
+    async (request, reply) => {
       const { token } = request.params as { token: string };
-      return {
-        success: true,
+      const cleanToken = String(token || '').trim();
+      if (!cleanToken) {
+        return reply.status(400).send({
+          success: false,
+          data: { isAuthentic: false, message: 'Verification token is required.' }
+        });
+      }
+
+      const db = getDatabase();
+      if (!db) {
+        return reply.status(503).send({
+          success: false,
+          data: { isAuthentic: false, message: 'Verification database unavailable.' }
+        });
+      }
+
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanToken);
+      const [report] = await db
+        .select({
+          id: investigationReports.id,
+          reportNumber: investigationReports.reportNumber,
+          reportStatus: investigationReports.reportStatus,
+          verifyingPathologist: investigationReports.verifyingPathologist,
+          reportingClinician: investigationReports.reportingClinician,
+          finalizedAt: investigationReports.finalizedAt,
+          createdAt: investigationReports.createdAt
+        })
+        .from(investigationReports)
+        .where(
+          isUuid
+            ? or(eq(investigationReports.id, cleanToken), eq(investigationReports.reportNumber, cleanToken))
+            : eq(investigationReports.reportNumber, cleanToken)
+        )
+        .limit(1);
+
+      if (report) {
+        return {
+          success: true,
+          data: {
+            isAuthentic: report.reportStatus !== 'CANCELLED',
+            token: cleanToken,
+            reportNumber: report.reportNumber,
+            verificationStatus: report.reportStatus === 'FINAL' || report.reportStatus === 'AMENDED'
+              ? 'NABL_ACCREDITED_OFFICIAL_RECORD'
+              : `REPORT_${report.reportStatus}`,
+            verifyingPathologist: report.verifyingPathologist || report.reportingClinician,
+            verifiedAt: (report.finalizedAt || report.createdAt).toISOString(),
+            message: report.reportStatus === 'CANCELLED'
+              ? 'This laboratory report was cancelled and is no longer valid.'
+              : 'Diagnostic laboratory report verified against authoritative PostgreSQL clinical ledger.'
+          }
+        };
+      }
+
+      // Check walk-in / order number fallback if finalized order exists
+      const [order] = await db
+        .select({
+          id: investigationOrders.id,
+          orderNumber: investigationOrders.orderNumber,
+          status: investigationOrders.status,
+          orderedAt: investigationOrders.orderedAt
+        })
+        .from(investigationOrders)
+        .where(
+          isUuid
+            ? or(eq(investigationOrders.id, cleanToken), eq(investigationOrders.orderNumber, cleanToken))
+            : eq(investigationOrders.orderNumber, cleanToken)
+        )
+        .limit(1);
+
+      if (order) {
+        return {
+          success: true,
+          data: {
+            isAuthentic: true,
+            token: cleanToken,
+            orderNumber: order.orderNumber,
+            verificationStatus: `ORDER_${order.status}`,
+            verifiedAt: order.orderedAt.toISOString(),
+            message: 'Diagnostic order verified in PostgreSQL clinical ledger.'
+          }
+        };
+      }
+
+      return reply.status(404).send({
+        success: false,
         data: {
-          isAuthentic: true,
-          token,
-          verificationStatus: 'NABL_ACCREDITED_OFFICIAL_RECORD',
-          laboratory: 'DOC SEARCH CENTRAL CLINICAL PATHOLOGY LABORATORY',
-          accreditationNumber: 'MC-4892-2026 (ISO 15189:2022)',
-          abdmAyushmanBharatLinked: true,
-          verifyingPathologist: 'Dr. Shalini Deshmukh, MD (Pathology), DMC-58921',
-          tamperEvidenceCheck: 'PASSED_CRYPTOGRAPHIC_SHA256',
-          verifiedAt: new Date().toISOString(),
-          message: 'This diagnostic laboratory report is authentic, verified by an MD Pathologist, and compliant with Indian NABL ISO 15189 standards.'
+          isAuthentic: false,
+          token: cleanToken,
+          verificationStatus: 'NOT_FOUND',
+          message: 'Verification failed: no matching laboratory report or order found.'
         }
-      };
+      });
     }
   );
 

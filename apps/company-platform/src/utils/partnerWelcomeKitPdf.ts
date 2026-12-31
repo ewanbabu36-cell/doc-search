@@ -545,7 +545,7 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
     <body>
       <div class="page">
         <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-          <button class="btn-print" onclick="window.print()">🖨️ Print Speed Post Dossier (A4)</button>
+          <button id="ds-print-dossier-btn" class="btn-print" type="button">🖨️ Print Speed Post Dossier (A4)</button>
           <span style="font-size: 13px; color: #64748b;">Tip: Select "Save as PDF" or your physical office printer</span>
         </div>
 
@@ -659,4 +659,5 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
   win.document.open();
   win.document.write(html);
   win.document.close();
+  win.document.getElementById('ds-print-dossier-btn')?.addEventListener('click', () => win.print());
 }

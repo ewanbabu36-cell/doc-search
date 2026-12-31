@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import { hashPassword } from '@docsearch/auth';
 import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { partnerService } from '../../services/company/PartnerService.js';
@@ -320,7 +322,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
         const nameParts = (parseResult.data.primaryContactName || 'Admin User').trim().split(' ');
         const firstName = nameParts[0] || 'Doctor';
         const lastName = parseResult.data.primaryContactName.substring(firstName.length).trim() || 'In-Charge';
-        const tempPassword = 'PartnerPass2026!';
+        const tempPassword = crypto.randomBytes(9).toString('base64url') + '#A1';
 
         const registeredUser = realAuthService.registerPartnerUserCredential({
           email: parseResult.data.primaryContactEmail,
@@ -1720,7 +1722,9 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           if (existing) {
             const currentMeta = (existing.metadata || {}) as Record<string, any>;
             const creds = (currentMeta['credentials'] || {}) as Record<string, any>;
-            creds['temporaryPassword'] = result.newPassword;
+            delete creds['temporaryPassword'];
+            creds['passwordHash'] = hashPassword(result.newPassword);
+            creds['passwordResetAt'] = new Date().toISOString();
             currentMeta['credentials'] = creds;
 
             await db
@@ -1729,14 +1733,14 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
               .where(eq(partnerProfiles.id, existing.id));
           }
         } catch (dbErr: any) {
-          fastify.log.warn('Could not sync temporary password to partnerProfiles metadata: ' + String(dbErr?.message || dbErr));
+          fastify.log.warn('Could not sync password reset metadata to partnerProfiles: ' + String(dbErr?.message || dbErr));
         }
       }
 
       return reply.status(200).send({
         success: true,
         data: result,
-        message: `Password for ${email} has been successfully reset to ${result.newPassword}.`
+        message: `Password for ${email} has been successfully reset.`
       });
     }
   );

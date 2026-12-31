@@ -59,10 +59,16 @@ if [[ ! -f ".env.production" ]]; then
     JWT_SECRET_RAND=$(openssl rand -hex 32)
     ENC_KEY_RAND=$(openssl rand -hex 32)
     PG_PASS_RAND=$(openssl rand -hex 16)
-    
+    REDIS_PASS_RAND=$(openssl rand -hex 16)
+    BACKUP_KEY_RAND=$(openssl rand -hex 32)
+
     sed -i "s/REPLACE_WITH_HEX_64_CHAR_MASTER_JWT_KEY_MIN_32_BYTES_REQUIRED/${JWT_SECRET_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_64_CHAR_HEX_AES256_ENCRYPTION_KEY/${ENC_KEY_RAND}/g" .env.production
     sed -i "s/REPLACE_WITH_SECURE_64_CHAR_PASSWORD_A1b2C3d4!/${PG_PASS_RAND}/g" .env.production
-    echo -e "${GREEN}[✔] Created fresh .env.production with auto-generated cryptographic keys.${NC}"
+    sed -i "s/REPLACE_WITH_SECURE_32_CHAR_REDIS_PASSWORD/${REDIS_PASS_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_32_CHAR_BACKUP_ENCRYPTION_SECRET/${BACKUP_KEY_RAND}/g" .env.production
+    chmod 600 .env.production
+    echo -e "${GREEN}[✔] Created fresh .env.production with auto-generated cryptographic keys (chmod 600).${NC}"
   else
     echo -e "${RED}[✘] Missing .env.production and .env.production.example!${NC}"
     exit 1

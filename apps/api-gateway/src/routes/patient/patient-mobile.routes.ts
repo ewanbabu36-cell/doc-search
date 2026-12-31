@@ -88,6 +88,14 @@ function verifyPatientSessionToken(
       return { valid: false, statusCode: 401, reason: 'Malformed patient session token: missing subject identity.' };
     }
 
+    if (claims.role && String(claims.role).toUpperCase() !== 'PATIENT') {
+      return {
+        valid: false,
+        statusCode: 403,
+        reason: 'Forbidden: Patient session endpoints require PATIENT role clearance.'
+      };
+    }
+
     const tokenPhone = claims.phone ? normalizePhone(claims.phone).last10 : null;
 
     if (normalizedTarget && tokenPhone && tokenPhone !== normalizedTarget) {
@@ -270,7 +278,11 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
     // Strict Cryptographic OTP Validation (AUTH-001, Redis/PostgreSQL backed)
     const isProduction = env.NODE_ENV === 'production';
     if (isProduction) {
-      if (payload.otp === '1234' || !(await otpAntiBombingGuard.verifyStoredOtpAsync(payload.mobileNumber, payload.otp))) {
+      if (
+        payload.otp === '1234' ||
+        payload.otp === '123456' ||
+        !(await otpAntiBombingGuard.verifyStoredOtpAsync(payload.mobileNumber, payload.otp))
+      ) {
         throw new AppError({
           message: 'Invalid or expired OTP entered. Please request a new verification code.',
           code: ErrorCode.VALIDATION_ERROR,
@@ -289,7 +301,7 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
       }
     }
 
-    // A. If selectedPatientId is specified, directly login as that patient
+    // A. If selectedPatientId is specified, enforce strict OTP phone ownership before issuing token (IDOR defense)
     if (payload.selectedPatientId) {
       const [pat] = await db
         .select()
@@ -298,6 +310,31 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         .limit(1);
 
       if (pat) {
+        const ownedContacts = await db
+          .select({ primaryMobile: patientContacts.primaryMobile, alternateMobile: patientContacts.alternateMobile })
+          .from(patientContacts)
+          .where(eq(patientContacts.patientId, pat.id));
+
+        const metaPhone = normalizePhone(
+          String((pat.metadata as any)?.phone || (pat.metadata as any)?.mobile || (pat.metadata as any)?.mobileNumber || '')
+        ).last10;
+
+        const matchesVerifiedPhone =
+          (metaPhone && metaPhone === last10) ||
+          ownedContacts.some(
+            (c) =>
+              normalizePhone(c.primaryMobile || '').last10 === last10 ||
+              normalizePhone(c.alternateMobile || '').last10 === last10
+          );
+
+        if (!matchesVerifiedPhone) {
+          throw new AppError({
+            message: 'Access denied: Requested patient profile is not linked to the verified phone number.',
+            code: ErrorCode.FORBIDDEN,
+            statusCode: 403
+          });
+        }
+
         let age = 45;
         if (pat.dateOfBirth) {
           const birthYear = new Date(pat.dateOfBirth).getFullYear();
@@ -1289,14 +1326,11 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  // 5b. Authorized Patient Lab Report PDF Download (JWT + Ownership enforced)
+  // 5b. Authorized Patient Lab Report PDF Download (JWT + Ownership enforced, header/cookie auth only)
   app.get('/api/v1/patient/lab-reports/:id/pdf', async (request, reply) => {
     const { id } = request.params as { id: string };
     const { phone } = request.query as { phone?: string };
-    const authHeader = request.headers.authorization || (request.query as { token?: string })?.token;
-    const bearerHeader = authHeader?.startsWith('Bearer ') ? authHeader : authHeader ? `Bearer ${authHeader}` : undefined;
-
-    const authCheck = verifyPatientSessionToken(bearerHeader, phone);
+    const authCheck = verifyPatientSessionToken(request, phone);
     if (!authCheck.valid || !authCheck.phone) {
       const status = authCheck.statusCode || 401;
       return reply.status(status).send({
@@ -1732,17 +1766,60 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // ==========================================
-  // 15. ABHA AYUSHMAN BHARAT: LINKED RECORDS
+  // 15. ABHA AYUSHMAN BHARAT: LINKED RECORDS (Authenticated, Real DB)
   // ==========================================
-  app.get('/api/v1/patient/abha/records', async (_request, reply) => {
-    return reply.send({
-      success: true,
-      records: [
-        { facilityName: 'AIIMS / City Polyclinic', recordsCount: 4, type: 'OPD_CONSULTATION' },
-        { facilityName: 'Metropolis Pathology Centre', recordsCount: 2, type: 'LAB_REPORT' },
-        { facilityName: 'MedPlus Retail Pharmacy', recordsCount: 3, type: 'PHARMACY_INVOICE' }
-      ]
-    });
+  app.get('/api/v1/patient/abha/records', async (request, reply) => {
+    const authCheck = verifyPatientSessionToken(request);
+    if (!authCheck.valid) {
+      const status = authCheck.statusCode || 401;
+      return reply.status(status).send({
+        success: false,
+        statusCode: status,
+        error: status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN',
+        message: authCheck.reason || 'Authentication required to view ABHA linked records'
+      });
+    }
+
+    const db = getDatabase();
+    if (!db || !authCheck.patientId) {
+      return reply.send({ success: true, records: [] });
+    }
+
+    try {
+      const summaryRows = await db.execute(sql`
+        SELECT
+          COALESCE(oo.organization_name, op.legal_business_name, 'Registered DocSearch Facility') AS facility_name,
+          COUNT(DISTINCT e.id)::int AS encounters_count,
+          COUNT(DISTINCT io.id)::int AS lab_count,
+          COUNT(DISTINCT pp.id)::int AS rx_count
+        FROM clinical.encounters e
+        LEFT JOIN clinical.operational_organizations oo ON oo.id = e.organization_id
+        LEFT JOIN clinical.operational_partners op ON op.id = e.partner_id
+        LEFT JOIN clinical.investigation_orders io ON io.encounter_id = e.id AND io.patient_id = e.patient_id
+        LEFT JOIN clinical.pharmacy_prescriptions pp ON pp.encounter_id = e.id AND pp.patient_id = e.patient_id
+        WHERE e.patient_id = ${authCheck.patientId}
+        GROUP BY COALESCE(oo.organization_name, op.legal_business_name, 'Registered DocSearch Facility')
+      `);
+
+      const rows = (summaryRows as any).rows || summaryRows || [];
+      const records: Array<{ facilityName: string; recordsCount: number; type: string }> = [];
+      for (const r of rows) {
+        if (Number(r.encounters_count) > 0) {
+          records.push({ facilityName: r.facility_name, recordsCount: Number(r.encounters_count), type: 'OPD_CONSULTATION' });
+        }
+        if (Number(r.lab_count) > 0) {
+          records.push({ facilityName: r.facility_name, recordsCount: Number(r.lab_count), type: 'LAB_REPORT' });
+        }
+        if (Number(r.rx_count) > 0) {
+          records.push({ facilityName: r.facility_name, recordsCount: Number(r.rx_count), type: 'PHARMACY_INVOICE' });
+        }
+      }
+
+      return reply.send({ success: true, records });
+    } catch (err: any) {
+      logger.warn('Failed to query patient ABHA linked records', { error: err?.message || String(err) });
+      return reply.send({ success: true, records: [] });
+    }
   });
 
   // ==========================================

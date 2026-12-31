@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hashPassword, hashPasswordAsync, verifyPassword, verifyPasswordAsync } from '@docsearch/auth';
+import { hashPassword, hashPasswordAsync, verifyPasswordAsync } from '@docsearch/auth';
 import type { RoleType } from '@docsearch/api-contracts';
 import { SYSTEM_STAFF_PRESETS } from './systemStaffCredentials.js';
 import {
@@ -1515,15 +1515,18 @@ export class RealAuthService {
 
   async changePassword(email: string, oldPassword: string, newPassword: string): Promise<boolean> {
     const emailNorm = email.toLowerCase().trim();
-    const user = this.userCache.get(emailNorm);
+    let user = this.userCache.get(emailNorm);
+    if (!user) {
+      user = await this.getUserByEmailAsync(emailNorm);
+    }
     if (!user) {
       throw new Error('User not found');
     }
-    const isOldValid = verifyPassword(oldPassword, user.passwordHash);
+    const isOldValid = await verifyPasswordAsync(oldPassword, user.passwordHash);
     if (!isOldValid) {
       throw new Error('Current password does not match');
     }
-    user.passwordHash = hashPassword(newPassword);
+    user.passwordHash = await hashPasswordAsync(newPassword);
     this.userCache.set(emailNorm, user);
     if (DEV_TEST_USERS.has(emailNorm)) {
       const devRec = DEV_TEST_USERS.get(emailNorm)!;
@@ -1537,7 +1540,9 @@ export class RealAuthService {
       if (user.email && user.email !== user.id) {
         await sessionRevocationService.revokeUser(user.email, 'Password changed - all previous sessions invalidated', user.email);
       }
-    } catch {}
+    } catch (revErr) {
+      logger.warn('Failed to revoke user sessions on password change', { error: String(revErr) });
+    }
 
     // Update DB
     const db = getDatabase();
@@ -1546,7 +1551,9 @@ export class RealAuthService {
         db.update(userCredentials)
           .set({ passwordHash: user.passwordHash, updatedAt: new Date() })
           .where(eq(userCredentials.userId, user.id))
-          .catch(() => {})
+          .catch((dbErr) => {
+            logger.error('Failed to persist updated password hash', { error: String(dbErr) });
+          })
       );
     }
 

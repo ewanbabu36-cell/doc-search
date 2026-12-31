@@ -33,7 +33,8 @@ RUN pnpm --filter @docsearch/shared-core build && \
     pnpm --filter @docsearch/database build && \
     pnpm --filter @docsearch/api-contracts build && \
     pnpm --filter @docsearch/auth build && \
-    pnpm --filter @docsearch/api-gateway build
+    pnpm --filter @docsearch/api-gateway build && \
+    find /app/packages /app/apps/api-gateway -type f -name '*.map' -delete
 
 # Prune dev dependencies for lean production container
 RUN pnpm prune --prod

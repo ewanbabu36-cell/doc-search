@@ -271,11 +271,20 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/whatsapp/webhook',
     async (request, reply) => {
       const signature = request.headers['x-hub-signature-256'] as string | undefined;
-      const rawPayload = typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {});
+      const rawPayload = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {}));
+      const configuredSecret = process.env['META_WA_APP_SECRET'] || '';
+      const isProd = process.env['NODE_ENV'] === 'production';
 
-      // If signature is provided, verify HMAC SHA-256
-      if (signature) {
-        const isValid = service.verifyHmacSignature(rawPayload, signature);
+      if (isProd && !configuredSecret) {
+        throw new AppError({
+          message: 'WhatsApp webhook ingestion is disabled until META_WA_APP_SECRET is configured.',
+          statusCode: 503
+        });
+      }
+
+      // Fail closed when META_WA_APP_SECRET is configured or in production; also verify if signature supplied
+      if (isProd || configuredSecret || signature) {
+        const isValid = service.verifyHmacSignature(rawPayload, signature, configuredSecret);
         if (!isValid) {
           throw new AppError({ message: 'HMAC SHA-256 webhook signature verification failed.', statusCode: 401 });
         }

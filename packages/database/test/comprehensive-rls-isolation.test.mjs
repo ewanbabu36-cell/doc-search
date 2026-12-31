@@ -4,7 +4,12 @@ import pg from 'pg';
 import crypto from 'crypto';
 
 const { Client } = pg;
-const ADMIN_DB_URL = process.env.DATABASE_URL || 'postgresql://postgres:password@127.0.0.1:5432/docsearch';
+const rawDbUrl = process.env.DATABASE_URL || '';
+const ADMIN_DB_URL =
+  process.env.MIGRATION_DATABASE_URL ||
+  (rawDbUrl && !rawDbUrl.includes('docsearch_app')
+    ? rawDbUrl
+    : 'postgresql://postgres:password@127.0.0.1:5432/docsearch');
 const APP_DB_URL = 'postgresql://docsearch_app:docsearch_app_secure_pass@127.0.0.1:5432/docsearch';
 
 describe('Comprehensive Row-Level Security (RLS) Isolation Gate', () => {

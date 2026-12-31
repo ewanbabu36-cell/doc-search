@@ -30,7 +30,9 @@ export default defineConfig({
   },
   server: {
     port: 5175,
+    host: true,
     strictPort: true,
+    allowedHosts: ['localhost', '127.0.0.1', 'docsearch.dpdns.org', '.docsearch.dpdns.org', '.trycloudflare.com'],
     open: true,
     proxy: {
       '/api': {

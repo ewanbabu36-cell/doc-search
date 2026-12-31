@@ -282,8 +282,21 @@ export const DocSearchLandingPage: React.FC = () => {
     : null;
   const ssoQuery = ssoToken ? `?token=${encodeURIComponent(ssoToken)}&sso_token=${encodeURIComponent(ssoToken)}` : '';
 
-  const partnerPortalBase = ((import.meta as any)?.env?.VITE_PARTNER_URL as string) || (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:5173' : '/partner/');
-  const companyPortalBase = ((import.meta as any)?.env?.VITE_COMPANY_URL as string) || (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:5177' : '/hq/');
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const partnerPortalBase =
+    ((import.meta as any)?.env?.VITE_PARTNER_URL as string) ||
+    (hostname === 'localhost'
+      ? 'http://localhost:5173'
+      : hostname.endsWith('.dpdns.org')
+        ? 'https://partner.docsearch.dpdns.org'
+        : '/partner/');
+  const companyPortalBase =
+    ((import.meta as any)?.env?.VITE_COMPANY_URL as string) ||
+    (hostname === 'localhost'
+      ? 'http://localhost:5177'
+      : hostname.endsWith('.dpdns.org')
+        ? 'https://hq.docsearch.dpdns.org'
+        : '/hq/');
 
   const partnerPortalUrl = partnerPortalBase + ssoQuery;
   const companyPortalUrl = companyPortalBase + ssoQuery;

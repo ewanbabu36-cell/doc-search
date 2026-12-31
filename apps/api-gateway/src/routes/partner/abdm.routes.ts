@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
 import { AbdmGatewayService } from '../../services/partner/AbdmGatewayService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
@@ -326,11 +328,51 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
   );
 
   // --------------------------------------------------------------------------
-  // NHA Gateway Callback Handlers (Public NHA Endpoint Bridge)
+  // NHA Gateway Callback Handlers (Signature / Callback Secret Protected)
   // --------------------------------------------------------------------------
+  const verifyAbdmCallback = (request: any) => {
+    const configuredSecret = process.env['ABDM_CALLBACK_SECRET'] || '';
+    const isProd = process.env['NODE_ENV'] === 'production';
+
+    if (isProd && !configuredSecret) {
+      throw new AppError({
+        message: 'ABDM callback ingestion is disabled until ABDM_CALLBACK_SECRET is configured.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
+    }
+
+    if (configuredSecret) {
+      const provided = String(request.headers['x-abdm-secret'] || '');
+      const hmacHeader = String(request.headers['x-abdm-signature'] || request.headers['x-hmac-sha256'] || '');
+      const rawBody = request.rawBody || JSON.stringify(request.body || {});
+      const expectedHmac = crypto.createHmac('sha256', configuredSecret).update(rawBody).digest('hex');
+
+      const secretMatch =
+        provided.length > 0 &&
+        crypto.timingSafeEqual(
+          crypto.createHash('sha256').update(provided).digest(),
+          crypto.createHash('sha256').update(configuredSecret).digest()
+        );
+      const hmacMatch =
+        hmacHeader.length > 0 &&
+        hmacHeader.length === expectedHmac.length &&
+        crypto.timingSafeEqual(Buffer.from(hmacHeader), Buffer.from(expectedHmac));
+
+      if (!secretMatch && !hmacMatch) {
+        throw new AppError({
+          message: 'Unauthorized ABDM NHA callback: missing or invalid signature/secret.',
+          code: ErrorCode.UNAUTHORIZED,
+          statusCode: 401
+        });
+      }
+    }
+  };
+
   app.post(
     '/api/v1/abdm/callback/v0.5/care-contexts/on-discover',
     async (request, reply) => {
+      verifyAbdmCallback(request);
       const payload = (request.body || {}) as Record<string, unknown>;
       const data = await service.handleNhaCallback('ON_DISCOVER_CALLBACK', payload);
       return reply.status(200).send(data);
@@ -340,6 +382,7 @@ export const abdmRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     '/api/v1/abdm/callback/v0.5/consents/hip/on-notify',
     async (request, reply) => {
+      verifyAbdmCallback(request);
       const payload = (request.body || {}) as Record<string, unknown>;
       const data = await service.handleNhaCallback('ON_NOTIFY_CONSENT_CALLBACK', payload);
       return reply.status(200).send(data);

@@ -450,7 +450,13 @@ export class UniqueIdentifierService {
 
     let textSvg = '';
     if (showText) {
-      textSvg = `<text x="${(svgWidth / 2).toFixed(1)}" y="${height + 13}" font-family="monospace, Courier New" font-size="11" font-weight="700" text-anchor="middle" fill="#000000">${text}</text>`;
+      const safeText = String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+      textSvg = `<text x="${(svgWidth / 2).toFixed(1)}" y="${height + 13}" font-family="monospace, Courier New" font-size="11" font-weight="700" text-anchor="middle" fill="#000000">${safeText}</text>`;
     }
 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" width="${svgWidth}" height="${svgHeight}" style="max-width:100%;height:auto;display:block;margin:0 auto;"><rect width="100%" height="100%" fill="#FFFFFF"/>${rects.join('')}${textSvg}</svg>`;

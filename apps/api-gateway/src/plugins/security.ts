@@ -137,7 +137,7 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
       if (origin === 'https://docsearch.health' || /^https:\/\/[a-zA-Z0-9-]+\.docsearch\.health$/.test(origin)) {
         return cb(null, true);
       }
-      return cb(new Error('CORS origin denied'), false);
+      return cb(Object.assign(new Error('CORS origin denied'), { statusCode: 403 }), false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -149,6 +149,7 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
       'x-branch-id',
       'x-correlation-id',
       'x-idempotency-key',
+      'x-csrf-token',
       'x-razorpay-signature',
       'x-razorpay-event-id'
     ]

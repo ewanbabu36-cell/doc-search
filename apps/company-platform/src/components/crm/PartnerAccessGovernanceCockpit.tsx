@@ -191,37 +191,10 @@ export const PartnerAccessGovernanceCockpit: React.FC<PartnerAccessGovernanceCoc
     try {
       setLoading(true);
       const headers = getAuthHeaders();
-      let res = await fetch(`/api/v1/company/partners/${partnerId}/governance`, {
+      const res = await fetch(`/api/v1/company/partners/${partnerId}/governance`, {
         headers,
         credentials: 'include'
       });
-
-      // If token missing/expired (401), auto-bootstrap quick session for founder
-      if (!res.ok && res.status === 401) {
-        try {
-          const quickRes = await fetch('/api/v1/auth/quick-session', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: 'founder@docsearch.health',
-              role: 'SUPER_ADMIN',
-              tenantId: '00000000-0000-0000-0000-000000000000',
-              name: 'DocSearch Founder Command'
-            })
-          });
-          if (quickRes.ok) {
-            const qJson = await quickRes.json();
-            if (qJson?.data?.accessToken) {
-              localStorage.setItem('docsearch_company_token', qJson.data.accessToken);
-              headers['Authorization'] = `Bearer ${qJson.data.accessToken}`;
-              res = await fetch(`/api/v1/company/partners/${partnerId}/governance`, {
-                headers,
-                credentials: 'include'
-              });
-            }
-          }
-        } catch {}
-      }
 
       if (res.ok) {
         const json = await res.json();

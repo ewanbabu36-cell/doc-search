@@ -262,7 +262,7 @@ export interface FullPageRegistrationViewProps {
 export const FullPageRegistrationView: React.FC<FullPageRegistrationViewProps> = ({
   onBackToHome,
   onOpenLogin,
-  partnerPortalUrl = ((import.meta as any)?.env?.VITE_PARTNER_URL as string) || (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:5173' : '/partner/')
+  partnerPortalUrl = ((import.meta as any)?.env?.VITE_PARTNER_URL as string) || (typeof window !== 'undefined' && window.location.hostname === 'localhost' ? 'http://localhost:5173' : typeof window !== 'undefined' && window.location.hostname.endsWith('.dpdns.org') ? 'https://partner.docsearch.dpdns.org' : '/partner/')
 }) => {
   // Campaign & Policy States
   const [campaign, setCampaign] = useState<PromotionalCampaignConfig>(getPromotionalCampaign());

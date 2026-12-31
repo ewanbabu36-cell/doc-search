@@ -139,8 +139,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     }
   }
 
+  const trustProxyEnv = process.env['TRUST_PROXY'];
+  const trustProxy: boolean | string | string[] =
+    trustProxyEnv === 'false'
+      ? false
+      : trustProxyEnv === 'true'
+      ? true
+      : trustProxyEnv && trustProxyEnv.trim().length > 0
+      ? trustProxyEnv.split(',').map((s) => s.trim()).filter(Boolean)
+      : process.env['NODE_ENV'] === 'production'
+      ? ['loopback', 'linklocal', 'uniquelocal']
+      : false;
+
   const app = Fastify({
     logger: false,
+    trustProxy,
     bodyLimit: 10485760, // 10MB payload ceiling for letterhead branding assets, stamps, and digital signatures
     genReqId: () => crypto.randomUUID()
   });

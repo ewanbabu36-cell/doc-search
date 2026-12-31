@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import crypto from 'node:crypto';
 import {
   verifyJwt,
   buildSessionContext,
@@ -117,17 +118,23 @@ declare module 'fastify' {
  * 4. cookies.docsearch_auth_token / cookies.docsearch_company_token / cookies.token
  * Rejects falsy string values ('null', 'undefined', '[object Object]')
  */
-export function extractAuthTokenFromRequest(request: FastifyRequest): string | null {
+export function extractAuthTokenWithSource(request: FastifyRequest): {
+  token: string | null;
+  source: 'header' | 'cookie' | null;
+} {
   const authHeader = request.headers.authorization;
   let raw: string | null = null;
+  let source: 'header' | 'cookie' | null = null;
 
   if (typeof authHeader === 'string') {
     const trimmed = authHeader.trim();
     if (/^Bearer\s+/i.test(trimmed)) {
       raw = trimmed.replace(/^Bearer\s+/i, '').trim();
+      source = 'header';
     } else if (trimmed.includes('.') && trimmed.split('.').length === 3) {
       // Direct raw JWT sent in authorization header without 'Bearer ' prefix
       raw = trimmed;
+      source = 'header';
     }
   }
 
@@ -135,6 +142,7 @@ export function extractAuthTokenFromRequest(request: FastifyRequest): string | n
     const xAuth = request.headers['x-auth-token'] || request.headers['x-access-token'] || request.headers['x-token'];
     if (typeof xAuth === 'string' && xAuth.trim()) {
       raw = xAuth.trim().replace(/^Bearer\s+/i, '').trim();
+      source = 'header';
     }
   }
 
@@ -154,6 +162,7 @@ export function extractAuthTokenFromRequest(request: FastifyRequest): string | n
           key === 'auth_token'
         ) {
           raw = decodeURIComponent(val);
+          source = 'cookie';
           break;
         }
       }
@@ -170,15 +179,61 @@ export function extractAuthTokenFromRequest(request: FastifyRequest): string | n
       requestCookies['auth_token'];
     if (typeof cookieToken === 'string' && cookieToken.trim()) {
       raw = cookieToken.trim();
+      source = 'cookie';
     }
   }
 
   // Reject falsy string values commonly passed by buggy frontend string interpolation
   if (!raw || raw === 'null' || raw === 'undefined' || raw === '[object Object]') {
-    return null;
+    return { token: null, source: null };
   }
 
-  return raw;
+  return { token: raw, source };
+}
+
+export function extractAuthTokenFromRequest(request: FastifyRequest): string | null {
+  return extractAuthTokenWithSource(request).token;
+}
+
+function getCookieValue(request: FastifyRequest, cookieName: string): string | null {
+  const cookiesObj = (request as FastifyRequest & { cookies?: Record<string, string | undefined> }).cookies;
+  if (cookiesObj && typeof cookiesObj[cookieName] === 'string') {
+    return cookiesObj[cookieName] || null;
+  }
+  const rawCookie = request.headers.cookie;
+  if (typeof rawCookie !== 'string') return null;
+  for (const pair of rawCookie.split(';')) {
+    const eqIdx = pair.indexOf('=');
+    if (eqIdx === -1) continue;
+    if (pair.slice(0, eqIdx).trim() === cookieName) {
+      return decodeURIComponent(pair.slice(eqIdx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function isAllowedCsrfOrigin(origin: string): boolean {
+  if (!origin) return false;
+  const configuredOrigins = (env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (configuredOrigins.includes(origin)) return true;
+  if (origin === 'https://docsearch.health' || /^https:\/\/[a-zA-Z0-9-]+\.docsearch\.health$/.test(origin)) {
+    return true;
+  }
+  if (env.NODE_ENV !== 'production') {
+    return (
+      origin.startsWith('http://localhost:') ||
+      origin.startsWith('https://localhost:') ||
+      origin.startsWith('http://127.0.0.1:') ||
+      origin.startsWith('https://127.0.0.1:') ||
+      origin === 'https://docsearch.dpdns.org' ||
+      /^https:\/\/[a-zA-Z0-9-]+\.docsearch\.dpdns\.org$/.test(origin) ||
+      /^https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com$/.test(origin)
+    );
+  }
+  return false;
 }
 
 export const authGuardPlugin: FastifyPluginAsync = async (app: FastifyInstance): Promise<void> => {
@@ -215,9 +270,58 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
     return;
   }
 
-  const token = extractAuthTokenFromRequest(request);
+  const { token, source } = extractAuthTokenWithSource(request);
   if (!token) {
     throw AppError.unauthorized('Missing or invalid Authorization header', ErrorCode.UNAUTHORIZED);
+  }
+
+  // 🛡️ CSRF Protection for Cookie-Authenticated State-Changing Requests
+  if (source === 'cookie' && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method.toUpperCase())) {
+    const originHeader = typeof request.headers.origin === 'string' ? request.headers.origin.trim() : '';
+    const refererHeader = typeof request.headers.referer === 'string' ? request.headers.referer.trim() : '';
+    if (originHeader && !isAllowedCsrfOrigin(originHeader)) {
+      throw new AppError({
+        message: 'CSRF Protection: Untrusted cross-site Origin header rejected for cookie session.',
+        code: ErrorCode.FORBIDDEN,
+        statusCode: 403
+      });
+    }
+    if (!originHeader && refererHeader) {
+      try {
+        const refOrigin = new URL(refererHeader).origin;
+        if (!isAllowedCsrfOrigin(refOrigin)) {
+          throw new AppError({
+            message: 'CSRF Protection: Untrusted Referer origin rejected for cookie session.',
+            code: ErrorCode.FORBIDDEN,
+            statusCode: 403
+          });
+        }
+      } catch (e) {
+        if (e instanceof AppError) throw e;
+        throw new AppError({
+          message: 'CSRF Protection: Malformed Referer header rejected for cookie session.',
+          code: ErrorCode.FORBIDDEN,
+          statusCode: 403
+        });
+      }
+    }
+
+    const csrfHeader = String(request.headers['x-csrf-token'] || request.headers['x-xsrf-token'] || '').trim();
+    const csrfCookie = (getCookieValue(request, 'docsearch_csrf_token') || '').trim();
+    const csrfMatches =
+      csrfHeader.length > 0 &&
+      csrfCookie.length > 0 &&
+      crypto.timingSafeEqual(
+        crypto.createHash('sha256').update(csrfHeader).digest(),
+        crypto.createHash('sha256').update(csrfCookie).digest()
+      );
+    if (!csrfMatches) {
+      throw new AppError({
+        message: 'CSRF Protection: Missing or mismatched X-CSRF-Token header for cookie-authenticated mutation.',
+        code: ErrorCode.FORBIDDEN,
+        statusCode: 403
+      });
+    }
   }
 
   try {
@@ -226,6 +330,11 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       expectedIssuer: env.JWT_ISSUER,
       expectedAudience: env.JWT_AUDIENCE
     });
+
+    const rawClaims = claims as unknown as Record<string, unknown>;
+    if (rawClaims['purpose'] === 'mfa_challenge' || rawClaims['type'] === 'mfa_challenge') {
+      throw AppError.unauthorized('MFA challenge ticket cannot be used as an API access token.', ErrorCode.TOKEN_INVALID);
+    }
 
     // =========================================================================
     // TEMPORAL ROLE ASSIGNMENT ENFORCEMENT (FINDING-P1-ABAC-BREAKGLASS-05)

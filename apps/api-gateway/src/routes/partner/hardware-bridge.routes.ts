@@ -1,7 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { HardwareBridgeService } from '../../services/partner/HardwareBridgeService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { assertSafeLocalHardwareAgentUrl } from '../../utils/ssrf-guard.js';
 
 const service = new HardwareBridgeService();
 
@@ -287,14 +289,23 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as {
-        printerType?: 'NETWORK_IP' | 'USB_RAW';
-        ipAddress?: string;
-        paperWidth?: '58MM' | '80MM';
-        facilityName?: string;
-        headerText?: string;
-        agentUrl?: string;
-      };
+      const TestReceiptSchema = z.object({
+        printerType: z.enum(['NETWORK_IP', 'USB_RAW']).optional(),
+        ipAddress: z.string().trim().max(128).optional(),
+        paperWidth: z.enum(['58MM', '80MM']).optional(),
+        facilityName: z.string().trim().max(180).optional(),
+        headerText: z.string().trim().max(240).optional(),
+        agentUrl: z.string().trim().url().optional()
+      });
+      const parsedBody = TestReceiptSchema.safeParse(request.body || {});
+      if (!parsedBody.success) {
+        return reply.status(400).send({
+          success: false,
+          error: 'Invalid test receipt payload',
+          details: parsedBody.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+        });
+      }
+      const body = parsedBody.data;
 
       const jobId = `PRN-${Date.now().toString(36).toUpperCase()}`;
       const receiptJob = {
@@ -313,13 +324,13 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (app) => {
         }
       };
 
-      // Probe Local Hardware Agent (LHA) on port 18080 or custom agent endpoint with fast 600ms timeout
-      const agentEndpoint = (body.agentUrl || 'http://127.0.0.1:18080').replace(/\/+$/, '');
+      // Probe Local Hardware Agent (LHA) on verified loopback origin with fast 600ms timeout (SSRF Protected)
+      const agentEndpoint = assertSafeLocalHardwareAgentUrl(body.agentUrl);
       let isLhaOnline = false;
       try {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 600);
-        const ping = await fetch(`${agentEndpoint}/health`, { signal: controller.signal }).catch(() => null);
+        const ping = await fetch(`${agentEndpoint}/health`, { redirect: 'error', signal: controller.signal }).catch(() => null);
         clearTimeout(timer);
         if (ping && ping.ok) {
           isLhaOnline = true;
@@ -333,6 +344,7 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (app) => {
         try {
           await fetch(`${agentEndpoint}/api/v1/hardware/print/escpos`, {
             method: 'POST',
+            redirect: 'error',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               printType: 'TEST_RECEIPT',

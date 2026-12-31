@@ -1,4 +1,5 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { whatsAppCloudApiService } from '../../services/communication/WhatsAppCloudApiService.js';
 import { createLogger } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
@@ -18,6 +19,11 @@ export const whatsappWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       return { error: 'Missing hub.mode or hub.verify_token' };
     }
 
+    if (!whatsAppCloudApiService.webhookVerifyToken) {
+      reply.status(503);
+      return { error: 'WhatsApp webhook verify token is not configured on this server.' };
+    }
+
     const verifiedChallenge = whatsAppCloudApiService.verifyWebhookChallenge(mode, token, challenge);
     if (verifiedChallenge) {
       reply.status(200).send(verifiedChallenge);
@@ -30,8 +36,13 @@ export const whatsappWebhookRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 2. Inbound Interactive WhatsApp Messages (POST)
   fastify.post('/api/v1/communication/whatsapp/webhook', async (request, reply) => {
+    if (!whatsAppCloudApiService.appSecret) {
+      reply.status(503);
+      return { success: false, error: 'WhatsApp webhook signature secret is not configured.' };
+    }
+
     const signature = request.headers['x-hub-signature-256'] as string | undefined;
-    const rawBody = (request as any).rawBody || JSON.stringify(request.body);
+    const rawBody = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {}));
 
     const isValid = whatsAppCloudApiService.verifyWebhookSignature(rawBody, signature);
     if (!isValid) {
@@ -44,7 +55,12 @@ export const whatsappWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       return { success: true, status: 'EVENT_ACKNOWLEDGED' };
     }
 
-    logger.info(`Received WhatsApp interaction from ${parsed.fromPhone}: ${parsed.interactionType} [Text: ${parsed.rawText || ''}]`);
+    const maskedPhone = parsed.fromPhone ? `******${parsed.fromPhone.slice(-4)}` : 'unknown';
+    logger.info('Received WhatsApp interaction', {
+      sender: maskedPhone,
+      interactionType: parsed.interactionType,
+      messageId: parsed.messageId
+    });
 
     // Handle 1 (Confirm) / 2 (Reschedule)
     let actionResult = 'ACK';
@@ -67,19 +83,30 @@ export const whatsappWebhookRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/communication/whatsapp/send-parchi',
     { preHandler: [authenticate, requireRoles('DOCTOR', 'NURSE', 'RECEPTIONIST', 'HOSPITAL_ADMIN', 'SUPER_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER')] },
     async (request, reply) => {
-    const body = (request.body as any) || {};
-    const { toPhone, base64Pdf, fileName, caption } = body;
-
-    if (!toPhone || !base64Pdf) {
+    const SendParchiSchema = z.object({
+      toPhone: z.string().trim().min(8).max(20),
+      base64Pdf: z.string().min(8),
+      fileName: z.string().trim().max(180).optional(),
+      caption: z.string().trim().max(500).optional()
+    });
+    const parsedParchi = SendParchiSchema.safeParse(request.body || {});
+    if (!parsedParchi.success) {
       reply.status(400);
       return { success: false, error: 'toPhone and base64Pdf are required.' };
     }
+    const { toPhone, base64Pdf, fileName, caption } = parsedParchi.data;
 
-    const pdfBuffer = Buffer.from(base64Pdf, 'base64');
+    const rawB64 = String(base64Pdf).includes('base64,') ? String(base64Pdf).split('base64,')[1] || '' : String(base64Pdf);
+    const pdfBuffer = Buffer.from(rawB64.trim(), 'base64');
+    if (pdfBuffer.length === 0 || pdfBuffer.length > 10 * 1024 * 1024 || pdfBuffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      reply.status(400);
+      return { success: false, error: 'Invalid PDF payload: must be a non-empty valid PDF binary under 10MB.' };
+    }
+    const safeFileName = String(fileName || 'DocSearch_Meri_Parchi.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
     const result = await whatsAppCloudApiService.sendMeriParchiPdf({
       toPhone,
       pdfBuffer,
-      fileName: fileName || 'DocSearch_Meri_Parchi.pdf',
+      fileName: safeFileName,
       caption
     });
 

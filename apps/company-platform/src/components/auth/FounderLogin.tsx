@@ -53,9 +53,72 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [mfaTicket, setMfaTicket] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+
+  const completeSessionLogin = (json: any) => {
+    const userData = json.data?.user;
+    if (!userData) {
+      setIsLoading(false);
+      setAuthError('User record not found in session response.');
+      return;
+    }
+
+    if (json.data?.accessToken) {
+      localStorage.setItem('docsearch_company_token', json.data.accessToken);
+      localStorage.setItem('docsearch_auth_token', json.data.accessToken);
+      localStorage.setItem('docsearch_sso_master_token', json.data.accessToken);
+      localStorage.setItem('docsearch_company_session', JSON.stringify(userData));
+    }
+
+    const primaryRole = (userData.roles && userData.roles[0]) || 'SUPER_ADMIN';
+    const fullName = [userData.firstName, userData.lastName].filter(Boolean).join(' ').trim() || userData.email;
+
+    setMfaTicket(null);
+    setMfaCode('');
+    setIsLoading(false);
+    onLoginSuccess({
+      name: fullName,
+      email: userData.email,
+      role: primaryRole,
+      roleTitle: getRoleTitle(primaryRole),
+      clearanceLevel: getClearanceLevel(primaryRole)
+    });
+  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (mfaTicket) {
+      const code = mfaCode.trim();
+      if (!code) {
+        setAuthError('Please enter your 6-digit authenticator code or recovery code.');
+        return;
+      }
+      setIsLoading(true);
+      setAuthError(null);
+      try {
+        const isTotp = /^\d{6}$/.test(code);
+        const res = await fetch('/api/v1/auth/mfa/verify-login', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(isTotp ? { mfaTicket, totpCode: code } : { mfaTicket, recoveryCode: code })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) {
+          setIsLoading(false);
+          setAuthError(json.error?.message || json.message || 'MFA verification failed.');
+          return;
+        }
+        completeSessionLogin(json);
+      } catch {
+        setIsLoading(false);
+        setAuthError('Central authentication gateway unreachable. Please ensure services are online.');
+      }
+      return;
+    }
+
     if (!email.trim() || !password.trim()) {
       setAuthError('Please enter both email and password.');
       return;
@@ -69,6 +132,7 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
     try {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: normEmail,
@@ -84,31 +148,14 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
         return;
       }
 
-      const userData = json.data?.user;
-      if (!userData) {
+      if (json.data?.mfaRequired && json.data?.mfaTicket) {
+        setMfaTicket(String(json.data.mfaTicket));
         setIsLoading(false);
-        setAuthError('User record not found in session response.');
+        setAuthError(null);
         return;
       }
 
-      if (json.data?.accessToken) {
-        localStorage.setItem('docsearch_company_token', json.data.accessToken);
-        localStorage.setItem('docsearch_auth_token', json.data.accessToken);
-        localStorage.setItem('docsearch_sso_master_token', json.data.accessToken);
-        localStorage.setItem('docsearch_company_session', JSON.stringify(userData));
-      }
-
-      const primaryRole = (userData.roles && userData.roles[0]) || 'SUPER_ADMIN';
-      const fullName = [userData.firstName, userData.lastName].filter(Boolean).join(' ').trim() || userData.email;
-
-      setIsLoading(false);
-      onLoginSuccess({
-        name: fullName,
-        email: userData.email,
-        role: primaryRole,
-        roleTitle: getRoleTitle(primaryRole),
-        clearanceLevel: getClearanceLevel(primaryRole)
-      });
+      completeSessionLogin(json);
     } catch (err: any) {
       setIsLoading(false);
       setAuthError('Central authentication gateway unreachable. Please ensure services are online.');
@@ -340,6 +387,55 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
               </button>
             </div>
           </div>
+
+          {mfaTicket ? (
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#CBD5E1', marginBottom: '6px' }}>
+                Authenticator Code (TOTP) or Recovery Code
+              </label>
+              <input
+                type="text"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                placeholder="123456 or XXXX-XXXX"
+                required
+                autoComplete="one-time-code"
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(30, 41, 59, 0.8)',
+                  border: '1px solid rgba(56, 189, 248, 0.4)',
+                  color: '#F8FAFC',
+                  fontSize: '0.9375rem',
+                  letterSpacing: '0.12em',
+                  outline: 'none',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaTicket(null);
+                  setMfaCode('');
+                  setAuthError(null);
+                }}
+                style={{
+                  marginTop: '8px',
+                  background: 'none',
+                  border: 'none',
+                  color: '#94A3B8',
+                  fontSize: '0.75rem',
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                ← Back to email & password
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'none' }} />
+          )}
 
           <div
             style={{

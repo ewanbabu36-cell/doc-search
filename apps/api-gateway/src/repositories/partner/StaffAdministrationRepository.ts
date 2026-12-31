@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { hashPassword } from '@docsearch/auth';
 import {
   getDatabase,
   tenants,
@@ -881,6 +882,17 @@ export class StaffAdministrationRepository {
     }
 
     const staffMetadata = (req as any).metadata || {};
+    const plainPassword =
+      typeof staffMetadata.password === 'string' && staffMetadata.password.trim().length > 0
+        ? staffMetadata.password.trim()
+        : crypto.randomBytes(9).toString('base64url') + '!1aA';
+
+    const sanitizedStaffMetadata: Record<string, any> = { ...staffMetadata };
+    delete sanitizedStaffMetadata['password'];
+    if (!sanitizedStaffMetadata['passwordHash']) {
+      sanitizedStaffMetadata['passwordHash'] = hashPassword(plainPassword);
+    }
+
     const effectiveStaffCode = req.staffCode || `STF-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const effectiveWorkEmail = req.workEmail || (req as any).email || `${effectiveStaffCode.toLowerCase()}@facility.local`;
     const effectiveWorkPhone = req.workPhone || (req as any).phone || null;
@@ -905,7 +917,7 @@ export class StaffAdministrationRepository {
         employmentStatus: 'ACTIVE',
         joiningDate: effectiveJoiningDate,
         professionalProfileRef: req.professionalProfileRef || null,
-        metadata: staffMetadata
+        metadata: sanitizedStaffMetadata
       })
       .returning();
 
@@ -934,7 +946,7 @@ export class StaffAdministrationRepository {
           primarySpecialty: staffMetadata.specialization || req.primaryRole || 'General Medicine',
           availabilityStatus: 'AVAILABLE',
           status: 'ACTIVE',
-          metadata: staffMetadata
+          metadata: sanitizedStaffMetadata
         });
       } catch (docErr) {
         logger.warn('Failed to link doctor profile during staff creation', { error: String(docErr) });
@@ -964,7 +976,6 @@ export class StaffAdministrationRepository {
 
     // Automatically provision live login credential in realAuthService & users table
     try {
-      const plainPassword = staffMetadata.password || '123456';
       const nameParts = req.fullName.trim().split(/\s+/);
       const firstName = nameParts[0] || req.fullName;
       const lastName = nameParts.slice(1).join(' ') || (staffMetadata.partnerCategory || 'Staff');
@@ -984,7 +995,7 @@ export class StaffAdministrationRepository {
       else if (req.staffType === 'ADMINISTRATIVE') mappedRole = 'HOSPITAL_ADMIN';
 
       realAuthService.registerPartnerUserCredential({
-        email: req.workEmail,
+        email: effectiveWorkEmail,
         plainPassword,
         firstName,
         lastName,
@@ -994,7 +1005,7 @@ export class StaffAdministrationRepository {
         tenantId: req.tenantId,
         organizationId,
         branchId,
-        roles: [mappedRole, 'HOSPITAL_ADMIN'],
+        roles: [mappedRole],
         status: 'ACTIVE'
       });
     } catch (authErr) {

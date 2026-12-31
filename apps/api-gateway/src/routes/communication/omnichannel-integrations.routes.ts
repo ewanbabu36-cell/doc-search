@@ -8,6 +8,7 @@
  * 4. Multi-Channel Integration Health & Readiness Matrix
  */
 
+import crypto from 'node:crypto';
 import { type FastifyPluginAsync } from 'fastify';
 import { gmailMailerService } from '../../services/communication/GmailMailerService.js';
 import { firebaseIntegrationService } from '../../services/communication/FirebaseIntegrationService.js';
@@ -276,8 +277,19 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
 
   fastify.post('/api/v1/integrations/telegram/webhook', async (request: any, reply) => {
     const configuredSecret = process.env['TELEGRAM_WEBHOOK_SECRET'];
-    if (configuredSecret && request.headers['x-telegram-bot-api-secret-token'] !== configuredSecret) {
-      return reply.status(401).send({ success: false, error: 'Invalid Telegram webhook secret token' });
+    if (process.env['NODE_ENV'] === 'production' && !configuredSecret) {
+      return reply.status(503).send({
+        success: false,
+        error: 'Telegram webhook is disabled until TELEGRAM_WEBHOOK_SECRET is configured.'
+      });
+    }
+    if (configuredSecret) {
+      const provided = String(request.headers['x-telegram-bot-api-secret-token'] || '');
+      const providedHash = crypto.createHash('sha256').update(provided).digest();
+      const expectedHash = crypto.createHash('sha256').update(configuredSecret).digest();
+      if (!provided || !crypto.timingSafeEqual(providedHash, expectedHash)) {
+        return reply.status(401).send({ success: false, error: 'Invalid Telegram webhook secret token' });
+      }
     }
     const update = request.body;
     logger.info('[TELEGRAM_WEBHOOK] Inbound update received', { updateId: update?.update_id });

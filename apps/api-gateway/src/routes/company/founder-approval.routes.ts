@@ -1,7 +1,19 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { founderApprovalService } from '../../services/company/FounderApprovalService.js';
 import { authenticate } from '../../plugins/auth-guard.js';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const SubmitApprovalSchema = z.object({
+  entityType: z.string().trim().min(1).max(120),
+  taskTitle: z.string().trim().min(1).max(240),
+  payloadData: z.record(z.unknown()),
+  submitterName: z.string().trim().max(160).optional()
+});
+
+const RemarksSchema = z.object({
+  remarks: z.string().trim().max(1000).optional()
+}).optional();
 
 export const founderApprovalRoutes: FastifyPluginAsync = async (fastify) => {
   const founderAdminGuard = async (request: any) => {
@@ -32,18 +44,31 @@ export const founderApprovalRoutes: FastifyPluginAsync = async (fastify) => {
 
   // Handler 2: Submit any form for Founder approval
   const handleSubmitForm = async (request: any, reply: any) => {
-    const body = request.body as {
-      entityType: string;
-      taskTitle: string;
-      payloadData: Record<string, unknown>;
-      submitterName?: string;
-    };
-
     if (!request.session) {
       throw AppError.unauthorized('Authentication required to submit for Founder approval.');
     }
 
-    const result = await founderApprovalService.submitForm(body, request.session);
+    const parsed = SubmitApprovalSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      throw new AppError({
+        message: 'Invalid approval submission payload.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+
+    const approvalInput: {
+      entityType: string;
+      taskTitle: string;
+      payloadData: Record<string, unknown>;
+      submitterName?: string;
+    } = {
+      entityType: parsed.data.entityType,
+      taskTitle: parsed.data.taskTitle,
+      payloadData: parsed.data.payloadData,
+      ...(parsed.data.submitterName !== undefined ? { submitterName: parsed.data.submitterName } : {})
+    };
+    const result = await founderApprovalService.submitForm(approvalInput, request.session);
     reply.status(201);
     return { success: true, data: result };
   };
@@ -51,16 +76,22 @@ export const founderApprovalRoutes: FastifyPluginAsync = async (fastify) => {
   // Handler 3: Founder approves request (Only Founder MERAJ SHARIF)
   const handleApprove = async (request: any) => {
     const { id } = request.params as { id: string };
-    const body = (request.body as { remarks?: string }) || {};
-    const result = await founderApprovalService.approveRequest(id, request.session, body.remarks);
+    const parsed = RemarksSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError({ message: 'Invalid approval remarks.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+    }
+    const result = await founderApprovalService.approveRequest(id, request.session, parsed.data?.remarks);
     return result;
   };
 
   // Handler 4: Founder rejects request (Only Founder MERAJ SHARIF)
   const handleReject = async (request: any) => {
     const { id } = request.params as { id: string };
-    const body = (request.body as { remarks: string }) || { remarks: 'Rejected by Founder' };
-    const result = await founderApprovalService.rejectRequest(id, request.session, body.remarks);
+    const parsed = RemarksSchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw new AppError({ message: 'Invalid rejection remarks.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+    }
+    const result = await founderApprovalService.rejectRequest(id, request.session, parsed.data?.remarks || 'Rejected by Founder');
     return result;
   };
 

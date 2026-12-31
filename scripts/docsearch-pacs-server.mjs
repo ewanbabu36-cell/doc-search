@@ -456,11 +456,22 @@ function createDicomTcpServer() {
 // 2. DICOMweb WADO-RS / QIDO-RS / STOW-RS HTTP REST Server (Port 8042)
 // -----------------------------------------------------------------------------
 function createDicomwebHttpServer() {
+  const isProd = process.env.NODE_ENV === 'production';
+  const configuredOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
   const server = http.createServer(async (req, res) => {
-    // Enable CORS for frontend applications
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const reqOrigin = req.headers.origin;
+    if (isProd) {
+      if (reqOrigin && configuredOrigins.includes(reqOrigin)) {
+        res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+        res.setHeader('Vary', 'Origin');
+      }
+    } else {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin || '*');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -469,6 +480,22 @@ function createDicomwebHttpServer() {
 
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pathname = url.pathname;
+    const isHealthEndpoint = pathname === '/' || pathname === '/health' || pathname === '/api/v1/pacs/status';
+
+    const pacsAuthToken = process.env.PACS_AUTH_TOKEN || '';
+    if (!isHealthEndpoint && (isProd || pacsAuthToken)) {
+      if (!pacsAuthToken) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'PACS API authentication not configured in production' }));
+      }
+      const authHdr = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+      const authHash = crypto.createHash('sha256').update(authHdr).digest();
+      const expHash = crypto.createHash('sha256').update(pacsAuthToken).digest();
+      if (!authHdr || !crypto.timingSafeEqual(authHash, expHash)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'Unauthorized PACS access' }));
+      }
+    }
 
     // 1. Health & Status Telemetry
     if (pathname === '/' || pathname === '/api/v1/pacs/status' || pathname === '/health' || pathname === '/system') {
@@ -669,8 +696,12 @@ function createDicomwebHttpServer() {
       return fs.createReadStream(inst.filePath).pipe(res);
     }
 
-    // 7. Modality Push Simulator API
+    // 7. Modality Push Simulator API (Disabled in Production)
     if (pathname === '/api/v1/pacs/simulate-modality-push' && req.method === 'POST') {
+      if (isProd) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'Modality push simulator is disabled in production' }));
+      }
       let body = '';
       req.on('data', (c) => (body += c));
       req.on('end', () => {

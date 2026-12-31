@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './password-service.js';
+export * from './totp.js';
 export * from './token-service.js';
 export * from './session-context.js';
 export * from './session-service.js';

@@ -25,7 +25,7 @@ export const paymentWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       throw new AppError({
         message: 'Payment gateway webhook processing is not configured securely on this server.',
         code: ErrorCode.INTERNAL_SERVER_ERROR,
-        statusCode: 500
+        statusCode: 503
       });
     }
 
@@ -44,11 +44,13 @@ export const paymentWebhookRoutes: FastifyPluginAsync = async (fastify) => {
 
     logger.info('Processing validated Razorpay webhook', { event });
 
+    const eventId = request.headers['x-razorpay-event-id'] as string | undefined;
+
     try {
       if (event === 'payment.captured' || event === 'order.paid') {
-        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret);
+        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret, eventId);
         return reply.status(200).send({
-          status: 'ok',
+          status: (result as any)?.isDuplicate ? 'duplicate_ignored' : 'ok',
           event,
           isDuplicate: Boolean((result as any)?.isDuplicate),
           result
@@ -56,19 +58,21 @@ export const paymentWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (event === 'payment.failed') {
-        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret);
+        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret, eventId);
         return reply.status(200).send({
-          status: 'ok',
+          status: (result as any)?.isDuplicate ? 'duplicate_ignored' : 'ok',
           event,
+          isDuplicate: Boolean((result as any)?.isDuplicate),
           result
         });
       }
 
       if (event === 'refund.processed') {
-        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret);
+        const result = await billingManagementService.processRazorpayWebhook(rawBody, signature, payload, webhookSecret, eventId);
         return reply.status(200).send({
-          status: 'ok',
+          status: (result as any)?.isDuplicate ? 'duplicate_ignored' : 'ok',
           event,
+          isDuplicate: Boolean((result as any)?.isDuplicate),
           result
         });
       }

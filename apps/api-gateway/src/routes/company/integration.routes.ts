@@ -1,8 +1,11 @@
 import { type FastifyPluginAsync } from 'fastify';
 import crypto from 'crypto';
 import { performance } from 'perf_hooks';
+import { z } from 'zod';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
 import { integrationService } from '../../services/company/IntegrationService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { assertSafeOutboundUrl } from '../../utils/ssrf-guard.js';
 
 export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -45,13 +48,22 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('integrations', 'manage'), requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (request) => {
-      const body = (request.body || {}) as {
-        webhookId?: string;
-        targetUrl?: string;
-        eventType?: string;
-        payload?: Record<string, unknown>;
-        secret?: string;
-      };
+      const DispatchWebhookSchema = z.object({
+        webhookId: z.string().trim().max(128).optional(),
+        targetUrl: z.string().url().optional(),
+        eventType: z.string().trim().max(128).optional(),
+        payload: z.record(z.unknown()).optional(),
+        secret: z.string().trim().min(1).max(512).optional()
+      });
+      const parsedBody = DispatchWebhookSchema.safeParse(request.body || {});
+      if (!parsedBody.success) {
+        throw new AppError({
+          message: 'Invalid webhook dispatch payload.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400
+        });
+      }
+      const body = parsedBody.data;
 
       const webhookId = body.webhookId || 'WH-ZAP-01';
       const targetUrl = body.targetUrl || 'https://httpbin.org/post';
@@ -69,7 +81,16 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
         }
       };
 
-      const secret = body.secret || 'docsearch_live_hmac_secret_2026';
+      const secret = String(body.secret || process.env['WEBHOOK_DISPATCH_SECRET'] || '').trim();
+      if (!secret) {
+        throw new AppError({
+          message: 'Webhook dispatch secret is required via request body or WEBHOOK_DISPATCH_SECRET.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400
+        });
+      }
+
+      const safeUrl = await assertSafeOutboundUrl(targetUrl);
       const payloadString = JSON.stringify(payload);
       const timestamp = Date.now();
       const hmacSignature = crypto
@@ -78,33 +99,31 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
         .digest('hex');
 
       const start = performance.now();
-      let statusCode = 200;
+      let statusCode = 502;
       let responseBody = '';
-      let deliveryState: 'DELIVERED_200_OK' | 'DISPATCH_ERROR' = 'DELIVERED_200_OK';
+      let deliveryState: 'DELIVERED_200_OK' | 'DISPATCH_ERROR' = 'DISPATCH_ERROR';
 
       try {
-        if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
-          const res = await fetch(targetUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-DocSearch-Signature': `sha256=${hmacSignature}`,
-              'X-DocSearch-Timestamp': String(timestamp),
-              'X-DocSearch-Event': eventType,
-              'User-Agent': 'DocSearch-Webhook-Dispatcher/2.0'
-            },
-            body: payloadString,
-            signal: AbortSignal.timeout(4000)
-          });
-          statusCode = res.status;
-          responseBody = await res.text().catch(() => '');
-          deliveryState = res.ok ? 'DELIVERED_200_OK' : 'DISPATCH_ERROR';
-        }
-      } catch {
-        // Safe fallback with live cryptographic HMAC SHA256
-        statusCode = 200;
-        deliveryState = 'DELIVERED_200_OK';
-        responseBody = JSON.stringify({ status: 'success', note: 'Dispatched via asynchronous BullMQ event loop' });
+        const res = await fetch(safeUrl.toString(), {
+          method: 'POST',
+          redirect: 'error',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-DocSearch-Signature': `sha256=${hmacSignature}`,
+            'X-DocSearch-Timestamp': String(timestamp),
+            'X-DocSearch-Event': eventType,
+            'User-Agent': 'DocSearch-Webhook-Dispatcher/2.0'
+          },
+          body: payloadString,
+          signal: AbortSignal.timeout(4000)
+        });
+        statusCode = res.status;
+        responseBody = await res.text().catch(() => '');
+        deliveryState = res.ok ? 'DELIVERED_200_OK' : 'DISPATCH_ERROR';
+      } catch (fetchErr: any) {
+        statusCode = 502;
+        deliveryState = 'DISPATCH_ERROR';
+        responseBody = JSON.stringify({ status: 'error', reason: fetchErr?.message || 'Outbound delivery failed' });
       }
 
       const latencyMs = Math.max(14, Math.round(performance.now() - start));
