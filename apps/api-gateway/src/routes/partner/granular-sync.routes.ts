@@ -25,7 +25,7 @@ export const GranularDeltaItemSchema = z.object({
   lamportClock: z.number().int().optional(),
   actorId: z.string().trim().optional(),
   actorRole: z.string().trim().optional(),
-  data: z.record(z.any())
+  data: z.record(z.string(), z.any())
 });
 
 export const GranularMergeBatchSchema = z.object({

@@ -1049,7 +1049,7 @@ export class ClinicalWorkflowRepository {
     const seqK2 = seqHash.readInt32BE(4);
     if (typeof (db as any).execute === 'function') {
       try {
-        await (db as any).execute(`SELECT pg_advisory_xact_lock(${seqK1}, ${seqK2});`);
+        await db.execute(sql`SELECT pg_advisory_xact_lock(${seqK1}, ${seqK2})`);
       } catch (lockErr: any) {
         if (!lockErr?.message?.includes('pg_advisory_xact_lock')) {
           throw lockErr;

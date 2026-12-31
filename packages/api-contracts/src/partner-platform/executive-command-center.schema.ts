@@ -45,7 +45,7 @@ export type BottleneckSeverity = z.infer<typeof BottleneckSeverityEnum>;
 // ============================================================================
 
 export const ExecutiveCommandSnapshotDtoSchema = z.object({
-  tenantId: z.string().uuid(),
+  tenantId: z.string().guid(),
   hospitalName: z.string(),
   snapshotTimestamp: z.string(),
   surgeLevel: HospitalSurgeLevelEnum,
@@ -90,8 +90,8 @@ export const ExecutiveCommandSnapshotDtoSchema = z.object({
 export type ExecutiveCommandSnapshotDto = z.infer<typeof ExecutiveCommandSnapshotDtoSchema>;
 
 export const PredictiveBedForecastDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   forecastWindow: PredictiveForecastWindowEnum,
   specialtyName: z.string(), // e.g. "Cardiology", "Neurology", "General Medicine", "Surgical ICU"
   currentOccupied: z.number(),
@@ -149,7 +149,7 @@ export const PatientAcuityHeatmapItemDtoSchema = z.object({
 export type PatientAcuityHeatmapItemDto = z.infer<typeof PatientAcuityHeatmapItemDtoSchema>;
 
 export const RcmLeakageRiskItemDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   departmentName: z.string(),
@@ -184,7 +184,7 @@ export const WhatIfScenarioRequestSchema = z.object({
 export type WhatIfScenarioRequest = z.infer<typeof WhatIfScenarioRequestSchema>;
 
 export const WhatIfScenarioResultDtoSchema = z.object({
-  scenarioId: z.string().uuid(),
+  scenarioId: z.string().guid(),
   scenarioName: z.string(),
   simulatedOccupancyPeakPct: z.number(),
   simulatedIcuDeficitBeds: z.number(),
@@ -197,8 +197,8 @@ export const WhatIfScenarioResultDtoSchema = z.object({
 export type WhatIfScenarioResultDto = z.infer<typeof WhatIfScenarioResultDtoSchema>;
 
 export const ExecutiveAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -335,7 +335,7 @@ export const DoctorPayoutCalculationDtoSchema = z.object({
 export type DoctorPayoutCalculationDto = z.infer<typeof DoctorPayoutCalculationDtoSchema>;
 
 export const ExecutiveMisDashboardDtoSchema = z.object({
-  tenantId: z.string().uuid(),
+  tenantId: z.string().guid(),
   generatedAt: z.string(),
   executiveSnapshot: ExecutiveCommandSnapshotDtoSchema,
   departmentWiseBilling: z.array(DepartmentWiseBillingSummaryDtoSchema),

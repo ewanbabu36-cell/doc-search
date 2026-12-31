@@ -39,7 +39,7 @@ const ConfirmBookingSchema = z.object({
   slot: z.string().min(1, 'Slot is required'),
   date: z.string().optional(),
   fee: z.number().nonnegative().optional().default(0),
-  intakeValues: z.record(z.unknown()).optional().default({})
+  intakeValues: z.record(z.string(), z.unknown()).optional().default({})
 });
 
 export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
@@ -288,7 +288,7 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
 
     const parseResult = ConfirmBookingSchema.safeParse(request.body);
     if (!parseResult.success) {
-      throw AppError.badRequest(`Invalid booking details: ${parseResult.error.errors.map(e => e.message).join(', ')}`);
+      throw AppError.badRequest(`Invalid booking details: ${parseResult.error.issues.map(e => e.message).join(', ')}`);
     }
 
     const {

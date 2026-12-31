@@ -39,13 +39,13 @@ export type PaymentStatus = z.infer<typeof PaymentStatusSchema>;
 
 // DTO Schemas
 export const SubscriptionDtoSchema = z.object({
-  id: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  partnerId: z.string().guid(),
   partnerTradeName: z.string(),
   partnerTenantSlug: z.string(),
-  productId: z.string().uuid(),
+  productId: z.string().guid(),
   productName: z.string(),
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   planName: z.string(),
   planVersion: z.string(),
   status: SubscriptionStatusSchema,
@@ -55,15 +55,15 @@ export const SubscriptionDtoSchema = z.object({
   cancellationDate: z.string().datetime().optional(),
   cancellationReason: z.string().optional(),
   billingCycle: BillingCycleSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type SubscriptionDto = z.infer<typeof SubscriptionDtoSchema>;
 
 export const BillingAccountDtoSchema = z.object({
-  id: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  partnerId: z.string().guid(),
   partnerTradeName: z.string(),
   partnerTenantSlug: z.string(),
   billingContactName: z.string(),
@@ -72,16 +72,16 @@ export const BillingAccountDtoSchema = z.object({
   currency: z.string().length(3).default('USD'),
   billingCycle: BillingCycleSchema.default('MONTHLY'),
   status: BillingAccountStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type BillingAccountDto = z.infer<typeof BillingAccountDtoSchema>;
 
 export const InvoiceDtoSchema = z.object({
-  id: z.string().uuid(),
-  billingAccountId: z.string().uuid(),
-  subscriptionId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  billingAccountId: z.string().guid(),
+  subscriptionId: z.string().guid().optional(),
   invoiceNumber: z.string(),
   partnerTradeName: z.string(),
   issueDate: z.string().datetime(),
@@ -92,15 +92,15 @@ export const InvoiceDtoSchema = z.object({
   totalAmount: z.string(),
   status: InvoiceStatusSchema,
   notes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InvoiceDto = z.infer<typeof InvoiceDtoSchema>;
 
 export const PaymentRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  invoiceId: z.string().uuid(),
+  id: z.string().guid(),
+  invoiceId: z.string().guid(),
   invoiceNumber: z.string(),
   amount: z.string(),
   currency: z.string().length(3),
@@ -109,7 +109,7 @@ export const PaymentRecordDtoSchema = z.object({
   providerReference: z.string().optional(),
   paymentDate: z.string().datetime().optional(),
   failureReasonCode: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type PaymentRecordDto = z.infer<typeof PaymentRecordDtoSchema>;

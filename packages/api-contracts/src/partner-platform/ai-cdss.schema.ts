@@ -42,8 +42,8 @@ export type PanicValueCategory = z.infer<typeof PanicValueCategoryEnum>;
 // ============================================================================
 
 export const SepsisNews2AlertDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   bedNumber: z.string(),
@@ -73,7 +73,7 @@ export const SepsisNews2AlertDtoSchema = z.object({
 export type SepsisNews2AlertDto = z.infer<typeof SepsisNews2AlertDtoSchema>;
 
 export const DdiInteractionAssessmentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   drugA: z.string(), // e.g. "Warfarin 5mg"
   drugB: z.string(), // e.g. "Aspirin 75mg" or "Clarithromycin 500mg"
   severityLevel: DdiSeverityLevelEnum,
@@ -85,7 +85,7 @@ export const DdiInteractionAssessmentDtoSchema = z.object({
 export type DdiInteractionAssessmentDto = z.infer<typeof DdiInteractionAssessmentDtoSchema>;
 
 export const RenalDoseAdjustmentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   serumCreatinineMgDl: z.number(),
@@ -99,7 +99,7 @@ export const RenalDoseAdjustmentDtoSchema = z.object({
 export type RenalDoseAdjustmentDto = z.infer<typeof RenalDoseAdjustmentDtoSchema>;
 
 export const AmbientAiSoapTranscriptDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   doctorName: z.string(),
@@ -174,7 +174,7 @@ export type ExtractedSoapClinicalDto = z.infer<typeof ExtractedSoapClinicalDtoSc
 
 
 export const DiagnosticPanicValueAlertDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   location: z.string(),
@@ -205,8 +205,8 @@ export const CdssOverviewMetricsDtoSchema = z.object({
 export type CdssOverviewMetricsDto = z.infer<typeof CdssOverviewMetricsDtoSchema>;
 
 export const CdssAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -225,7 +225,7 @@ export type CdssAuditTraceDto = z.infer<typeof CdssAuditTraceDtoSchema>;
 // ============================================================================
 
 export const AcknowledgeSepsisAlertRequestSchema = z.object({
-  alertId: z.string().uuid(),
+  alertId: z.string().guid(),
   acknowledgedBy: z.string(),
   bundleActionsCompleted: z.array(z.string()),
   clinicalActionTaken: z.string()
@@ -240,7 +240,7 @@ export const EvaluateDdiRequestSchema = z.object({
 export type EvaluateDdiRequest = z.infer<typeof EvaluateDdiRequestSchema>;
 
 export const OverrideDdiWarningRequestSchema = z.object({
-  interactionId: z.string().uuid(),
+  interactionId: z.string().guid(),
   prescribingDoctor: z.string(),
   clinicalJustification: z.string(),
   riskBenefitRatioAssessed: z.boolean().default(true)
@@ -257,7 +257,7 @@ export const GenerateAmbientSoapRequestSchema = z.object({
 export type GenerateAmbientSoapRequest = z.infer<typeof GenerateAmbientSoapRequestSchema>;
 
 export const AcknowledgePanicValueRequestSchema = z.object({
-  panicAlertId: z.string().uuid(),
+  panicAlertId: z.string().guid(),
   acknowledgedByDoctor: z.string(),
   immediateIntervention: z.string()
 });

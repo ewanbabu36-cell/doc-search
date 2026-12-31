@@ -70,7 +70,7 @@ export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 
 // DTOs
 export const LeadDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   organizationName: z.string().min(2),
   contactName: z.string().min(2),
   contactEmail: z.string().email(),
@@ -82,21 +82,21 @@ export const LeadDtoSchema = z.object({
   notes: z.string().optional(),
   nextFollowUpDate: z.string().datetime().optional(),
   lastActivityDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type LeadDto = z.infer<typeof LeadDtoSchema>;
 
 export const OpportunityDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(2),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerTradeName: z.string().optional(),
-  leadId: z.string().uuid().optional(),
-  productId: z.string().uuid().optional(),
+  leadId: z.string().guid().optional(),
+  productId: z.string().guid().optional(),
   productName: z.string().optional(),
-  targetPlanId: z.string().uuid().optional(),
+  targetPlanId: z.string().guid().optional(),
   targetPlanName: z.string().optional(),
   stage: OpportunityStageSchema,
   priority: OpportunityPrioritySchema,
@@ -104,14 +104,14 @@ export const OpportunityDtoSchema = z.object({
   expectedCloseDate: z.string().datetime().optional(),
   nextAction: z.string().optional(),
   lostReason: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OpportunityDto = z.infer<typeof OpportunityDtoSchema>;
 
 export const CampaignDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string().min(2),
   type: CampaignTypeSchema,
   status: CampaignStatusSchema,
@@ -120,35 +120,35 @@ export const CampaignDtoSchema = z.object({
   endDate: z.string().datetime().optional(),
   ownerEmail: z.string(),
   description: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type CampaignDto = z.infer<typeof CampaignDtoSchema>;
 
 export const MarketingActivityDtoSchema = z.object({
-  id: z.string().uuid(),
-  campaignId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  campaignId: z.string().guid().optional(),
   campaignName: z.string().optional(),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerTradeName: z.string().optional(),
-  leadId: z.string().uuid().optional(),
+  leadId: z.string().guid().optional(),
   activityType: MarketingActivityTypeSchema,
   title: z.string(),
   description: z.string(),
   recordedByEmail: z.string(),
   activityDate: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type MarketingActivityDto = z.infer<typeof MarketingActivityDtoSchema>;
 
 export const SalesTaskDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(2),
-  leadId: z.string().uuid().optional(),
-  opportunityId: z.string().uuid().optional(),
-  partnerId: z.string().uuid().optional(),
+  leadId: z.string().guid().optional(),
+  opportunityId: z.string().guid().optional(),
+  partnerId: z.string().guid().optional(),
   relatedEntityName: z.string().optional(),
   assignedUserEmail: z.string(),
   priority: TaskPrioritySchema,
@@ -156,7 +156,7 @@ export const SalesTaskDtoSchema = z.object({
   status: TaskStatusSchema,
   completionDate: z.string().datetime().optional(),
   notes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });

@@ -10,6 +10,7 @@
 
 import crypto from 'node:crypto';
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import {
   notificationDispatchService,
   type NotificationProvider
@@ -18,6 +19,20 @@ import { createLogger } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 
 const logger = createLogger('notification-webhook-routes');
+
+const NotificationDispatchSchema = z.object({
+  recipientPhone: z.string().trim().min(6).max(24),
+  channel: z.enum(['SMS', 'WHATSAPP']),
+  templateId: z.enum([
+    'OPD_TOKEN_ALERT',
+    'PRESCRIPTION_READY',
+    'PAYMENT_RECEIPT',
+    'APPOINTMENT_CONFIRMATION',
+    'PATIENT_OTP'
+  ]),
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  preferredProvider: z.enum(['GUPSHUP_DLT', 'MSG91_DLT', 'TWILIO', 'META_WHATSAPP', 'LOCAL_MOCK_FALLBACK']).optional()
+});
 const NOTIFICATION_DISPATCH_ROLES = [
   'SUPER_ADMIN',
   'COMPANY_ADMIN',
@@ -104,17 +119,18 @@ export const notificationWebhookRoutes: FastifyPluginAsync = async (fastify) => 
     '/api/v1/notifications/dispatch',
     { preHandler: [authenticate, requireRoles(...NOTIFICATION_DISPATCH_ROLES)] },
     async (request: any, reply: any) => {
-    const { recipientPhone, channel, templateId, params, preferredProvider } = request.body || {};
-
-    if (!recipientPhone || !channel || !templateId) {
+    const parsed = NotificationDispatchSchema.safeParse(request.body || {});
+    if (!parsed.success) {
       return reply.status(400).send({
         success: false,
         error: {
           code: 'INVALID_PARAMETERS',
-          message: 'Missing required parameters: recipientPhone, channel, templateId'
+          message: 'Invalid notification dispatch payload',
+          details: parsed.error.issues
         }
       });
     }
+    const { recipientPhone, channel, templateId, params, preferredProvider } = parsed.data;
 
     try {
       const result = await notificationDispatchService.dispatch({
@@ -132,7 +148,7 @@ export const notificationWebhookRoutes: FastifyPluginAsync = async (fastify) => 
         success: false,
         error: {
           code: 'DISPATCH_ERROR',
-          message: err.message
+          message: process.env['NODE_ENV'] === 'production' ? 'Notification dispatch failed' : err.message
         }
       });
     }

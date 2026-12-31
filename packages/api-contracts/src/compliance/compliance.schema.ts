@@ -89,7 +89,7 @@ export type VerificationStatus = z.infer<typeof VerificationStatusSchema>;
 
 // DTOs
 export const ComplianceFrameworkDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   frameworkCode: z.string().min(2),
   frameworkType: ComplianceFrameworkTypeSchema,
   name: z.string().min(2),
@@ -98,19 +98,19 @@ export const ComplianceFrameworkDtoSchema = z.object({
   status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).default('ACTIVE'),
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   controlCount: z.number().int().min(0).default(0),
   verifiedControlCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ComplianceFrameworkDto = z.infer<typeof ComplianceFrameworkDtoSchema>;
 
 export const ComplianceControlDtoSchema = z.object({
-  id: z.string().uuid(),
-  frameworkId: z.string().uuid(),
+  id: z.string().guid(),
+  frameworkId: z.string().guid(),
   frameworkCode: z.string().optional(),
   controlCode: z.string().min(2),
   title: z.string().min(2),
@@ -119,19 +119,19 @@ export const ComplianceControlDtoSchema = z.object({
   controlStatus: ComplianceControlStatusSchema,
   requirementSummary: z.string(),
   implementationNotes: z.string().optional(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   reviewDueDate: z.string().datetime().optional(),
   lastVerifiedAt: z.string().datetime().optional(),
   evidenceCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ComplianceControlDto = z.infer<typeof ComplianceControlDtoSchema>;
 
 export const ComplianceEvidenceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   evidenceCode: z.string().min(2),
   evidenceType: EvidenceTypeSchema,
   title: z.string().min(2),
@@ -142,38 +142,38 @@ export const ComplianceEvidenceDtoSchema = z.object({
   collectedAt: z.string().datetime(),
   validFrom: z.string().datetime().optional(),
   validUntil: z.string().datetime().optional(),
-  submittedById: z.string().uuid().optional(),
+  submittedById: z.string().guid().optional(),
   submittedByEmail: z.string().email(),
-  reviewedById: z.string().uuid().optional(),
+  reviewedById: z.string().guid().optional(),
   reviewedByEmail: z.string().optional(),
   reviewedAt: z.string().datetime().optional(),
   linkedControlCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ComplianceEvidenceDto = z.infer<typeof ComplianceEvidenceDtoSchema>;
 
 export const ComplianceControlMappingDtoSchema = z.object({
-  id: z.string().uuid(),
-  controlId: z.string().uuid(),
+  id: z.string().guid(),
+  controlId: z.string().guid(),
   controlCode: z.string().optional(),
   controlTitle: z.string().optional(),
-  evidenceId: z.string().uuid(),
+  evidenceId: z.string().guid(),
   evidenceCode: z.string().optional(),
   evidenceTitle: z.string().optional(),
   evidenceType: EvidenceTypeSchema.optional(),
   mappingStatus: z.enum(['ACTIVE', 'DEPRECATED']).default('ACTIVE'),
   mappingNotes: z.string().optional(),
-  mappedById: z.string().uuid().optional(),
+  mappedById: z.string().guid().optional(),
   mappedByEmail: z.string().email(),
   mappedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type ComplianceControlMappingDto = z.infer<typeof ComplianceControlMappingDtoSchema>;
 
 export const DataClassificationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   classificationCode: z.string().min(2),
   name: z.string().min(2),
   classificationLevel: DataClassificationSchema,
@@ -182,7 +182,7 @@ export const DataClassificationDtoSchema = z.object({
   exportAllowed: z.boolean().default(false),
   externalSharingAllowed: z.boolean().default(false),
   retentionRequired: z.boolean().default(true),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   status: z.enum(['ACTIVE', 'DEPRECATED']).default('ACTIVE'),
   createdAt: z.string().datetime(),
@@ -191,7 +191,7 @@ export const DataClassificationDtoSchema = z.object({
 export type DataClassificationDto = z.infer<typeof DataClassificationDtoSchema>;
 
 export const DataRetentionPolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string().min(2),
   name: z.string().min(2),
   description: z.string(),
@@ -201,21 +201,21 @@ export const DataRetentionPolicyDtoSchema = z.object({
   deletionMethod: z.string().default('CRYPTOGRAPHIC_ERASURE'),
   archiveBeforeDelete: z.boolean().default(true),
   approvalRequired: z.boolean().default(true),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
   version: z.string().default('1.0.0'),
   rulesCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DataRetentionPolicyDto = z.infer<typeof DataRetentionPolicyDtoSchema>;
 
 export const DataRetentionRuleDtoSchema = z.object({
-  id: z.string().uuid(),
-  retentionPolicyId: z.string().uuid(),
+  id: z.string().guid(),
+  retentionPolicyId: z.string().guid(),
   dataDomain: z.string().min(2),
   resourceType: z.string().min(2),
   classificationLevel: DataClassificationSchema,
@@ -224,81 +224,81 @@ export const DataRetentionRuleDtoSchema = z.object({
   deletionBehavior: z.string().default('PURGE_AND_AUDIT'),
   archiveBehavior: z.string().default('COLD_STORAGE_ENCRYPTED'),
   exceptionAllowed: z.boolean().default(false),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DataRetentionRuleDto = z.infer<typeof DataRetentionRuleDtoSchema>;
 
 export const BAARecordDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   baaCode: z.string().min(2),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerName: z.string().min(2),
   status: BAAStatusSchema,
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
   signedReference: z.string(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   reviewDueDate: z.string().datetime().optional(),
   terminationDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type BAARecordDto = z.infer<typeof BAARecordDtoSchema>;
 
 export const GovernanceExceptionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   exceptionCode: z.string().min(2),
   title: z.string().min(2),
   description: z.string(),
-  frameworkId: z.string().uuid().optional(),
+  frameworkId: z.string().guid().optional(),
   frameworkCode: z.string().optional(),
-  controlId: z.string().uuid().optional(),
+  controlId: z.string().guid().optional(),
   controlCode: z.string().optional(),
-  requestedById: z.string().uuid().optional(),
+  requestedById: z.string().guid().optional(),
   requestedByEmail: z.string().email(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   status: GovernanceExceptionStatusSchema,
   riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
   justification: z.string().min(5),
   compensatingControls: z.string().min(5),
   requestedExpirationDate: z.string().datetime().optional(),
-  approvedById: z.string().uuid().optional(),
+  approvedById: z.string().guid().optional(),
   approvedByEmail: z.string().optional(),
   approvedAt: z.string().datetime().optional(),
   closedAt: z.string().datetime().optional(),
   closureNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type GovernanceExceptionDto = z.infer<typeof GovernanceExceptionDtoSchema>;
 
 export const ComplianceVerificationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   verificationCode: z.string().min(2),
-  controlId: z.string().uuid(),
+  controlId: z.string().guid(),
   controlCode: z.string().optional(),
   verificationType: z.string().min(2),
   status: VerificationStatusSchema,
-  verifierId: z.string().uuid().optional(),
+  verifierId: z.string().guid().optional(),
   verifierEmail: z.string().email(),
   verificationDate: z.string().datetime(),
   evidenceReference: z.string(),
   findings: z.string(),
   remediationRequired: z.boolean().default(false),
   remediationDueDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type ComplianceVerificationDto = z.infer<typeof ComplianceVerificationDtoSchema>;
 
 export const ComplianceReportDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   reportCode: z.string().min(2),
   reportName: z.string().min(2),
   frameworkType: ComplianceFrameworkTypeSchema,
@@ -307,10 +307,10 @@ export const ComplianceReportDtoSchema = z.object({
   outputFormat: z.string().default('PDF_AND_JSON'),
   status: z.enum(['GENERATING', 'COMPLETED', 'FAILED']).default('COMPLETED'),
   generatedAt: z.string().datetime(),
-  generatedById: z.string().uuid().optional(),
+  generatedById: z.string().guid().optional(),
   generatedByEmail: z.string().email(),
   evidenceReference: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type ComplianceReportDto = z.infer<typeof ComplianceReportDtoSchema>;
@@ -344,7 +344,7 @@ export const CreateComplianceFrameworkRequestSchema = z.object({
 export type CreateComplianceFrameworkRequest = z.infer<typeof CreateComplianceFrameworkRequestSchema>;
 
 export const CreateComplianceControlRequestSchema = z.object({
-  frameworkId: z.string().uuid(),
+  frameworkId: z.string().guid(),
   controlCode: z.string().min(2),
   title: z.string().min(2),
   description: z.string().min(5),
@@ -373,8 +373,8 @@ export const CreateComplianceEvidenceRequestSchema = z.object({
 export type CreateComplianceEvidenceRequest = z.infer<typeof CreateComplianceEvidenceRequestSchema>;
 
 export const MapEvidenceToControlRequestSchema = z.object({
-  controlId: z.string().uuid(),
-  evidenceId: z.string().uuid(),
+  controlId: z.string().guid(),
+  evidenceId: z.string().guid(),
   mappingNotes: z.string().optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -395,7 +395,7 @@ export type CreateRetentionPolicyRequest = z.infer<typeof CreateRetentionPolicyR
 
 export const CreateBAARecordRequestSchema = z.object({
   baaCode: z.string().min(2),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerName: z.string().min(2),
   status: BAAStatusSchema.default('ACTIVE'),
   effectiveDate: z.string().datetime().optional(),
@@ -410,8 +410,8 @@ export type CreateBAARecordRequest = z.infer<typeof CreateBAARecordRequestSchema
 export const CreateGovernanceExceptionRequestSchema = z.object({
   title: z.string().min(2),
   description: z.string().min(5),
-  frameworkId: z.string().uuid().optional(),
-  controlId: z.string().uuid().optional(),
+  frameworkId: z.string().guid().optional(),
+  controlId: z.string().guid().optional(),
   riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
   justification: z.string().min(5),
   compensatingControls: z.string().min(5),
@@ -423,7 +423,7 @@ export const CreateGovernanceExceptionRequestSchema = z.object({
 export type CreateGovernanceExceptionRequest = z.infer<typeof CreateGovernanceExceptionRequestSchema>;
 
 export const ReviewGovernanceExceptionRequestSchema = z.object({
-  exceptionId: z.string().uuid(),
+  exceptionId: z.string().guid(),
   decision: z.enum(['APPROVED', 'REJECTED', 'CLOSED']),
   closureNotes: z.string().min(3),
   actorEmail: z.string().email(),
@@ -432,7 +432,7 @@ export const ReviewGovernanceExceptionRequestSchema = z.object({
 export type ReviewGovernanceExceptionRequest = z.infer<typeof ReviewGovernanceExceptionRequestSchema>;
 
 export const VerifyComplianceControlRequestSchema = z.object({
-  controlId: z.string().uuid(),
+  controlId: z.string().guid(),
   verificationType: z.string().min(2),
   status: VerificationStatusSchema,
   evidenceReference: z.string().min(2),

@@ -1,10 +1,57 @@
 import { type FastifyInstance, type FastifyRequest, type FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { machineFingerprintService } from '../../services/security/MachineFingerprintService.js';
 import { antiTamperClockService } from '../../services/security/AntiTamperClockService.js';
 import { licenseService } from '../../services/company/LicenseService.js';
 import { licenseRepository } from '../../repositories/company/LicenseRepository.js';
 import { authenticate } from '../../plugins/auth-guard.js';
 import { AppError } from '@docsearch/shared-core';
+
+const ActivateLicenseSchema = z.object({
+  licenseToken: z.string().trim().min(10).max(8192)
+});
+
+const GenerateLicenseSchema = z.object({
+  partnerId: z.string().trim().max(128).optional(),
+  tenantId: z.string().trim().min(1).max(128),
+  tenantName: z.string().trim().max(256).optional(),
+  machineFingerprint: z.string().trim().min(4).max(256),
+  planTier: z.string().trim().max(128).optional(),
+  validityDays: z.coerce.number().int().min(1).max(3650).optional(),
+  maxDoctors: z.coerce.number().int().min(1).max(10000).optional(),
+  maxBranches: z.coerce.number().int().min(1).max(1000).optional(),
+  maxBeds: z.coerce.number().int().min(0).max(50000).optional(),
+  features: z.array(z.string().trim().min(1).max(128)).max(200).optional()
+});
+
+const HeartbeatLicenseSchema = z.object({
+  licenseKey: z.string().trim().max(128).optional(),
+  tenantId: z.string().trim().max(128).optional(),
+  machineFingerprint: z.string().trim().max(256).optional(),
+  clientTimestamp: z.coerce.number().finite().optional(),
+  deviceName: z.string().trim().max(160).optional()
+});
+
+const ImportFileSchema = z.object({
+  envelope: z.record(z.string(), z.unknown()).optional(),
+  fileContent: z.string().max(100000).optional()
+});
+
+const BindNodeSchema = z.object({
+  deviceName: z.string().trim().min(1).max(160),
+  machineFingerprint: z.string().trim().min(4).max(256),
+  hostname: z.string().trim().max(256).optional(),
+  platform: z.string().trim().max(64).optional(),
+  primaryMac: z.string().trim().max(64).optional()
+});
+
+const UnbindNodeSchema = z.object({
+  nodeIdOrFp: z.string().trim().min(1).max(256)
+});
+
+const RevokeNodeSchema = z.object({
+  reason: z.string().trim().max(500).optional()
+});
 
 export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise<void> {
   const requireHqLicenseAdmin = async (req: FastifyRequest) => {
@@ -95,12 +142,12 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
   fastify.post('/api/v1/license/activate', {
     preHandler: [authenticate]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
-    const body = req.body as { licenseToken?: string };
-    if (!body?.licenseToken || typeof body.licenseToken !== 'string') {
+    const parsed = ActivateLicenseSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       throw AppError.badRequest('licenseToken string is required for activation');
     }
 
-    const result = await licenseService.activateOfflineLicenseToken(body.licenseToken.trim());
+    const result = await licenseService.activateOfflineLicenseToken(parsed.data.licenseToken);
     return reply.send(result);
   });
 
@@ -111,26 +158,11 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
   fastify.post('/api/v1/company/license/generate', {
     preHandler: [authenticate, requireHqLicenseAdmin]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
-
-    const body = req.body as {
-      partnerId?: string;
-      tenantId?: string;
-      tenantName?: string;
-      machineFingerprint?: string;
-      planTier?: string;
-      validityDays?: number;
-      maxDoctors?: number;
-      maxBranches?: number;
-      maxBeds?: number;
-      features?: string[];
-    };
-
-    if (!body.machineFingerprint) {
-      throw AppError.badRequest('machineFingerprint is required for hardware node-locking');
+    const parsed = GenerateLicenseSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid license generation payload: ' + parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
     }
-    if (!body.tenantId) {
-      throw AppError.badRequest('tenantId is required to generate an offline license token');
-    }
+    const body = parsed.data;
 
     const validityDays = body.validityDays || 365;
     const now = new Date();
@@ -177,13 +209,11 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
   fastify.post('/api/v1/license/heartbeat', {
     preHandler: [authenticate]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
-    const body = (req.body || {}) as {
-      licenseKey?: string;
-      tenantId?: string;
-      machineFingerprint?: string;
-      clientTimestamp?: number;
-      deviceName?: string;
-    };
+    const parsed = HeartbeatLicenseSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid license heartbeat payload');
+    }
+    const body = parsed.data;
 
     const session = (req as any).session;
     const isSuperAdmin = Boolean(session?.isSuperAdmin || (Array.isArray(session?.roles) && session.roles.includes('SUPER_ADMIN')));
@@ -214,8 +244,12 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
    * Activates a license from an uploaded/dropped air-gapped .lic file envelope
    */
   fastify.post('/api/v1/license/import-file', async (req: FastifyRequest, reply: FastifyReply) => {
-    const body = req.body as { envelope?: any; fileContent?: string };
-    let envelope = body?.envelope;
+    const parsed = ImportFileSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid license import payload');
+    }
+    const body = parsed.data;
+    let envelope: any = body.envelope;
 
     if (!envelope && body?.fileContent) {
       try {
@@ -263,19 +297,13 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
     preHandler: [authenticate, requireHqLicenseAdmin]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
     const { id } = req.params as { id: string };
-    const body = (req.body || {}) as {
-      deviceName: string;
-      machineFingerprint: string;
-      hostname?: string;
-      platform?: string;
-      primaryMac?: string;
-    };
-
-    if (!body.machineFingerprint) {
-      throw AppError.badRequest('machineFingerprint is required to bind a device seat');
+    const parsed = BindNodeSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('deviceName and machineFingerprint are required to bind a device seat');
     }
+    const body = parsed.data;
 
-    const updated = await licenseService.bindNodeSeat(id, body);
+    const updated = await licenseService.bindNodeSeat(id, body as any);
     return reply.send({
       success: true,
       data: updated,
@@ -291,17 +319,16 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
     preHandler: [authenticate, requireHqLicenseAdmin]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
     const { id } = req.params as { id: string };
-    const body = (req.body || {}) as { nodeIdOrFp: string };
-
-    if (!body.nodeIdOrFp) {
+    const parsed = UnbindNodeSchema.safeParse(req.body || {});
+    if (!parsed.success) {
       throw AppError.badRequest('nodeIdOrFp is required to unbind device seat');
     }
 
-    const updated = await licenseService.unbindNodeSeat(id, body.nodeIdOrFp);
+    const updated = await licenseService.unbindNodeSeat(id, parsed.data.nodeIdOrFp);
     return reply.send({
       success: true,
       data: updated,
-      message: `Node seat "${body.nodeIdOrFp}" successfully unbound.`
+      message: `Node seat "${parsed.data.nodeIdOrFp}" successfully unbound.`
     });
   });
 
@@ -313,9 +340,12 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
     preHandler: [authenticate, requireHqLicenseAdmin]
   }, async (req: FastifyRequest, reply: FastifyReply) => {
     const { id, nodeId } = req.params as { id: string; nodeId: string };
-    const body = (req.body || {}) as { reason?: string };
+    const parsed = RevokeNodeSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw AppError.badRequest('Invalid revoke seat reason');
+    }
 
-    const updated = await licenseService.revokeNodeSeat(id, nodeId, body.reason);
+    const updated = await licenseService.revokeNodeSeat(id, nodeId, parsed.data.reason);
     return reply.send({
       success: true,
       data: updated,

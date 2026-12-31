@@ -1,10 +1,42 @@
 import { type FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import { billingManagementService } from '../../services/partner/BillingManagementService.js';
 import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 import { env } from '../../config/env.js';
 
 const logger = createLogger('billing-webhook-routes');
+
+const BillingRazorpayEnvelopeSchema = z
+  .object({
+    event: z.string().trim().min(1).max(128),
+    created_at: z.number().finite().optional(),
+    payload: z.record(z.string(), z.unknown()).optional()
+  })
+  .passthrough();
+
+const PayUWebhookSchema = z
+  .object({
+    hash: z.string().trim().min(16).max(256),
+    txnid: z.string().trim().min(1).max(128).optional(),
+    status: z.string().trim().max(64).optional()
+  })
+  .passthrough();
+
+const SoundboxWebhookSchema = z
+  .object({
+    txnRef: z.string().trim().min(1).max(128).optional(),
+    transactionReference: z.string().trim().min(1).max(128).optional(),
+    orderId: z.string().trim().min(1).max(128).optional(),
+    amount: z.coerce.number().finite().nonnegative().max(100000000).optional(),
+    paymentAmount: z.coerce.number().finite().nonnegative().max(100000000).optional(),
+    status: z.string().trim().max(64).optional(),
+    paymentStatus: z.string().trim().max(64).optional(),
+    payerVpa: z.string().trim().max(160).optional(),
+    deviceId: z.string().trim().max(128).optional(),
+    soundboxDeviceId: z.string().trim().max(128).optional()
+  })
+  .passthrough();
 
 export const billingWebhookRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Razorpay Webhook Ingestion
@@ -22,7 +54,26 @@ export const billingWebhookRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Raw body stored by custom content-type parser or reconstructed string
       const rawBody = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(request.body));
-      const payload = typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawBody);
+      let rawPayload: unknown;
+      try {
+        rawPayload = typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawBody);
+      } catch {
+        throw new AppError({
+          message: 'Malformed JSON webhook payload.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400
+        });
+      }
+      const parsedEnvelope = BillingRazorpayEnvelopeSchema.safeParse(rawPayload);
+      if (!parsedEnvelope.success) {
+        throw new AppError({
+          message: 'Invalid Razorpay webhook payload structure.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400,
+          details: parsedEnvelope.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+        });
+      }
+      const payload = parsedEnvelope.data;
 
       const eventId = request.headers['x-razorpay-event-id'] as string | undefined;
 
@@ -49,15 +100,16 @@ export const billingWebhookRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     '/api/v1/partner/billing/webhooks/payu',
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
-
-      if (!payload['hash']) {
+      const parsedPayU = PayUWebhookSchema.safeParse(request.body || {});
+      if (!parsedPayU.success) {
+        const hasHash = Boolean((request.body as Record<string, unknown> | undefined)?.['hash']);
         throw new AppError({
-          message: 'Missing hash in PayU webhook payload.',
-          code: ErrorCode.UNAUTHORIZED,
-          statusCode: 401
+          message: hasHash ? 'Invalid PayU webhook payload.' : 'Missing hash in PayU webhook payload.',
+          code: hasHash ? ErrorCode.VALIDATION_ERROR : ErrorCode.UNAUTHORIZED,
+          statusCode: hasHash ? 400 : 401
         });
       }
+      const payload = parsedPayU.data as Record<string, unknown>;
 
       try {
         const result = await billingManagementService.processPayUWebhook(payload);
@@ -105,13 +157,22 @@ export const billingWebhookRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const parsedSoundbox = SoundboxWebhookSchema.safeParse(request.body || {});
+      if (!parsedSoundbox.success) {
+        throw new AppError({
+          message: 'Invalid UPI Soundbox webhook payload.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400,
+          details: parsedSoundbox.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+        });
+      }
+      const payload = parsedSoundbox.data;
 
-      const txnRef = String(payload['txnRef'] || payload['transactionReference'] || payload['orderId'] || '');
-      const amount = Number(payload['amount'] || payload['paymentAmount'] || 0);
-      const status = String(payload['status'] || payload['paymentStatus'] || 'SUCCESS').toUpperCase() === 'SUCCESS' ? 'SUCCESS' : 'FAILURE';
-      const payerVpa = payload['payerVpa'] ? String(payload['payerVpa']) : undefined;
-      const soundboxDeviceId = payload['deviceId'] || payload['soundboxDeviceId'] ? String(payload['deviceId'] || payload['soundboxDeviceId']) : undefined;
+      const txnRef = String(payload.txnRef || payload.transactionReference || payload.orderId || '');
+      const amount = Number(payload.amount ?? payload.paymentAmount ?? 0);
+      const status = String(payload.status || payload.paymentStatus || 'SUCCESS').toUpperCase() === 'SUCCESS' ? 'SUCCESS' : 'FAILURE';
+      const payerVpa = payload.payerVpa ? String(payload.payerVpa) : undefined;
+      const soundboxDeviceId = payload.deviceId || payload.soundboxDeviceId ? String(payload.deviceId || payload.soundboxDeviceId) : undefined;
 
       if (!txnRef) {
         throw new AppError({

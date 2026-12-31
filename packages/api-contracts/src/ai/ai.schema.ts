@@ -134,7 +134,7 @@ export type HumanReviewStatus = z.infer<typeof HumanReviewStatusSchema>;
 
 // DTOs
 export const AIModelDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   provider: z.string().min(2),
   modelCode: z.string().min(2),
   modelName: z.string().min(2),
@@ -151,14 +151,14 @@ export const AIModelDtoSchema = z.object({
   version: z.string().default('1.0.0'),
   releaseDate: z.string().datetime().optional(),
   deprecationDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type AIModelDto = z.infer<typeof AIModelDtoSchema>;
 
 export const AIGovernancePolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string().min(2),
   name: z.string().min(2),
   description: z.string(),
@@ -171,62 +171,62 @@ export const AIGovernancePolicyDtoSchema = z.object({
   humanOversightRequired: z.boolean().default(true),
   clinicalSafetyBoundary: z.string(),
   approvalRequired: z.boolean().default(true),
-  approvedById: z.string().uuid().optional(),
+  approvedById: z.string().guid().optional(),
   approvedByEmail: z.string().optional(),
   approvedAt: z.string().datetime().optional(),
   version: z.string().default('1.0.0'),
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type AIGovernancePolicyDto = z.infer<typeof AIGovernancePolicyDtoSchema>;
 
 export const AIPromptTemplateDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   code: z.string().min(2),
   name: z.string().min(2),
   description: z.string(),
   promptType: AIPromptTypeSchema,
   status: AIPromptApprovalStatusSchema,
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string(),
   currentVersion: z.string().default('1.0.0'),
   variables: z.array(z.string()).default([]),
-  governancePolicyId: z.string().uuid().optional(),
+  governancePolicyId: z.string().guid().optional(),
   governancePolicyCode: z.string().optional(),
   approvalStatus: AIPromptApprovalStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type AIPromptTemplateDto = z.infer<typeof AIPromptTemplateDtoSchema>;
 
 export const AIPromptVersionDtoSchema = z.object({
-  id: z.string().uuid(),
-  promptTemplateId: z.string().uuid(),
+  id: z.string().guid(),
+  promptTemplateId: z.string().guid(),
   version: z.string(),
   promptContent: z.string(),
   changeSummary: z.string(),
-  createdById: z.string().uuid().optional(),
+  createdById: z.string().guid().optional(),
   createdByEmail: z.string(),
   approvalStatus: AIPromptApprovalStatusSchema,
-  approvedById: z.string().uuid().optional(),
+  approvedById: z.string().guid().optional(),
   approvedByEmail: z.string().optional(),
   approvedAt: z.string().datetime().optional(),
   effectiveAt: z.string().datetime().optional(),
   retiredAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type AIPromptVersionDto = z.infer<typeof AIPromptVersionDtoSchema>;
 
 export const AIUsageQuotaDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   scopeType: z.string(),
   scopeReference: z.string(),
-  modelId: z.string().uuid().optional(),
+  modelId: z.string().guid().optional(),
   modelCode: z.string().optional(),
   quotaType: AIQuotaTypeSchema,
   limitValue: z.number().int().min(0),
@@ -235,17 +235,17 @@ export const AIUsageQuotaDtoSchema = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED', 'EXPIRED']).default('ACTIVE'),
   effectiveDate: z.string().datetime(),
   expirationDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type AIUsageQuotaDto = z.infer<typeof AIUsageQuotaDtoSchema>;
 
 export const AIUsageRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  modelId: z.string().uuid(),
+  id: z.string().guid(),
+  modelId: z.string().guid(),
   modelCode: z.string(),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   tenantScope: z.string().optional(),
   environment: z.string(),
   requestCount: z.number().int().min(0),
@@ -254,24 +254,24 @@ export const AIUsageRecordDtoSchema = z.object({
   totalTokens: z.number().int().min(0),
   recordedAt: z.string().datetime(),
   sourceStatus: AIUsageSourceStatusSchema,
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type AIUsageRecordDto = z.infer<typeof AIUsageRecordDtoSchema>;
 
 export const AIAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string(),
-  actorId: z.string().uuid().optional(),
+  actorId: z.string().guid().optional(),
   actorEmail: z.string().optional(),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerTradeName: z.string().optional(),
-  modelId: z.string().uuid(),
+  modelId: z.string().guid(),
   modelCode: z.string(),
   modelVersion: z.string(),
-  promptTemplateId: z.string().uuid().optional(),
+  promptTemplateId: z.string().guid().optional(),
   promptTemplateCode: z.string().optional(),
   promptVersion: z.string().optional(),
-  governancePolicyId: z.string().uuid().optional(),
+  governancePolicyId: z.string().guid().optional(),
   governancePolicyCode: z.string().optional(),
   safetyClassification: AIRiskClassificationSchema,
   requestStatus: AIRequestStatusSchema,
@@ -280,30 +280,30 @@ export const AIAuditTraceDtoSchema = z.object({
   humanReviewStatus: HumanReviewStatusSchema,
   environment: z.string(),
   occurredAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type AIAuditTraceDto = z.infer<typeof AIAuditTraceDtoSchema>;
 
 export const AISafetyEventDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   eventCode: z.string(),
   severity: AISafetySeveritySchema,
   category: z.string(),
-  modelId: z.string().uuid().optional(),
+  modelId: z.string().guid().optional(),
   modelCode: z.string().optional(),
-  promptTemplateId: z.string().uuid().optional(),
+  promptTemplateId: z.string().guid().optional(),
   promptTemplateCode: z.string().optional(),
-  governancePolicyId: z.string().uuid().optional(),
+  governancePolicyId: z.string().guid().optional(),
   governancePolicyCode: z.string().optional(),
   description: z.string(),
   recommendedAction: z.string(),
   status: AISafetyEventStatusSchema,
   requiresHumanReview: z.boolean().default(false),
-  acknowledgedById: z.string().uuid().optional(),
+  acknowledgedById: z.string().guid().optional(),
   acknowledgedByEmail: z.string().optional(),
   acknowledgedAt: z.string().datetime().optional(),
   detectedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
@@ -364,13 +364,13 @@ export const CreatePromptTemplateRequestSchema = z.object({
   description: z.string(),
   promptType: AIPromptTypeSchema,
   variables: z.array(z.string()).default([]),
-  governancePolicyId: z.string().uuid().optional(),
+  governancePolicyId: z.string().guid().optional(),
   initialPromptContent: z.string().min(5)
 });
 export type CreatePromptTemplateRequest = z.infer<typeof CreatePromptTemplateRequestSchema>;
 
 export const CreatePromptVersionRequestSchema = z.object({
-  promptTemplateId: z.string().uuid(),
+  promptTemplateId: z.string().guid(),
   version: z.string().min(2),
   promptContent: z.string().min(5),
   changeSummary: z.string().min(3)
@@ -378,7 +378,7 @@ export const CreatePromptVersionRequestSchema = z.object({
 export type CreatePromptVersionRequest = z.infer<typeof CreatePromptVersionRequestSchema>;
 
 export const ApprovePromptVersionRequestSchema = z.object({
-  promptVersionId: z.string().uuid(),
+  promptVersionId: z.string().guid(),
   approvalStatus: AIPromptApprovalStatusSchema,
   reason: z.string().min(3)
 });
@@ -387,7 +387,7 @@ export type ApprovePromptVersionRequest = z.infer<typeof ApprovePromptVersionReq
 export const CreateUsageQuotaRequestSchema = z.object({
   scopeType: z.string().min(2),
   scopeReference: z.string().min(2),
-  modelId: z.string().uuid().optional(),
+  modelId: z.string().guid().optional(),
   quotaType: AIQuotaTypeSchema,
   limitValue: z.number().int().min(1),
   warningThreshold: z.number().int().min(1),
@@ -396,13 +396,13 @@ export const CreateUsageQuotaRequestSchema = z.object({
 export type CreateUsageQuotaRequest = z.infer<typeof CreateUsageQuotaRequestSchema>;
 
 export const AcknowledgeSafetyEventRequestSchema = z.object({
-  eventId: z.string().uuid(),
+  eventId: z.string().guid(),
   reason: z.string().min(3)
 });
 export type AcknowledgeSafetyEventRequest = z.infer<typeof AcknowledgeSafetyEventRequestSchema>;
 
 export const ResolveSafetyEventRequestSchema = z.object({
-  eventId: z.string().uuid(),
+  eventId: z.string().guid(),
   resolutionStatus: AISafetyEventStatusSchema,
   resolutionNotes: z.string().min(3)
 });

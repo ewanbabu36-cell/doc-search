@@ -63,8 +63,8 @@ graph TD
 | :--- | :--- | :--- | :--- | :--- |
 | `packages/shared-core` | `@docsearch/shared-core` | Common business models, domain enums, error hierarchy, logging primitives | TypeScript 5.4, Zod | **PASSED (0 errors)** |
 | `packages/auth` | `@docsearch/auth` | Cryptographic key management, salted `scrypt` hashing, RFC 6238 TOTP MFA, HS256 JWT issuance & verification, session rotation | Node.js Crypto, TypeScript | **PASSED (0 errors)** |
-| `packages/database` | `@docsearch/database` | Drizzle ORM schema, 80 SQL migrations, Row-Level Security (RLS) client, seeds, backup utilities | Drizzle ORM 0.38.4, `pg`, PostgreSQL 18.4 | **PASSED (0 errors)** |
-| `packages/api-contracts` | `@docsearch/api-contracts` | End-to-end request/response Zod validation schemas for REST endpoints | Zod 3.25.x, TypeScript | **PASSED (0 errors)** |
+| `packages/database` | `@docsearch/database` | Drizzle ORM schema, 80 SQL migrations, Row-Level Security (RLS) client, seeds, backup utilities | Drizzle ORM 0.45.4, `pg`, PostgreSQL 18.4 | **PASSED (0 errors)** |
+| `packages/api-contracts` | `@docsearch/api-contracts` | End-to-end request/response Zod validation schemas for REST endpoints | Zod 4.6.7, TypeScript | **PASSED (0 errors)** |
 | `packages/ui-kit` | `@docsearch/ui-kit` | Enterprise UI components, design tokens, accessible dialogs, charts, data tables | React 18, Tailwind CSS, Lucide | **PASSED (0 errors)** |
 | `apps/api-gateway` | `@docsearch/api-gateway` | High-throughput central backend server, 112 route modules / 1,663 routes, webhook receivers, SSE/WebSockets | Fastify 5.12.5, `ioredis`, `nodemailer` | **PASSED (0 errors)** |
 | `apps/partner-platform` | `@docsearch/partner-platform` | Hospital Operations ERP: OPD, IPD, OT, Pharmacy POS, LIS Pathology, Billing, TPA, MIS | React 18, Vite, TanStack Query | **PASSED (0 errors)** |
@@ -79,7 +79,7 @@ graph TD
 ### 3.1 Backend & Middleware
 - **Runtime:** Node.js v20.x+ (verified under Windows / Linux; tested on Node 24.x)
 - **HTTP Engine:** Fastify `^5.12.5` with `@fastify/cors`, `@fastify/helmet`, `@fastify/rate-limit`
-- **Data Access:** Drizzle ORM `0.38.4` with Native PostgreSQL driver (`pg` pool)
+- **Data Access:** Drizzle ORM `0.45.4` with Native PostgreSQL driver (`pg` pool)
 - **Database Engine:** PostgreSQL `18.4` with Row-Level Security (RLS) enforcement
 - **Cache / Distributed State:** `ioredis` (`REDIS_URL` optional; in-memory LRU fallback in standalone dev)
 - **Email / Messaging:** `nodemailer` (Gmail/SMTP), Firebase FCM HTTP v1, Telegram Bot API, WhatsApp Cloud API (fail-closed `503` until configured)
@@ -87,7 +87,7 @@ graph TD
 ### 3.2 Frontend Applications
 - **UI Framework:** React 18.x
 - **Build Tooling:** Vite 6.4.x with `@vitejs/plugin-react`
-- **Validation:** Zod `3.25.x`
+- **Validation:** Zod `4.6.7`
 - **Component Styling:** CSS variables / `@docsearch/ui-kit` design tokens
 
 ### 3.3 Clinical & Healthcare Standards

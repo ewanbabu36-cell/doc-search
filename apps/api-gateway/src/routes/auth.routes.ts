@@ -274,7 +274,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         message: 'Invalid login payload. Email and password (min 6 chars) required.',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400,
-        details: parseResult.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+        details: parseResult.error.issues.map((e) => ({ field: e.path.join('.'), message: e.message }))
       });
     }
 
@@ -1990,7 +1990,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         message: 'Invalid registration details',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400,
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message
         }))
@@ -2109,7 +2109,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
         message: 'Invalid account activation payload',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400,
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message
         }))

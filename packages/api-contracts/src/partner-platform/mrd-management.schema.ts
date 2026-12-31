@@ -344,7 +344,7 @@ export const MedicalRecordAuditTraceSchema = z.object({
   ipAddress: z.string(),
   integrityHash: z.string(),
   previousHash: z.string(),
-  newState: z.record(z.unknown()),
+  newState: z.record(z.string(), z.unknown()),
   timestamp: z.string()
 });
 export type MedicalRecordAuditTraceDto = z.infer<typeof MedicalRecordAuditTraceSchema>;

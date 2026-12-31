@@ -24,7 +24,7 @@ export const DocumentVerificationStatusSchema = z.enum([
 export type DocumentVerificationStatus = z.infer<typeof DocumentVerificationStatusSchema>;
 
 export const DocumentTypeDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   code: z.string(),
   name: z.string(),
   description: z.string().optional().nullable(),
@@ -48,13 +48,13 @@ export const DocumentTypeDtoSchema = z.object({
 export type DocumentTypeDto = z.infer<typeof DocumentTypeDtoSchema>;
 
 export const EntityDocumentDtoSchema = z.object({
-  id: z.string().uuid(),
-  documentTypeId: z.string().uuid(),
+  id: z.string().guid(),
+  documentTypeId: z.string().guid(),
   documentTypeCode: z.string(),
   documentTypeName: z.string(),
   documentCategory: DocumentCategorySchema,
-  tenantId: z.string().uuid(),
-  ownerEntityId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  ownerEntityId: z.string().guid(),
   ownerEntityType: z.string(),
   role: z.string().optional().nullable(),
   facilityType: z.string().optional().nullable(),
@@ -70,15 +70,15 @@ export const EntityDocumentDtoSchema = z.object({
   sha256Hash: z.string(),
   aiMatchScore: z.number().optional().nullable(),
   aiExtractedText: z.string().optional().nullable(),
-  uploadedBy: z.string().uuid(),
+  uploadedBy: z.string().guid(),
   uploadedAt: z.string(),
   verificationStatus: DocumentVerificationStatusSchema,
-  verifiedBy: z.string().uuid().optional().nullable(),
+  verifiedBy: z.string().guid().optional().nullable(),
   verifiedAt: z.string().optional().nullable(),
   rejectionReason: z.string().optional().nullable(),
   version: z.number(),
   isCurrent: z.boolean(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type EntityDocumentDto = z.infer<typeof EntityDocumentDtoSchema>;
 
@@ -111,7 +111,7 @@ export type RoleDocumentRequirementsResponse = z.infer<typeof RoleDocumentRequir
 
 export const UploadDocumentRequestSchema = z.object({
   documentTypeCode: z.string(),
-  ownerEntityId: z.string().uuid(),
+  ownerEntityId: z.string().guid(),
   ownerEntityType: z.enum(['TENANT', 'BRANCH', 'USER', 'STAFF']),
   role: z.string().optional(),
   facilityType: z.string().optional(),
@@ -136,8 +136,8 @@ export const VerifyDocumentRequestSchema = z.object({
 export type VerifyDocumentRequest = z.infer<typeof VerifyDocumentRequestSchema>;
 
 export const DocumentAuditLogDtoSchema = z.object({
-  id: z.string().uuid(),
-  documentId: z.string().uuid(),
+  id: z.string().guid(),
+  documentId: z.string().guid(),
   actorEmail: z.string(),
   action: z.string(),
   oldStatus: z.string().optional().nullable(),

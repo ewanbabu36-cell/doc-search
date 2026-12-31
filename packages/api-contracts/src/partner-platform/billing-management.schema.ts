@@ -528,10 +528,10 @@ export interface RevenueAnalyticsDto {
 // ==========================================
 
 export const CreateServiceCatalogSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   serviceCode: z.string().min(2).max(100),
   serviceName: z.string().min(2).max(255),
   description: z.string().optional(),
@@ -549,8 +549,8 @@ export const CreateServiceCatalogSchema = z.object({
 export type CreateServiceCatalogRequest = z.infer<typeof CreateServiceCatalogSchema>;
 
 export const UpdateServiceCatalogSchema = z.object({
-  tenantId: z.string().uuid(),
-  serviceId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  serviceId: z.string().guid(),
   serviceName: z.string().min(2).max(255).optional(),
   description: z.string().optional(),
   category: ServiceCategoryEnum.optional(),
@@ -566,16 +566,16 @@ export const UpdateServiceCatalogSchema = z.object({
 export type UpdateServiceCatalogRequest = z.infer<typeof UpdateServiceCatalogSchema>;
 
 export const CreatePriceListSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   priceListCode: z.string().min(2).max(100),
   name: z.string().min(2).max(255),
   currency: z.string().default('USD'),
   items: z.array(
     z.object({
-      serviceCatalogId: z.string().uuid(),
+      serviceCatalogId: z.string().guid(),
       unitPrice: z.number().nonnegative(),
       discountAllowed: z.boolean().default(true)
     })
@@ -587,20 +587,20 @@ export const CreatePriceListSchema = z.object({
 export type CreatePriceListRequest = z.infer<typeof CreatePriceListSchema>;
 
 export const CaptureChargeSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  encounterId: z.string().uuid().optional(),
-  consultationId: z.string().uuid().optional(),
+  encounterId: z.string().guid().optional(),
+  consultationId: z.string().guid().optional(),
   sourceDomain: ChargeSourceDomainEnum,
   sourceEntityId: z.string().optional(),
   items: z.array(
     z.object({
-      serviceCatalogId: z.string().uuid().optional(),
+      serviceCatalogId: z.string().guid().optional(),
       serviceCode: z.string().optional(),
       description: z.string().min(2),
       quantity: z.number().positive(),
@@ -619,21 +619,21 @@ export const CaptureChargeSchema = z.object({
 export type CaptureChargeRequest = z.infer<typeof CaptureChargeSchema>;
 
 export const CreateInvoiceSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  encounterId: z.string().uuid().optional(),
+  encounterId: z.string().guid().optional(),
   invoiceType: z.string().default('OPD'),
-  chargeIds: z.array(z.string().uuid()).optional(),
+  chargeIds: z.array(z.string().guid()).optional(),
   items: z.array(
     z.object({
-      chargeId: z.string().uuid().optional(),
-      chargeItemId: z.string().uuid().optional(),
-      serviceCatalogId: z.string().uuid().optional(),
+      chargeId: z.string().guid().optional(),
+      chargeItemId: z.string().guid().optional(),
+      serviceCatalogId: z.string().guid().optional(),
       serviceCode: z.string(),
       description: z.string(),
       quantity: z.number().positive(),
@@ -653,8 +653,8 @@ export const CreateInvoiceSchema = z.object({
 export type CreateInvoiceRequest = z.infer<typeof CreateInvoiceSchema>;
 
 export const FinalizeInvoiceSchema = z.object({
-  tenantId: z.string().uuid(),
-  invoiceId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  invoiceId: z.string().guid(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -662,12 +662,12 @@ export const FinalizeInvoiceSchema = z.object({
 export type FinalizeInvoiceRequest = z.infer<typeof FinalizeInvoiceSchema>;
 
 export const ApplyDiscountSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  invoiceId: z.string().uuid(),
-  invoiceItemId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  invoiceId: z.string().guid(),
+  invoiceItemId: z.string().guid().optional(),
   discountType: DiscountTypeEnum,
   discountValue: z.number().positive(),
   reason: z.string().min(3),
@@ -678,17 +678,17 @@ export const ApplyDiscountSchema = z.object({
 export type ApplyDiscountRequest = z.infer<typeof ApplyDiscountSchema>;
 
 export const RecordPaymentSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
-  invoiceId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
+  invoiceId: z.string().guid().optional(),
   paymentMethod: BillingPaymentMethodEnum,
   amount: z.number().positive(),
   currency: z.string().default('USD'),
   referenceNumber: z.string().optional(),
-  cashierSessionId: z.string().uuid().optional(),
+  cashierSessionId: z.string().guid().optional(),
   notes: z.string().optional(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -697,9 +697,9 @@ export const RecordPaymentSchema = z.object({
 export type RecordPaymentRequest = z.infer<typeof RecordPaymentSchema>;
 
 export const AllocatePaymentSchema = z.object({
-  tenantId: z.string().uuid(),
-  paymentId: z.string().uuid(),
-  invoiceId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  paymentId: z.string().guid(),
+  invoiceId: z.string().guid(),
   amount: z.number().positive(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -708,9 +708,9 @@ export const AllocatePaymentSchema = z.object({
 export type AllocatePaymentRequest = z.infer<typeof AllocatePaymentSchema>;
 
 export const IssueReceiptSchema = z.object({
-  tenantId: z.string().uuid(),
-  paymentId: z.string().uuid(),
-  invoiceId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  paymentId: z.string().guid(),
+  invoiceId: z.string().guid().optional(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -718,13 +718,13 @@ export const IssueReceiptSchema = z.object({
 export type IssueReceiptRequest = z.infer<typeof IssueReceiptSchema>;
 
 export const RequestRefundSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  paymentId: z.string().uuid(),
-  invoiceId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  paymentId: z.string().guid(),
+  invoiceId: z.string().guid().optional(),
+  patientId: z.string().guid(),
   amount: z.number().positive(),
   reason: z.string().min(5),
   actorId: z.string(),
@@ -734,8 +734,8 @@ export const RequestRefundSchema = z.object({
 export type RequestRefundRequest = z.infer<typeof RequestRefundSchema>;
 
 export const ApproveRefundSchema = z.object({
-  tenantId: z.string().uuid(),
-  refundId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  refundId: z.string().guid(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -743,8 +743,8 @@ export const ApproveRefundSchema = z.object({
 export type ApproveRefundRequest = z.infer<typeof ApproveRefundSchema>;
 
 export const ProcessRefundSchema = z.object({
-  tenantId: z.string().uuid(),
-  refundId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  refundId: z.string().guid(),
   paymentGatewayRef: z.string().optional(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -753,12 +753,12 @@ export const ProcessRefundSchema = z.object({
 export type ProcessRefundRequest = z.infer<typeof ProcessRefundSchema>;
 
 export const CreateCreditNoteSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  invoiceId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  invoiceId: z.string().guid(),
+  patientId: z.string().guid(),
   amount: z.number().positive(),
   reason: z.string().min(5),
   actorId: z.string(),
@@ -768,12 +768,12 @@ export const CreateCreditNoteSchema = z.object({
 export type CreateCreditNoteRequest = z.infer<typeof CreateCreditNoteSchema>;
 
 export const CreateDebitAdjustmentSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  invoiceId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  invoiceId: z.string().guid(),
+  patientId: z.string().guid(),
   amount: z.number().positive(),
   reason: z.string().min(5),
   actorId: z.string(),
@@ -783,14 +783,14 @@ export const CreateDebitAdjustmentSchema = z.object({
 export type CreateDebitAdjustmentRequest = z.infer<typeof CreateDebitAdjustmentSchema>;
 
 export const CreateAdvanceSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string().optional(),
   patientMrn: z.string().optional(),
-  encounterId: z.string().uuid().optional(),
+  encounterId: z.string().guid().optional(),
   amount: z.number().positive(),
   paymentMethod: BillingPaymentMethodEnum,
   referenceNumber: z.string().optional(),
@@ -801,10 +801,10 @@ export const CreateAdvanceSchema = z.object({
 export type CreateAdvanceRequest = z.infer<typeof CreateAdvanceSchema>;
 
 export const OpenCashierSessionSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   cashierId: z.string(),
   cashierName: z.string(),
   openingBalance: z.number().nonnegative(),
@@ -815,8 +815,8 @@ export const OpenCashierSessionSchema = z.object({
 export type OpenCashierSessionRequest = z.infer<typeof OpenCashierSessionSchema>;
 
 export const CloseCashierSessionSchema = z.object({
-  tenantId: z.string().uuid(),
-  sessionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  sessionId: z.string().guid(),
   closingBalance: z.number().nonnegative(),
   notes: z.string().optional(),
   actorId: z.string(),
@@ -826,8 +826,8 @@ export const CloseCashierSessionSchema = z.object({
 export type CloseCashierSessionRequest = z.infer<typeof CloseCashierSessionSchema>;
 
 export const ReconcileCashierSessionSchema = z.object({
-  tenantId: z.string().uuid(),
-  sessionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  sessionId: z.string().guid(),
   actualAmount: z.number().nonnegative(),
   remarks: z.string().optional(),
   actorId: z.string(),
@@ -837,8 +837,8 @@ export const ReconcileCashierSessionSchema = z.object({
 export type ReconcileCashierSessionRequest = z.infer<typeof ReconcileCashierSessionSchema>;
 
 export const CancelInvoiceSchema = z.object({
-  tenantId: z.string().uuid(),
-  invoiceId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  invoiceId: z.string().guid(),
   reason: z.string().min(5),
   actorId: z.string(),
   actorRole: z.string(),
@@ -847,10 +847,10 @@ export const CancelInvoiceSchema = z.object({
 export type CancelInvoiceRequest = z.infer<typeof CancelInvoiceSchema>;
 
 export const SearchBillingInvoicesSchema = z.object({
-  tenantId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   status: BillingInvoiceStatusEnum.optional(),
   searchTerm: z.string().optional(),
   pageIndex: z.number().int().nonnegative().default(0),
@@ -859,9 +859,9 @@ export const SearchBillingInvoicesSchema = z.object({
 export type SearchBillingInvoicesRequest = z.infer<typeof SearchBillingInvoicesSchema>;
 
 export const SearchBillingChargesSchema = z.object({
-  tenantId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   status: ChargeStatusEnum.optional(),
   sourceDomain: ChargeSourceDomainEnum.optional(),
   searchTerm: z.string().optional(),
@@ -871,10 +871,10 @@ export const SearchBillingChargesSchema = z.object({
 export type SearchBillingChargesRequest = z.infer<typeof SearchBillingChargesSchema>;
 
 export const QueryBillingAuditSchema = z.object({
-  tenantId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  invoiceId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  invoiceId: z.string().guid().optional(),
   operation: z.string().optional(),
   actorId: z.string().optional(),
   pageIndex: z.number().int().nonnegative().default(0),

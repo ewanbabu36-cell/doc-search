@@ -10,16 +10,16 @@ export const CompanyPartnerOnboardSchema = z.object({
   contactEmail: z.string().email(),
   contactPhone: z.string().min(8).max(20),
   taxId: z.string().min(3).max(50),
-  planId: z.string().uuid()
+  planId: z.string().guid()
 });
 
 export type CompanyPartnerOnboardInput = z.infer<typeof CompanyPartnerOnboardSchema>;
 
 export const CompanySubscriptionEventSchema = z.object({
-  tenantId: z.string().uuid(),
+  tenantId: z.string().guid(),
   event: z.enum(['PLAN_UPGRADED', 'PLAN_DOWNGRADED', 'SUSPENDED', 'CANCELLED']),
   effectiveDate: z.string().datetime(),
-  entitlements: z.record(z.boolean())
+  entitlements: z.record(z.string(), z.boolean())
 });
 
 export type CompanySubscriptionEvent = z.infer<typeof CompanySubscriptionEventSchema>;

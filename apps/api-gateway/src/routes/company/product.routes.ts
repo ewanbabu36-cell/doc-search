@@ -49,7 +49,7 @@ export const productRoutes: FastifyPluginAsync = async (fastify) => {
           message: 'Invalid product payload',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400,
-          details: parseResult.error.errors.map((e) => ({
+          details: parseResult.error.issues.map((e) => ({
             field: e.path.join('.'),
             message: e.message
           }))

@@ -72,16 +72,16 @@ export type ConsultationType = z.infer<typeof ConsultationTypeEnum>;
 
 // DTO Schemas
 export const DoctorProfileDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
-  branchId: z.string().uuid(),
+  branchId: z.string().guid(),
   branchName: z.string().optional(),
-  departmentId: z.string().uuid(),
+  departmentId: z.string().guid(),
   departmentName: z.string().optional(),
-  staffId: z.string().uuid(),
+  staffId: z.string().guid(),
   fullName: z.string(),
   workEmail: z.string(),
   workPhone: z.string().optional(),
@@ -96,18 +96,18 @@ export const DoctorProfileDtoSchema = z.object({
   bioSummary: z.string().optional(),
   availabilityStatus: DoctorAvailabilityStatusEnum,
   status: DoctorStatusEnum,
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DoctorProfileDto = z.infer<typeof DoctorProfileDtoSchema>;
 
 export const DoctorSpecializationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  departmentId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  departmentId: z.string().guid(),
   departmentName: z.string().optional(),
   specialtyCode: z.string(),
   specialtyName: z.string(),
@@ -117,34 +117,34 @@ export const DoctorSpecializationDtoSchema = z.object({
     maxDailyPatients: z.number().int().min(1)
   }),
   status: z.enum(['ACTIVE', 'INACTIVE']),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DoctorSpecializationDto = z.infer<typeof DoctorSpecializationDtoSchema>;
 
 export const DoctorScheduleBreakDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  scheduleId: z.string().guid(),
   breakName: z.string(),
   startTime: z.string(),
   endTime: z.string(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DoctorScheduleBreakDto = z.infer<typeof DoctorScheduleBreakDtoSchema>;
 
 export const DoctorScheduleDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   branchName: z.string().optional(),
-  doctorId: z.string().uuid(),
+  doctorId: z.string().guid(),
   doctorName: z.string().optional(),
   dayOfWeek: DayOfWeekEnum,
   shiftName: z.string(),
@@ -157,19 +157,19 @@ export const DoctorScheduleDtoSchema = z.object({
   roomNumber: z.string().optional(),
   isActive: z.boolean(),
   breaks: z.array(DoctorScheduleBreakDtoSchema).default([]),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DoctorScheduleDto = z.infer<typeof DoctorScheduleDtoSchema>;
 
 export const DoctorLeaveDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  doctorId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  doctorId: z.string().guid(),
   doctorName: z.string().optional(),
   leaveType: DoctorLeaveTypeEnum,
   startDate: z.string().datetime(),
@@ -178,22 +178,22 @@ export const DoctorLeaveDtoSchema = z.object({
   approvalStatus: DoctorLeaveApprovalStatusEnum,
   approvedBy: z.string().optional(),
   affectedSlotsCount: z.number().int().min(0),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type DoctorLeaveDto = z.infer<typeof DoctorLeaveDtoSchema>;
 
 export const OpdSlotDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   branchName: z.string().optional(),
-  doctorId: z.string().uuid(),
+  doctorId: z.string().guid(),
   doctorName: z.string().optional(),
-  scheduleId: z.string().uuid(),
+  scheduleId: z.string().guid(),
   slotDate: z.string(), // YYYY-MM-DD
   startTime: z.string(), // HH:MM
   endTime: z.string(), // HH:MM
@@ -201,21 +201,21 @@ export const OpdSlotDtoSchema = z.object({
   bookingStatus: OpdSlotBookingStatusEnum,
   blockReason: z.string().optional(),
   patientReference: z.string().optional(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OpdSlotDto = z.infer<typeof OpdSlotDtoSchema>;
 
 export const ConsultationFeeMatrixDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
-  branchId: z.string().uuid().optional(),
+  branchId: z.string().guid().optional(),
   branchName: z.string().optional(),
-  doctorId: z.string().uuid().optional(),
+  doctorId: z.string().guid().optional(),
   doctorName: z.string().optional(),
   specialtyCode: z.string().optional(),
   consultationType: ConsultationTypeEnum,
@@ -225,20 +225,20 @@ export const ConsultationFeeMatrixDtoSchema = z.object({
   effectiveDate: z.string().datetime(),
   expiryDate: z.string().datetime().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'DEPRECATED']),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ConsultationFeeMatrixDto = z.infer<typeof ConsultationFeeMatrixDtoSchema>;
 
 export const DoctorOpdAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  doctorId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  doctorId: z.string().guid().optional(),
   actorId: z.string(),
   actorRole: z.string(),
   action: z.string(),
@@ -247,7 +247,7 @@ export const DoctorOpdAuditTraceDtoSchema = z.object({
   justification: z.string(),
   operationStatus: z.enum(['SUCCESS', 'FAILURE', 'DENIED']),
   correlationId: z.string(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   occurredAt: z.string().datetime()
 });
 export type DoctorOpdAuditTraceDto = z.infer<typeof DoctorOpdAuditTraceDtoSchema>;
@@ -271,12 +271,12 @@ export type DoctorRosterOverviewDto = z.infer<typeof DoctorRosterOverviewDtoSche
 export const CreateDoctorProfileSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  departmentId: z.string().uuid(),
-  staffId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  departmentId: z.string().guid(),
+  staffId: z.string().guid(),
   doctorCode: z.string().min(2),
   medicalLicenseNumber: z.string().min(2),
   qualification: z.string().min(2),
@@ -293,10 +293,10 @@ export type CreateDoctorProfileRequest = z.infer<typeof CreateDoctorProfileSchem
 export const UpdateDoctorProfileSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  doctorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  doctorId: z.string().guid(),
   qualification: z.string().min(2).optional(),
   experienceYears: z.number().int().min(0).optional(),
   primarySpecialty: z.string().min(2).optional(),
@@ -313,10 +313,10 @@ export type UpdateDoctorProfileRequest = z.infer<typeof UpdateDoctorProfileSchem
 export const CreateDoctorSpecializationSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  departmentId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  departmentId: z.string().guid(),
   specialtyCode: z.string().min(2),
   specialtyName: z.string().min(2),
   isSurgical: z.boolean().default(false),
@@ -329,11 +329,11 @@ export type CreateDoctorSpecializationRequest = z.infer<typeof CreateDoctorSpeci
 export const CreateDoctorScheduleSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  doctorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  doctorId: z.string().guid(),
   dayOfWeek: DayOfWeekEnum,
   shiftName: z.string().min(2),
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/),
@@ -350,10 +350,10 @@ export type CreateDoctorScheduleRequest = z.infer<typeof CreateDoctorScheduleSch
 export const UpdateDoctorScheduleSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  scheduleId: z.string().guid(),
   startTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).optional(),
   endTime: z.string().regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).optional(),
   slotDurationMinutes: z.number().int().min(5).optional(),
@@ -367,11 +367,11 @@ export type UpdateDoctorScheduleRequest = z.infer<typeof UpdateDoctorScheduleSch
 export const AddDoctorLeaveSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  doctorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  doctorId: z.string().guid(),
   leaveType: DoctorLeaveTypeEnum,
   startDate: z.string().datetime(),
   endDate: z.string().datetime(),
@@ -382,9 +382,9 @@ export type AddDoctorLeaveRequest = z.infer<typeof AddDoctorLeaveSchema>;
 export const ApproveDoctorLeaveSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  leaveId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  leaveId: z.string().guid(),
   approvalStatus: z.enum(['APPROVED', 'REJECTED', 'CANCELLED']),
   reason: z.string().min(3)
 });
@@ -393,10 +393,10 @@ export type ApproveDoctorLeaveRequest = z.infer<typeof ApproveDoctorLeaveSchema>
 export const BlockOpdSlotSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  slotId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  slotId: z.string().guid(),
   blockReason: z.string().min(3)
 });
 export type BlockOpdSlotRequest = z.infer<typeof BlockOpdSlotSchema>;
@@ -404,10 +404,10 @@ export type BlockOpdSlotRequest = z.infer<typeof BlockOpdSlotSchema>;
 export const UnblockOpdSlotSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  slotId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  slotId: z.string().guid(),
   reason: z.string().min(3)
 });
 export type UnblockOpdSlotRequest = z.infer<typeof UnblockOpdSlotSchema>;
@@ -415,11 +415,11 @@ export type UnblockOpdSlotRequest = z.infer<typeof UnblockOpdSlotSchema>;
 export const CreateConsultationFeeSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  doctorId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  doctorId: z.string().guid().optional(),
   specialtyCode: z.string().optional(),
   consultationType: ConsultationTypeEnum,
   currency: z.string().default('USD'),
@@ -434,9 +434,9 @@ export type CreateConsultationFeeRequest = z.infer<typeof CreateConsultationFeeS
 export const UpdateConsultationFeeSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  feeId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  feeId: z.string().guid(),
   baseFeeAmount: z.number().min(0).optional(),
   followUpValidityDays: z.number().int().min(0).optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'DEPRECATED']).optional(),
@@ -447,22 +447,22 @@ export type UpdateConsultationFeeRequest = z.infer<typeof UpdateConsultationFeeS
 export const AssignDoctorLocationSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  doctorId: z.string().uuid(),
-  toOrganizationId: z.string().uuid(),
-  toBranchId: z.string().uuid(),
-  toDepartmentId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  doctorId: z.string().guid(),
+  toOrganizationId: z.string().guid(),
+  toBranchId: z.string().guid(),
+  toDepartmentId: z.string().guid(),
   reason: z.string().min(3)
 });
 export type AssignDoctorLocationRequest = z.infer<typeof AssignDoctorLocationSchema>;
 
 export const QueryDoctorAuditSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  doctorId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  doctorId: z.string().guid().optional(),
   pageIndex: z.number().int().min(0).default(0),
   pageSize: z.number().int().min(1).max(100).default(50)
 });

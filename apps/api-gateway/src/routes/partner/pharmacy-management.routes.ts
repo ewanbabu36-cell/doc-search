@@ -83,7 +83,7 @@ export const ControlledSubstanceDispenseItemSchema = z.object({
   quantityDispensed: z.string().trim().min(1, 'quantityDispensed is mandatory'),
   pharmacistLicense: z.string().optional(),
   pharmacistName: z.string().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 export const SyncOfflineInvoicesSchema = z.object({

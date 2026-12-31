@@ -434,7 +434,7 @@ export const BloodBankAuditTraceSchema = z.object({
   ipAddress: z.string(),
   integrityHash: z.string(),
   previousHash: z.string(),
-  newState: z.record(z.unknown()),
+  newState: z.record(z.string(), z.unknown()),
   timestamp: z.string()
 });
 export type BloodBankAuditTraceDto = z.infer<typeof BloodBankAuditTraceSchema>;

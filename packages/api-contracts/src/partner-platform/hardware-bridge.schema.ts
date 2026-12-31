@@ -37,8 +37,8 @@ export const LabelTemplateTypeEnum = z.enum([
 export type LabelTemplateType = z.infer<typeof LabelTemplateTypeEnum>;
 
 export const HardwareDeviceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   deviceName: z.string(),
   deviceType: HardwareDeviceTypeEnum,
   protocol: ConnectionProtocolEnum,
@@ -53,25 +53,25 @@ export const HardwareDeviceDtoSchema = z.object({
 export type HardwareDeviceDto = z.infer<typeof HardwareDeviceDtoSchema>;
 
 export const BarcodeScanEventDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  deviceId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  deviceId: z.string().guid(),
   deviceName: z.string(),
   symbology: BarcodeSymbologyEnum,
   rawScanData: z.string(),
   decodedClinicalEntity: z.object({
     entityType: z.enum(['SAMPLE_SPECIMEN', 'MEDICATION_BATCH', 'PATIENT_MRN', 'BLOOD_UNIT', 'ASSET_EQUIPMENT']),
     identifier: z.string(),
-    metaDetails: z.record(z.unknown())
+    metaDetails: z.record(z.string(), z.unknown())
   }),
   scannedAt: z.string()
 });
 export type BarcodeScanEventDto = z.infer<typeof BarcodeScanEventDtoSchema>;
 
 export const RfidTagEventDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  deviceId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  deviceId: z.string().guid(),
   epcHex: z.string(), // 96-bit or 128-bit EPC
   rssiDbm: z.number(), // e.g. -54 dBm
   antennaPort: z.number(),
@@ -81,9 +81,9 @@ export const RfidTagEventDtoSchema = z.object({
 export type RfidTagEventDto = z.infer<typeof RfidTagEventDtoSchema>;
 
 export const ZplPrintJobDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  printerDeviceId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  printerDeviceId: z.string().guid(),
   labelTemplateType: LabelTemplateTypeEnum,
   labelDimensionsMm: z.object({
     widthMm: z.number(),
@@ -109,8 +109,8 @@ export const HardwareOverviewMetricsDtoSchema = z.object({
 export type HardwareOverviewMetricsDto = z.infer<typeof HardwareOverviewMetricsDtoSchema>;
 
 export const HardwareAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),

@@ -1,7 +1,42 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { partnerAccountService } from '../../services/partner/PartnerAccountService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const ProfilePatchSchema = z.record(z.string(), z.unknown());
+const PreferencesPatchSchema = z.record(z.string(), z.unknown());
+const OperationalSettingsPatchSchema = z.record(z.string(), z.unknown());
+const InitiateRenewalOrderSchema = z
+  .object({
+    planId: z.string().trim().min(1).max(128).optional(),
+    planCode: z.string().trim().min(1).max(128).optional(),
+    durationYears: z.coerce.number().int().min(1).max(10).optional(),
+    billingCycle: z.string().trim().max(32).optional()
+  })
+  .passthrough();
+const VerifyRenewalPaymentSchema = z
+  .object({
+    orderId: z.string().trim().min(1).max(128).optional(),
+    razorpay_order_id: z.string().trim().min(1).max(128).optional(),
+    razorpay_payment_id: z.string().trim().min(1).max(128).optional(),
+    razorpay_signature: z.string().trim().min(1).max(256).optional()
+  })
+  .passthrough();
+
+function parseAccountBody<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError({
+      message: 'Invalid account payload: ' + parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      code: ErrorCode.VALIDATION_ERROR,
+      statusCode: 400,
+      details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+    });
+  }
+  return parsed.data;
+}
 
 export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
   /**
@@ -76,7 +111,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles(...PROFILE_UPDATE_ROLES)]
     },
     async (request) => {
-      const data = await partnerAccountService.updateProfile(request.session, request.body as any);
+      const body = parseAccountBody(ProfilePatchSchema, request.body || {});
+      const data = await partnerAccountService.updateProfile(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -87,7 +123,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles(...PROFILE_UPDATE_ROLES)]
     },
     async (request) => {
-      const data = await partnerAccountService.updateProfile(request.session, request.body as any);
+      const body = parseAccountBody(ProfilePatchSchema, request.body || {});
+      const data = await partnerAccountService.updateProfile(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -98,7 +135,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles(...PROFILE_UPDATE_ROLES)]
     },
     async (request) => {
-      const data = await partnerAccountService.updateProfile(request.session, request.body as any);
+      const body = parseAccountBody(ProfilePatchSchema, request.body || {});
+      const data = await partnerAccountService.updateProfile(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -109,7 +147,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles(...PROFILE_UPDATE_ROLES)]
     },
     async (request) => {
-      const data = await partnerAccountService.updateProfile(request.session, request.body as any);
+      const body = parseAccountBody(ProfilePatchSchema, request.body || {});
+      const data = await partnerAccountService.updateProfile(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -152,7 +191,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updatePreferences(request.session, request.body as any);
+      const body = parseAccountBody(PreferencesPatchSchema, request.body || {});
+      const data = await partnerAccountService.updatePreferences(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -163,7 +203,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updatePreferences(request.session, request.body as any);
+      const body = parseAccountBody(PreferencesPatchSchema, request.body || {});
+      const data = await partnerAccountService.updatePreferences(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -174,7 +215,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updatePreferences(request.session, request.body as any);
+      const body = parseAccountBody(PreferencesPatchSchema, request.body || {});
+      const data = await partnerAccountService.updatePreferences(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -205,8 +247,9 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request, reply) => {
+      const body = parseAccountBody(InitiateRenewalOrderSchema, request.body || {});
       const { ewanAssistantService } = await import('../../services/ai/EwanAssistantService.js');
-      const data = await ewanAssistantService.initiateRenewalOrder(request.session, (request.body as any) || {});
+      const data = await ewanAssistantService.initiateRenewalOrder(request.session, body as any);
       return reply.status(201).send({ success: true, data });
     }
   );
@@ -222,8 +265,9 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
+      const body = parseAccountBody(VerifyRenewalPaymentSchema, request.body || {});
       const { ewanAssistantService } = await import('../../services/ai/EwanAssistantService.js');
-      const data = await ewanAssistantService.verifyAndSettleRenewalPayment(request.session, (request.body as any) || {});
+      const data = await ewanAssistantService.verifyAndSettleRenewalPayment(request.session, body as any);
       return { success: true, data };
     }
   );
@@ -268,7 +312,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updateOperationalSettings(request.session, request.body as any);
+      const body = parseAccountBody(OperationalSettingsPatchSchema, request.body || {});
+      const data = await partnerAccountService.updateOperationalSettings(request.session, body as any);
       const tenantId = request.session?.tenantId || '*';
       void horizontalSocketGateway.broadcast(tenantId, 'PARTNER_CONFIG_MUTATED', {
         type: 'SETTINGS_UPDATED',
@@ -285,7 +330,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updateOperationalSettings(request.session, request.body as any);
+      const body = parseAccountBody(OperationalSettingsPatchSchema, request.body || {});
+      const data = await partnerAccountService.updateOperationalSettings(request.session, body as any);
       const tenantId = request.session?.tenantId || '*';
       void horizontalSocketGateway.broadcast(tenantId, 'PARTNER_CONFIG_MUTATED', {
         type: 'SETTINGS_UPDATED',
@@ -302,7 +348,8 @@ export const partnerAccountRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request) => {
-      const data = await partnerAccountService.updateOperationalSettings(request.session, request.body as any);
+      const body = parseAccountBody(OperationalSettingsPatchSchema, request.body || {});
+      const data = await partnerAccountService.updateOperationalSettings(request.session, body as any);
       const tenantId = request.session?.tenantId || '*';
       void horizontalSocketGateway.broadcast(tenantId, 'PARTNER_CONFIG_MUTATED', {
         type: 'SETTINGS_UPDATED',

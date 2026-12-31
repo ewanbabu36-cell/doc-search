@@ -153,11 +153,11 @@ export type WasteReason = (typeof WasteReason)[keyof typeof WasteReason];
 // ============================================================================
 
 export const DietaryDepartmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   departmentCode: z.string(),
   departmentName: z.string(),
   headOfDietetics: z.string(),
@@ -169,11 +169,11 @@ export const DietaryDepartmentDtoSchema = z.object({
 export type DietaryDepartmentDto = z.infer<typeof DietaryDepartmentDtoSchema>;
 
 export const DietaryKitchenDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   kitchenCode: z.string(),
   kitchenName: z.string(),
   kitchenType: z.enum(['CENTRAL', 'SATELLITE', 'PANTRY', 'DIETARY_UNIT']),
@@ -189,11 +189,11 @@ export const DietaryKitchenDtoSchema = z.object({
 export type DietaryKitchenDto = z.infer<typeof DietaryKitchenDtoSchema>;
 
 export const DietaryDietTypeDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   dietCode: z.string(),
   dietName: z.string(),
   category: z.string(),
@@ -215,11 +215,11 @@ export const DietaryDietTypeDtoSchema = z.object({
 export type DietaryDietTypeDto = z.infer<typeof DietaryDietTypeDtoSchema>;
 
 export const DietaryFoodItemDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   itemCode: z.string(),
   itemName: z.string(),
   category: z.string(),
@@ -238,13 +238,13 @@ export const DietaryFoodItemDtoSchema = z.object({
 export type DietaryFoodItemDto = z.infer<typeof DietaryFoodItemDtoSchema>;
 
 export const DietaryAssessmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   assessmentNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   admissionId: z.string().optional(),
@@ -271,19 +271,19 @@ export const DietaryAssessmentDtoSchema = z.object({
 export type DietaryAssessmentDto = z.infer<typeof DietaryAssessmentDtoSchema>;
 
 export const DietaryOrderDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   orderNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   admissionId: z.string().optional(),
   wardName: z.string(),
   roomBedNumber: z.string(),
-  dietTypeId: z.string().uuid(),
+  dietTypeId: z.string().guid(),
   dietTypeName: z.string(),
   dietCategory: z.string(),
   mealFrequency: z.string(),
@@ -304,13 +304,13 @@ export const DietaryOrderDtoSchema = z.object({
 export type DietaryOrderDto = z.infer<typeof DietaryOrderDtoSchema>;
 
 export const DietaryDietPlanDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   planCode: z.string(),
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   patientName: z.string(),
   wardBed: z.string(),
   planDate: z.string(),
@@ -330,11 +330,11 @@ export const DietaryDietPlanDtoSchema = z.object({
 export type DietaryDietPlanDto = z.infer<typeof DietaryDietPlanDtoSchema>;
 
 export const DietaryMenuTemplateDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   templateCode: z.string(),
   templateName: z.string(),
   dietCategory: z.string(),
@@ -344,20 +344,20 @@ export const DietaryMenuTemplateDtoSchema = z.object({
   portionSize: z.string(),
   estimatedCalories: z.number().nonnegative(),
   estimatedCost: z.number().nonnegative(),
-  kitchenId: z.string().uuid(),
+  kitchenId: z.string().guid(),
   isActive: z.boolean(),
   createdAt: z.string()
 });
 export type DietaryMenuTemplateDto = z.infer<typeof DietaryMenuTemplateDtoSchema>;
 
 export const DietaryMealScheduleDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   scheduleCode: z.string(),
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   patientName: z.string(),
   wardName: z.string(),
   roomBedNumber: z.string(),
@@ -372,13 +372,13 @@ export const DietaryMealScheduleDtoSchema = z.object({
 export type DietaryMealScheduleDto = z.infer<typeof DietaryMealScheduleDtoSchema>;
 
 export const DietaryProductionPlanDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   planNumber: z.string(),
-  kitchenId: z.string().uuid(),
+  kitchenId: z.string().guid(),
   kitchenName: z.string(),
   productionDate: z.string(),
   mealSlot: z.enum(['BREAKFAST', 'MID_MORNING_SNACK', 'LUNCH', 'EVENING_SNACK', 'DINNER', 'BEDTIME_SNACK', 'CUSTOM']),
@@ -395,13 +395,13 @@ export const DietaryProductionPlanDtoSchema = z.object({
 export type DietaryProductionPlanDto = z.infer<typeof DietaryProductionPlanDtoSchema>;
 
 export const DietaryPreparationRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   batchNumber: z.string(),
-  productionPlanId: z.string().uuid(),
+  productionPlanId: z.string().guid(),
   dietCategory: z.string(),
   foodItemName: z.string(),
   quantityPrepared: z.number().positive(),
@@ -417,11 +417,11 @@ export const DietaryPreparationRecordDtoSchema = z.object({
 export type DietaryPreparationRecordDto = z.infer<typeof DietaryPreparationRecordDtoSchema>;
 
 export const DietaryQualityCheckDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   checkCode: z.string(),
   batchNumber: z.string(),
   kitchenName: z.string(),
@@ -439,13 +439,13 @@ export const DietaryQualityCheckDtoSchema = z.object({
 export type DietaryQualityCheckDto = z.infer<typeof DietaryQualityCheckDtoSchema>;
 
 export const DietaryTrayAssemblyDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   trayBarcode: z.string(),
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   wardName: z.string(),
@@ -463,11 +463,11 @@ export const DietaryTrayAssemblyDtoSchema = z.object({
 export type DietaryTrayAssemblyDto = z.infer<typeof DietaryTrayAssemblyDtoSchema>;
 
 export const DietaryMealDispatchDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   dispatchCode: z.string(),
   trayBarcode: z.string(),
   patientName: z.string(),
@@ -487,11 +487,11 @@ export const DietaryMealDispatchDtoSchema = z.object({
 export type DietaryMealDispatchDto = z.infer<typeof DietaryMealDispatchDtoSchema>;
 
 export const DietarySafetyAlertDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   alertCode: z.string(),
   patientName: z.string(),
   patientMrn: z.string(),
@@ -508,11 +508,11 @@ export const DietarySafetyAlertDtoSchema = z.object({
 export type DietarySafetyAlertDto = z.infer<typeof DietarySafetyAlertDtoSchema>;
 
 export const DietaryWasteRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   wasteCode: z.string(),
   kitchenName: z.string(),
   mealDate: z.string(),
@@ -529,11 +529,11 @@ export const DietaryWasteRecordDtoSchema = z.object({
 export type DietaryWasteRecordDto = z.infer<typeof DietaryWasteRecordDtoSchema>;
 
 export const DietaryCostRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   costCode: z.string(),
   recordDate: z.string(),
   wardName: z.string(),
@@ -548,11 +548,11 @@ export const DietaryCostRecordDtoSchema = z.object({
 export type DietaryCostRecordDto = z.infer<typeof DietaryCostRecordDtoSchema>;
 
 export const DietaryProcurementRefDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   requisitionRefNumber: z.string(),
   ingredientName: z.string(),
   quantityRequested: z.number().positive(),
@@ -566,13 +566,13 @@ export const DietaryProcurementRefDtoSchema = z.object({
 export type DietaryProcurementRefDto = z.infer<typeof DietaryProcurementRefDtoSchema>;
 
 export const DietaryBillingRefDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   chargeCode: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   dietTypeName: z.string(),
@@ -584,11 +584,11 @@ export const DietaryBillingRefDtoSchema = z.object({
 export type DietaryBillingRefDto = z.infer<typeof DietaryBillingRefDtoSchema>;
 
 export const DietaryAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   traceNumber: z.string(),
   actorId: z.string(),
   actorName: z.string(),
@@ -620,9 +620,9 @@ export const DietaryOverviewMetricsDtoSchema = z.object({
 export type DietaryOverviewMetricsDto = z.infer<typeof DietaryOverviewMetricsDtoSchema>;
 
 export const DietaryAnalyticsDtoSchema = z.object({
-  mealsServedByDietCategory: z.record(z.number()),
-  mealsDeliveredByWard: z.record(z.number()),
-  wasteByReasonKg: z.record(z.number()),
+  mealsServedByDietCategory: z.record(z.string(), z.number()),
+  mealsDeliveredByWard: z.record(z.string(), z.number()),
+  wasteByReasonKg: z.record(z.string(), z.number()),
   dailyMealDeliverySuccessRatePct: z.number(),
   averageTurnaroundMins: z.number(),
   monthlyExpenditureVsBudget: z.object({
@@ -688,7 +688,7 @@ export const CreateFoodItemSchema = z.object({
 export type CreateFoodItemRequest = z.infer<typeof CreateFoodItemSchema>;
 
 export const CreateDietAssessmentSchema = z.object({
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string().min(2),
   patientMrn: z.string().min(2),
   wardName: z.string().min(2),
@@ -710,12 +710,12 @@ export const CreateDietAssessmentSchema = z.object({
 export type CreateDietAssessmentRequest = z.infer<typeof CreateDietAssessmentSchema>;
 
 export const CreateDietOrderSchema = z.object({
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string().min(2),
   patientMrn: z.string().min(2),
   wardName: z.string().min(2),
   roomBedNumber: z.string().min(1),
-  dietTypeId: z.string().uuid(),
+  dietTypeId: z.string().guid(),
   dietTypeName: z.string().min(2),
   dietCategory: z.string().min(2),
   mealFrequency: z.string().default('4 Meals / Day'),
@@ -739,7 +739,7 @@ export const ApproveDietOrderSchema = z.object({
 export type ApproveDietOrderRequest = z.infer<typeof ApproveDietOrderSchema>;
 
 export const ModifyDietOrderSchema = z.object({
-  newDietTypeId: z.string().uuid(),
+  newDietTypeId: z.string().guid(),
   newDietTypeName: z.string().min(2),
   modificationReason: z.string().min(3),
   modifiedBy: z.string().min(2)
@@ -747,7 +747,7 @@ export const ModifyDietOrderSchema = z.object({
 export type ModifyDietOrderRequest = z.infer<typeof ModifyDietOrderSchema>;
 
 export const CreateDietPlanSchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   planDate: z.string(),
   breakfastItems: z.string().min(2),
   midMorningItems: z.string().optional(),
@@ -771,12 +771,12 @@ export const CreateMenuTemplateSchema = z.object({
   portionSize: z.string().min(1),
   estimatedCalories: z.number().nonnegative(),
   estimatedCost: z.number().nonnegative(),
-  kitchenId: z.string().uuid()
+  kitchenId: z.string().guid()
 });
 export type CreateMenuTemplateRequest = z.infer<typeof CreateMenuTemplateSchema>;
 
 export const CreateMealScheduleSchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   mealDate: z.string(),
   mealSlot: z.enum(['BREAKFAST', 'MID_MORNING_SNACK', 'LUNCH', 'EVENING_SNACK', 'DINNER', 'BEDTIME_SNACK', 'CUSTOM']),
   itemsToServe: z.string().min(2),
@@ -785,7 +785,7 @@ export const CreateMealScheduleSchema = z.object({
 export type CreateMealScheduleRequest = z.infer<typeof CreateMealScheduleSchema>;
 
 export const CreateProductionPlanSchema = z.object({
-  kitchenId: z.string().uuid(),
+  kitchenId: z.string().guid(),
   productionDate: z.string(),
   mealSlot: z.enum(['BREAKFAST', 'MID_MORNING_SNACK', 'LUNCH', 'EVENING_SNACK', 'DINNER', 'BEDTIME_SNACK', 'CUSTOM']),
   totalPatientsCount: z.number().int().positive(),
@@ -802,7 +802,7 @@ export const ReleaseProductionPlanSchema = z.object({
 export type ReleaseProductionPlanRequest = z.infer<typeof ReleaseProductionPlanSchema>;
 
 export const RecordMealPreparationSchema = z.object({
-  productionPlanId: z.string().uuid(),
+  productionPlanId: z.string().guid(),
   dietCategory: z.string().min(2),
   foodItemName: z.string().min(2),
   quantityPrepared: z.number().positive(),
@@ -829,7 +829,7 @@ export const RecordQualityCheckSchema = z.object({
 export type RecordQualityCheckRequest = z.infer<typeof RecordQualityCheckSchema>;
 
 export const CreateTrayAssemblySchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   mealSlot: z.enum(['BREAKFAST', 'MID_MORNING_SNACK', 'LUNCH', 'EVENING_SNACK', 'DINNER', 'BEDTIME_SNACK', 'CUSTOM']),
   itemsIncluded: z.string().min(2),
   allergyNotice: z.string().optional(),
@@ -862,15 +862,15 @@ export const RecordMissedMealSchema = z.object({
 export type RecordMissedMealRequest = z.infer<typeof RecordMissedMealSchema>;
 
 export const CreateDietChangeSchema = z.object({
-  orderId: z.string().uuid(),
-  newDietTypeId: z.string().uuid(),
+  orderId: z.string().guid(),
+  newDietTypeId: z.string().guid(),
   justification: z.string().min(3),
   orderingClinician: z.string().min(2)
 });
 export type CreateDietChangeRequest = z.infer<typeof CreateDietChangeSchema>;
 
 export const CreateNPOOrderSchema = z.object({
-  orderId: z.string().uuid(),
+  orderId: z.string().guid(),
   npoReason: z.string().min(3),
   orderingDoctor: z.string().min(2)
 });
@@ -907,7 +907,7 @@ export const CreateDietaryProcurementReferenceSchema = z.object({
 export type CreateDietaryProcurementReferenceRequest = z.infer<typeof CreateDietaryProcurementReferenceSchema>;
 
 export const CreateDietaryBillingReferenceSchema = z.object({
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string().min(2),
   patientMrn: z.string().min(2),
   dietTypeName: z.string().min(2),

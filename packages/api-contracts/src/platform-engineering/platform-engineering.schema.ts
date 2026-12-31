@@ -292,7 +292,7 @@ export type PlatformAuditStatus = z.infer<typeof PlatformAuditStatusSchema>;
 // ==========================================
 
 export const PlatformProjectDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   projectCode: z.string().min(2),
   projectName: z.string().min(2),
   description: z.string(),
@@ -301,16 +301,16 @@ export const PlatformProjectDtoSchema = z.object({
   projectType: PlatformProjectTypeSchema,
   status: PlatformProjectStatusSchema,
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PlatformProjectDto = z.infer<typeof PlatformProjectDtoSchema>;
 
 export const BuildPipelineDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   pipelineCode: z.string().min(2),
-  projectId: z.string().uuid(),
+  projectId: z.string().guid(),
   projectName: z.string().optional(),
   pipelineName: z.string().min(2),
   pipelineType: BuildPipelineTypeSchema,
@@ -322,16 +322,16 @@ export const BuildPipelineDtoSchema = z.object({
   ownerEmail: z.string().email(),
   lastRunStatus: BuildRunStatusSchema.optional(),
   lastRunAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type BuildPipelineDto = z.infer<typeof BuildPipelineDtoSchema>;
 
 export const BuildRunDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   runCode: z.string().min(2),
-  pipelineId: z.string().uuid(),
+  pipelineId: z.string().guid(),
   pipelineName: z.string().optional(),
   commitReference: z.string(),
   branchReference: z.string(),
@@ -345,12 +345,12 @@ export const BuildRunDtoSchema = z.object({
   artifactReference: z.string().optional(),
   logReference: z.string().optional(),
   environment: PlatformEnvironmentTypeSchema.default('DEVELOPMENT'),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type BuildRunDto = z.infer<typeof BuildRunDtoSchema>;
 
 export const CICDPipelineDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   pipelineCode: z.string().min(2),
   provider: CICDProviderSchema,
   repositoryReference: z.string(),
@@ -359,16 +359,16 @@ export const CICDPipelineDtoSchema = z.object({
   status: CICDPipelineStatusSchema,
   ownerEmail: z.string().email(),
   lastRunAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type CICDPipelineDto = z.infer<typeof CICDPipelineDtoSchema>;
 
 export const CICDRunDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   runCode: z.string().min(2),
-  pipelineId: z.string().uuid(),
+  pipelineId: z.string().guid(),
   pipelineCode: z.string().optional(),
   commitReference: z.string(),
   branchReference: z.string(),
@@ -381,12 +381,12 @@ export const CICDRunDtoSchema = z.object({
   failureReason: z.string().optional(),
   artifactReference: z.string().optional(),
   deploymentReference: z.string().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type CICDRunDto = z.infer<typeof CICDRunDtoSchema>;
 
 export const ArtifactRepositoryDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   repositoryCode: z.string().min(2),
   name: z.string().min(2),
   repositoryType: ArtifactRepositoryTypeSchema,
@@ -396,32 +396,32 @@ export const ArtifactRepositoryDtoSchema = z.object({
   retentionPolicyReference: z.string().default('90_DAYS_RETENTION'),
   ownerEmail: z.string().email(),
   artifactsCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ArtifactRepositoryDto = z.infer<typeof ArtifactRepositoryDtoSchema>;
 
 export const ArtifactDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   artifactCode: z.string().min(2),
-  repositoryId: z.string().uuid(),
+  repositoryId: z.string().guid(),
   repositoryName: z.string().optional(),
   packageName: z.string().min(2),
   version: z.string().min(1),
   artifactType: ArtifactTypeSchema,
   digest: z.string(), // sha256 reference
   sizeBytes: z.number().int().min(0),
-  buildRunId: z.string().uuid().optional(),
+  buildRunId: z.string().guid().optional(),
   status: ArtifactStatusSchema,
   publishedAt: z.string().datetime(),
   retentionUntil: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type ArtifactDto = z.infer<typeof ArtifactDtoSchema>;
 
 export const EnvironmentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   environmentCode: z.string().min(2),
   environmentName: z.string().min(2),
   environmentType: PlatformEnvironmentTypeSchema,
@@ -431,15 +431,15 @@ export const EnvironmentDtoSchema = z.object({
   ownerEmail: z.string().email(),
   activeVersion: z.string().optional(),
   configurationsCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type EnvironmentDto = z.infer<typeof EnvironmentDtoSchema>;
 
 export const EnvironmentConfigurationDtoSchema = z.object({
-  id: z.string().uuid(),
-  environmentId: z.string().uuid(),
+  id: z.string().guid(),
+  environmentId: z.string().guid(),
   environmentCode: z.string().optional(),
   configurationCode: z.string().min(2),
   configurationKey: z.string().min(2),
@@ -451,7 +451,7 @@ export const EnvironmentConfigurationDtoSchema = z.object({
   lastRotatedAt: z.string().datetime().optional(),
   updatedByEmail: z.string().email(),
   updatedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type EnvironmentConfigurationDto = z.infer<typeof EnvironmentConfigurationDtoSchema>;
 
@@ -464,7 +464,7 @@ export const EnvironmentVariableReferenceDtoSchema = z.object({
 export type EnvironmentVariableReferenceDto = z.infer<typeof EnvironmentVariableReferenceDtoSchema>;
 
 export const DependencyNodeDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   nodeCode: z.string().min(2),
   nodeType: DependencyNodeTypeSchema,
   name: z.string().min(2),
@@ -473,26 +473,26 @@ export const DependencyNodeDtoSchema = z.object({
   status: z.enum(['HEALTHY', 'UPGRADE_AVAILABLE', 'SECURITY_HOLD', 'DEPRECATED']),
   dependenciesCount: z.number().int().min(0).default(0),
   dependentsCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DependencyNodeDto = z.infer<typeof DependencyNodeDtoSchema>;
 
 export const DependencyEdgeDtoSchema = z.object({
-  id: z.string().uuid(),
-  sourceNodeId: z.string().uuid(),
+  id: z.string().guid(),
+  sourceNodeId: z.string().guid(),
   sourceNodeName: z.string().optional(),
-  targetNodeId: z.string().uuid(),
+  targetNodeId: z.string().guid(),
   targetNodeName: z.string().optional(),
   dependencyType: DependencyTypeSchema,
   versionConstraint: z.string().default('^1.0.0'),
   isDevDependency: z.boolean().default(false),
   status: z.enum(['SATISFIED', 'OUTDATED', 'CONFLICT']),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DependencyEdgeDto = z.infer<typeof DependencyEdgeDtoSchema>;
 
 export const PackageReleaseDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   releaseCode: z.string().min(2),
   packageName: z.string().min(2),
   version: z.string().min(1),
@@ -504,14 +504,14 @@ export const PackageReleaseDtoSchema = z.object({
   releasedByEmail: z.string().email(),
   releasedAt: z.string().datetime(),
   deprecationDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type PackageReleaseDto = z.infer<typeof PackageReleaseDtoSchema>;
 
 export const DeploymentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   deploymentCode: z.string().min(2),
-  environmentId: z.string().uuid(),
+  environmentId: z.string().guid(),
   environmentName: z.string().optional(),
   environmentType: PlatformEnvironmentTypeSchema.optional(),
   artifactReference: z.string(),
@@ -524,12 +524,12 @@ export const DeploymentDtoSchema = z.object({
   deployedByEmail: z.string().email(),
   rollbackReference: z.string().optional(),
   failureReason: z.string().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DeploymentDto = z.infer<typeof DeploymentDtoSchema>;
 
 export const DeveloperExperienceMetricDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   metricType: DevExMetricTypeSchema,
   metricName: z.string().min(2),
   numericValue: z.number(),
@@ -537,12 +537,12 @@ export const DeveloperExperienceMetricDtoSchema = z.object({
   evaluationPeriod: z.string(),
   sourceStatus: z.string().default('PENDING_TELEMETRY_PIPELINE'),
   recordedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DeveloperExperienceMetricDto = z.infer<typeof DeveloperExperienceMetricDtoSchema>;
 
 export const PlatformIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   incidentCode: z.string().min(2),
   category: PlatformIncidentCategorySchema,
   severity: PlatformIncidentSeveritySchema,
@@ -555,14 +555,14 @@ export const PlatformIncidentDtoSchema = z.object({
   acknowledgedAt: z.string().datetime().optional(),
   resolvedAt: z.string().datetime().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PlatformIncidentDto = z.infer<typeof PlatformIncidentDtoSchema>;
 
 export const PlatformAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(2),
   actorEmail: z.string().email(),
   action: z.string().min(2),
@@ -573,7 +573,7 @@ export const PlatformAuditTraceDtoSchema = z.object({
   correlationReference: z.string(),
   evidenceReference: z.string(),
   reason: z.string().min(2),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type PlatformAuditTraceDto = z.infer<typeof PlatformAuditTraceDtoSchema>;
 
@@ -609,7 +609,7 @@ export type CreatePlatformProjectRequest = z.infer<typeof CreatePlatformProjectR
 
 export const CreateBuildPipelineRequestSchema = z.object({
   pipelineCode: z.string().min(2),
-  projectId: z.string().uuid(),
+  projectId: z.string().guid(),
   pipelineName: z.string().min(2),
   pipelineType: BuildPipelineTypeSchema,
   definitionReference: z.string().min(2),
@@ -623,7 +623,7 @@ export const CreateBuildPipelineRequestSchema = z.object({
 export type CreateBuildPipelineRequest = z.infer<typeof CreateBuildPipelineRequestSchema>;
 
 export const ExecuteBuildPipelineRequestSchema = z.object({
-  pipelineId: z.string().uuid(),
+  pipelineId: z.string().guid(),
   branchReference: z.string().min(1).default('main'),
   commitReference: z.string().min(7),
   environment: PlatformEnvironmentTypeSchema.default('DEVELOPMENT'),
@@ -633,14 +633,14 @@ export const ExecuteBuildPipelineRequestSchema = z.object({
 export type ExecuteBuildPipelineRequest = z.infer<typeof ExecuteBuildPipelineRequestSchema>;
 
 export const CancelBuildRunRequestSchema = z.object({
-  runId: z.string().uuid(),
+  runId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type CancelBuildRunRequest = z.infer<typeof CancelBuildRunRequestSchema>;
 
 export const PromoteDeploymentRequestSchema = z.object({
-  targetEnvironmentId: z.string().uuid(),
+  targetEnvironmentId: z.string().guid(),
   artifactReference: z.string().min(2),
   commitReference: z.string().min(7),
   deploymentStrategy: DeploymentStrategySchema,
@@ -650,7 +650,7 @@ export const PromoteDeploymentRequestSchema = z.object({
 export type PromoteDeploymentRequest = z.infer<typeof PromoteDeploymentRequestSchema>;
 
 export const RollbackDeploymentRequestSchema = z.object({
-  deploymentId: z.string().uuid(),
+  deploymentId: z.string().guid(),
   rollbackArtifactReference: z.string().min(2),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -659,13 +659,13 @@ export type RollbackDeploymentRequest = z.infer<typeof RollbackDeploymentRequest
 
 export const RegisterArtifactRequestSchema = z.object({
   artifactCode: z.string().min(2),
-  repositoryId: z.string().uuid(),
+  repositoryId: z.string().guid(),
   packageName: z.string().min(2),
   version: z.string().min(1),
   artifactType: ArtifactTypeSchema,
   digest: z.string().min(8),
   sizeBytes: z.number().int().min(1),
-  buildRunId: z.string().uuid().optional(),
+  buildRunId: z.string().guid().optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
@@ -685,21 +685,21 @@ export const CreatePackageReleaseRequestSchema = z.object({
 export type CreatePackageReleaseRequest = z.infer<typeof CreatePackageReleaseRequestSchema>;
 
 export const PromotePackageReleaseRequestSchema = z.object({
-  releaseId: z.string().uuid(),
+  releaseId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type PromotePackageReleaseRequest = z.infer<typeof PromotePackageReleaseRequestSchema>;
 
 export const DeprecatePackageReleaseRequestSchema = z.object({
-  releaseId: z.string().uuid(),
+  releaseId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type DeprecatePackageReleaseRequest = z.infer<typeof DeprecatePackageReleaseRequestSchema>;
 
 export const UpdateEnvironmentConfigurationRequestSchema = z.object({
-  environmentId: z.string().uuid(),
+  environmentId: z.string().guid(),
   configurationKey: z.string().min(2),
   valueReference: z.string().min(1),
   valueType: ConfigurationValueTypeSchema,
@@ -722,7 +722,7 @@ export const CreatePlatformIncidentRequestSchema = z.object({
 export type CreatePlatformIncidentRequest = z.infer<typeof CreatePlatformIncidentRequestSchema>;
 
 export const AcknowledgePlatformIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   assignedToEmail: z.string().email(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -730,7 +730,7 @@ export const AcknowledgePlatformIncidentRequestSchema = z.object({
 export type AcknowledgePlatformIncidentRequest = z.infer<typeof AcknowledgePlatformIncidentRequestSchema>;
 
 export const ResolvePlatformIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   resolutionNotes: z.string().min(5),
   actorEmail: z.string().email(),
   reason: z.string().min(3)

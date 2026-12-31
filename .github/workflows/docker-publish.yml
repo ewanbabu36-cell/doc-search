@@ -32,6 +32,9 @@ jobs:
           - image: landing-page
             dockerfile: docker/Dockerfile.web-app
             build-args: "APP_NAME=landing-page"
+          - image: patient-app
+            dockerfile: docker/Dockerfile.web-app
+            build-args: "APP_NAME=patient-app"
 
     steps:
       - name: Checkout Repository
@@ -54,7 +57,7 @@ jobs:
           load: true
 
       - name: Run Trivy Vulnerability Scanner (Blocking Security Gate CI-003)
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: docsearch/${{ matrix.image }}:${{ github.sha }}
           format: 'table'

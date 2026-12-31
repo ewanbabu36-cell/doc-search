@@ -1,9 +1,18 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { billingManagementService } from '../../services/partner/BillingManagementService.js';
 import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 import { verifyRazorpaySignature } from '@docsearch/auth';
 
 const logger = createLogger('payment-webhook-routes');
+
+const RazorpayWebhookEnvelopeSchema = z
+  .object({
+    event: z.string().trim().min(1).max(128),
+    created_at: z.number().finite().optional(),
+    payload: z.record(z.string(), z.unknown()).optional()
+  })
+  .passthrough();
 
 export const paymentWebhookRoutes: FastifyPluginAsync = async (fastify) => {
   // Handler for Razorpay Webhooks
@@ -39,8 +48,27 @@ export const paymentWebhookRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const payload = typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawBody);
-    const event = payload?.event;
+    let rawPayload: unknown;
+    try {
+      rawPayload = typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawBody);
+    } catch {
+      throw new AppError({
+        message: 'Malformed JSON webhook payload.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+    const parsedEnvelope = RazorpayWebhookEnvelopeSchema.safeParse(rawPayload);
+    if (!parsedEnvelope.success) {
+      throw new AppError({
+        message: 'Invalid Razorpay webhook payload structure.',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400,
+        details: parsedEnvelope.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+      });
+    }
+    const payload = parsedEnvelope.data;
+    const event = payload.event;
 
     logger.info('Processing validated Razorpay webhook', { event });
 

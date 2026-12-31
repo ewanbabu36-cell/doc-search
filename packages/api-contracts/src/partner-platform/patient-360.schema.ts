@@ -16,7 +16,7 @@ export const PatientTimelineEventDtoSchema = z.object({
   actorName: z.string().optional(),
   actorRole: z.string().optional(),
   sourceModule: z.string().optional(),
-  metadata: z.record(z.unknown()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 export type PatientTimelineEventDto = z.infer<typeof PatientTimelineEventDtoSchema>;
@@ -58,27 +58,27 @@ export const Patient360ReadModelDtoSchema = z.object({
   projectionVersion: z.number().default(1),
   generatedAt: z.string(),
   zeroState: z.boolean(),
-  identity: z.record(z.unknown()),
+  identity: z.record(z.string(), z.unknown()),
   demographics: Patient360DemographicsDtoSchema,
   contact: Patient360ContactDtoSchema,
   partnerLocation: Patient360PartnerLocationDtoSchema,
-  activeEncounters: z.array(z.record(z.unknown())).default([]),
-  historicalEncounters: z.array(z.record(z.unknown())).default([]),
-  appointments: z.array(z.record(z.unknown())).default([]),
-  vitals: z.array(z.record(z.unknown())).default([]),
-  clinicalNotes: z.array(z.record(z.unknown())).default([]),
+  activeEncounters: z.array(z.record(z.string(), z.unknown())).default([]),
+  historicalEncounters: z.array(z.record(z.string(), z.unknown())).default([]),
+  appointments: z.array(z.record(z.string(), z.unknown())).default([]),
+  vitals: z.array(z.record(z.string(), z.unknown())).default([]),
+  clinicalNotes: z.array(z.record(z.string(), z.unknown())).default([]),
   labOrdersResults: z.object({
-    orders: z.array(z.record(z.unknown())).default([]),
-    results: z.array(z.record(z.unknown())).default([])
+    orders: z.array(z.record(z.string(), z.unknown())).default([]),
+    results: z.array(z.record(z.string(), z.unknown())).default([])
   }).default({ orders: [], results: [] }),
   radiologyStudiesReports: z.object({
-    orders: z.array(z.record(z.unknown())).default([]),
-    reports: z.array(z.record(z.unknown())).default([])
+    orders: z.array(z.record(z.string(), z.unknown())).default([]),
+    reports: z.array(z.record(z.string(), z.unknown())).default([])
   }).default({ orders: [], reports: [] }),
-  prescriptions: z.array(z.record(z.unknown())).default([]),
-  pharmacyEvents: z.array(z.record(z.unknown())).default([]),
-  billingPaymentReferences: z.array(z.record(z.unknown())).default([]),
-  workflowTasks: z.array(z.record(z.unknown())).default([])
+  prescriptions: z.array(z.record(z.string(), z.unknown())).default([]),
+  pharmacyEvents: z.array(z.record(z.string(), z.unknown())).default([]),
+  billingPaymentReferences: z.array(z.record(z.string(), z.unknown())).default([]),
+  workflowTasks: z.array(z.record(z.string(), z.unknown())).default([])
 });
 
 export type Patient360ReadModelDto = z.infer<typeof Patient360ReadModelDtoSchema>;

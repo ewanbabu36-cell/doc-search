@@ -1,10 +1,32 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { authenticate } from '../../plugins/auth-guard.js';
 import { systemObservabilityService } from '../../services/reliability/SystemObservabilityService.js';
 import { auditIntegrityService } from '../../services/reliability/AuditIntegrityService.js';
 import { retryAndDlqService } from '../../services/reliability/RetryAndDlqService.js';
 import { disasterRecoveryService } from '../../services/reliability/DisasterRecoveryService.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const VerifyLedgerSchema = z.object({
+  tenantId: z.string().trim().max(128).optional(),
+  startDate: z.string().trim().max(64).optional(),
+  endDate: z.string().trim().max(64).optional()
+});
+
+const DiscardDlqSchema = z.object({
+  reason: z.string().trim().max(500).optional()
+});
+
+const CreateBackupSchema = z.object({
+  resourceReference: z.string().trim().max(256).optional(),
+  environment: z.string().trim().max(64).optional(),
+  backupType: z.enum(['FULL', 'INCREMENTAL', 'DIFFERENTIAL']).optional(),
+  retentionDays: z.coerce.number().int().min(1).max(3650).optional()
+});
+
+const RestoreDrillSchema = z.object({
+  backupId: z.string().trim().min(1).max(256)
+});
 
 export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // Access control helper for HQ/Superadmin
@@ -29,13 +51,25 @@ export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Observability & Operational Metrics
   // -------------------------------------------------------------------------
   const handleMetrics = async (request: any) => {
-    requireHqAdmin(request);
     const data = await systemObservabilityService.getSystemMetrics(request.session);
     return { success: true, data };
   };
 
-  const handleHealth = async () => {
+  const handleHealth = async (request: any) => {
     const data = await systemObservabilityService.getSystemMetrics();
+    const roles: string[] = Array.isArray(request.session?.roles) ? request.session.roles : [];
+    const isAdmin = Boolean(
+      request.session?.isSuperAdmin ||
+      roles.some((r) => ['SUPER_ADMIN', 'COMPANY_ADMIN', 'SECURITY_ADMIN', 'SYSTEM_ADMIN'].includes(r))
+    );
+    if (!isAdmin) {
+      // Load balancer probe: expose minimal liveness/readiness only (no internal DB/queue details)
+      return {
+        success: true,
+        status: data.status,
+        timestamp: data.timestamp
+      };
+    }
     return {
       success: true,
       status: data.status,
@@ -54,8 +88,16 @@ export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // 2. Platform Audit Ledger Verification
   // -------------------------------------------------------------------------
   const handleVerifyLedger = async (request: any) => {
-    requireHqAdmin(request);
-    const body = (request.body as any) || {};
+    const parsed = VerifyLedgerSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      throw new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid ledger verification filter payload.',
+        statusCode: 400,
+        details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+      });
+    }
+    const body = parsed.data;
     const data = await auditIntegrityService.verifyAuditLedger(
       request.session,
       {
@@ -74,7 +116,6 @@ export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // 3. Dead Letter Queue Operations
   // -------------------------------------------------------------------------
   const handleGetDlq = async (request: any) => {
-    requireHqAdmin(request);
     const query = (request.query as any) || {};
     const data = await retryAndDlqService.getDlqJobs(
       {
@@ -89,22 +130,27 @@ export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   };
 
   const handleReplayDlq = async (request: any) => {
-    requireHqAdmin(request);
     const { id } = request.params as { id: string };
     const data = await retryAndDlqService.replayDlqJob(id, request.session);
     return { success: true, data };
   };
 
   const handleDiscardDlq = async (request: any) => {
-    requireHqAdmin(request);
     const { id } = request.params as { id: string };
-    const body = (request.body as any) || {};
-    const data = await retryAndDlqService.discardDlqJob(id, body.reason || 'HQ administrative discard', request.session);
+    const parsed = DiscardDlqSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      throw new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid DLQ discard payload.',
+        statusCode: 400,
+        details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+      });
+    }
+    const data = await retryAndDlqService.discardDlqJob(id, parsed.data.reason || 'HQ administrative discard', request.session);
     return { success: true, data };
   };
 
   const handleDlqMetrics = async (request: any) => {
-    requireHqAdmin(request);
     const data = await retryAndDlqService.getDlqMetrics(request.session);
     return { success: true, data };
   };
@@ -123,28 +169,34 @@ export const hqReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
   // 4. Disaster Recovery & Backup Verification
   // -------------------------------------------------------------------------
   const handleCreateBackup = async (request: any) => {
-    requireHqAdmin(request);
-    const body = (request.body as any) || {};
-    const data = await disasterRecoveryService.createBackup(body, request.session);
+    const parsed = CreateBackupSchema.safeParse(request.body || {});
+    if (!parsed.success) {
+      throw new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Invalid backup request payload.',
+        statusCode: 400,
+        details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+      });
+    }
+    const data = await disasterRecoveryService.createBackup(parsed.data, request.session);
     return { success: true, data };
   };
 
   const handleRestoreDrill = async (request: any) => {
-    requireHqAdmin(request);
-    const body = request.body as { backupId: string };
-    if (!body?.backupId) {
+    const parsed = RestoreDrillSchema.safeParse(request.body || {});
+    if (!parsed.success) {
       throw new AppError({
         code: ErrorCode.VALIDATION_ERROR,
         message: 'backupId is required to execute restore drill.',
-        statusCode: 400
+        statusCode: 400,
+        details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
       });
     }
-    const data = await disasterRecoveryService.executeRestoreDrill(body.backupId, request.session);
+    const data = await disasterRecoveryService.executeRestoreDrill(parsed.data.backupId, request.session);
     return { success: true, data };
   };
 
   const handleDrReadiness = async (request: any) => {
-    requireHqAdmin(request);
     const data = await disasterRecoveryService.getDrReadiness(request.session);
     return { success: true, data };
   };

@@ -21,13 +21,13 @@ const CostEntrySchema = z.object({
     'MARKETING_CAC',
     'REFUND_WRITEOFF'
   ]),
-  partnerId: z.string().uuid().optional().nullable(),
-  tenantId: z.string().uuid().optional().nullable(),
+  partnerId: z.string().guid().optional().nullable(),
+  tenantId: z.string().guid().optional().nullable(),
   amountInr: z.number().positive(),
   billingPeriod: z.string().regex(/^\d{4}-\d{2}$/, 'billingPeriod must use YYYY-MM format').optional(),
   source: z.string().trim().min(2).max(100).optional(),
   description: z.string().trim().max(1000).optional(),
-  metadata: z.record(z.unknown()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 const MitigateAlertSchema = z.object({

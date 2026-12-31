@@ -52,8 +52,8 @@ export const PartnerContactSchema = z.object({
 export type PartnerContact = z.infer<typeof PartnerContactSchema>;
 
 export const PartnerProfileDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   tenantSlug: z.string(),
   legalName: z.string(),
   tradeName: z.string(),
@@ -65,7 +65,7 @@ export const PartnerProfileDtoSchema = z.object({
   primaryContact: PartnerContactSchema,
   branchCount: z.number().int().nonnegative(),
   userCount: z.number().int().nonnegative(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
@@ -80,8 +80,8 @@ export const PartnerTransitionRequestSchema = z.object({
 export type PartnerTransitionRequest = z.infer<typeof PartnerTransitionRequestSchema>;
 
 export const PartnerTransitionHistoryDtoSchema = z.object({
-  id: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  partnerId: z.string().guid(),
   fromStatus: PartnerLifecycleStatusSchema,
   toStatus: PartnerLifecycleStatusSchema,
   actorEmail: z.string(),
@@ -92,7 +92,7 @@ export const PartnerTransitionHistoryDtoSchema = z.object({
 export type PartnerTransitionHistoryDto = z.infer<typeof PartnerTransitionHistoryDtoSchema>;
 
 export const PartnerClassificationDtoSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   code: z.string().min(1),
   label: z.string().min(1),
   description: z.string().optional(),

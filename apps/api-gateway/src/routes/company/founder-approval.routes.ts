@@ -7,7 +7,7 @@ import { AppError, ErrorCode } from '@docsearch/shared-core';
 const SubmitApprovalSchema = z.object({
   entityType: z.string().trim().min(1).max(120),
   taskTitle: z.string().trim().min(1).max(240),
-  payloadData: z.record(z.unknown()),
+  payloadData: z.record(z.string(), z.unknown()),
   submitterName: z.string().trim().max(160).optional()
 });
 

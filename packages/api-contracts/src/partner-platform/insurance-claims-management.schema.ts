@@ -625,10 +625,10 @@ export interface InsuranceReportsDto {
 // ============================================================================
 
 export const CreatePayerSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   payerCode: z.string().min(2).max(50),
   payerName: z.string().min(2).max(255),
   payerType: PayerTypeEnum,
@@ -646,10 +646,10 @@ export const CreatePayerSchema = z.object({
 export type CreatePayerRequest = z.infer<typeof CreatePayerSchema>;
 
 export const CreateInsurancePlanSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  payerId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  payerId: z.string().guid(),
   planCode: z.string().min(2).max(50),
   planName: z.string().min(2).max(255),
   planType: InsurancePlanTypeEnum,
@@ -657,8 +657,8 @@ export const CreateInsurancePlanSchema = z.object({
   copayPercentage: z.number().min(0).max(100).default(0),
   standardDeductible: z.number().nonnegative().default(0),
   preAuthThreshold: z.number().nonnegative().default(500),
-  authorizationRules: z.record(z.unknown()).optional(),
-  coverageRules: z.record(z.unknown()).optional(),
+  authorizationRules: z.record(z.string(), z.unknown()).optional(),
+  coverageRules: z.record(z.string(), z.unknown()).optional(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -666,15 +666,15 @@ export const CreateInsurancePlanSchema = z.object({
 export type CreateInsurancePlanRequest = z.infer<typeof CreateInsurancePlanSchema>;
 
 export const RegisterPatientPolicySchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  payerId: z.string().uuid(),
-  planId: z.string().uuid(),
+  payerId: z.string().guid(),
+  planId: z.string().guid(),
   memberId: z.string().min(2).max(100),
   policyNumber: z.string().min(2).max(100),
   groupNumber: z.string().optional(),
@@ -694,13 +694,13 @@ export const RegisterPatientPolicySchema = z.object({
 export type RegisterPatientPolicyRequest = z.infer<typeof RegisterPatientPolicySchema>;
 
 export const VerifyInsuranceEligibilitySchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
-  policyId: z.string().uuid(),
-  payerId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid(),
+  policyId: z.string().guid(),
+  payerId: z.string().guid(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -708,14 +708,14 @@ export const VerifyInsuranceEligibilitySchema = z.object({
 export type VerifyInsuranceEligibilityRequest = z.infer<typeof VerifyInsuranceEligibilitySchema>;
 
 export const CreateAuthorizationSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
-  policyId: z.string().uuid(),
-  payerId: z.string().uuid(),
-  encounterId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid(),
+  policyId: z.string().guid(),
+  payerId: z.string().guid(),
+  encounterId: z.string().guid().optional(),
   requestedServices: z.string().min(3),
   diagnosisContext: z.string().min(3),
   requestedAmount: z.number().positive(),
@@ -727,8 +727,8 @@ export const CreateAuthorizationSchema = z.object({
 export type CreateAuthorizationRequest = z.infer<typeof CreateAuthorizationSchema>;
 
 export const SubmitAuthorizationSchema = z.object({
-  tenantId: z.string().uuid(),
-  authorizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  authorizationId: z.string().guid(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -736,8 +736,8 @@ export const SubmitAuthorizationSchema = z.object({
 export type SubmitAuthorizationRequest = z.infer<typeof SubmitAuthorizationSchema>;
 
 export const ApproveAuthorizationSchema = z.object({
-  tenantId: z.string().uuid(),
-  authorizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  authorizationId: z.string().guid(),
   approvedAmount: z.number().positive(),
   approvedUnits: z.number().int().positive().default(1),
   validTo: z.string().optional(),
@@ -749,8 +749,8 @@ export const ApproveAuthorizationSchema = z.object({
 export type ApproveAuthorizationRequest = z.infer<typeof ApproveAuthorizationSchema>;
 
 export const DenyAuthorizationSchema = z.object({
-  tenantId: z.string().uuid(),
-  authorizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  authorizationId: z.string().guid(),
   payerRemarks: z.string().min(5),
   actorId: z.string(),
   actorRole: z.string(),
@@ -759,16 +759,16 @@ export const DenyAuthorizationSchema = z.object({
 export type DenyAuthorizationRequest = z.infer<typeof DenyAuthorizationSchema>;
 
 export const CreateClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
-  policyId: z.string().uuid(),
-  payerId: z.string().uuid(),
-  encounterId: z.string().uuid().optional(),
-  invoiceId: z.string().uuid().optional(),
-  authorizationId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid(),
+  policyId: z.string().guid(),
+  payerId: z.string().guid(),
+  encounterId: z.string().guid().optional(),
+  invoiceId: z.string().guid().optional(),
+  authorizationId: z.string().guid().optional(),
   claimType: ClaimTypeEnum.default('OUTPATIENT'),
   submissionMode: ClaimSubmissionModeEnum.default('EDI_ELECTRONIC'),
   primaryDiagnosisCode: z.string().optional(),
@@ -776,8 +776,8 @@ export const CreateClaimSchema = z.object({
   attendingDoctorName: z.string().optional(),
   items: z.array(
     z.object({
-      invoiceItemId: z.string().uuid().optional(),
-      chargeItemId: z.string().uuid().optional(),
+      invoiceItemId: z.string().guid().optional(),
+      chargeItemId: z.string().guid().optional(),
       serviceCode: z.string(),
       serviceDescription: z.string(),
       quantity: z.number().int().positive().default(1),
@@ -792,8 +792,8 @@ export const CreateClaimSchema = z.object({
 export type CreateClaimRequest = z.infer<typeof CreateClaimSchema>;
 
 export const ValidateClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   actorId: z.string(),
   actorRole: z.string(),
   justification: z.string().min(5)
@@ -801,8 +801,8 @@ export const ValidateClaimSchema = z.object({
 export type ValidateClaimRequest = z.infer<typeof ValidateClaimSchema>;
 
 export const SubmitClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   transmissionBatchId: z.string().optional(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -811,8 +811,8 @@ export const SubmitClaimSchema = z.object({
 export type SubmitClaimRequest = z.infer<typeof SubmitClaimSchema>;
 
 export const AcknowledgeClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   acknowledgementReference: z.string().min(2),
   payerAcknowledgement: z.string().optional(),
   actorId: z.string(),
@@ -822,8 +822,8 @@ export const AcknowledgeClaimSchema = z.object({
 export type AcknowledgeClaimRequest = z.infer<typeof AcknowledgeClaimSchema>;
 
 export const AdjudicateClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   adjudicationStatus: z.enum(['APPROVED', 'PARTIALLY_APPROVED', 'DENIED']),
   approvedAmount: z.number().nonnegative(),
   deniedAmount: z.number().nonnegative(),
@@ -833,7 +833,7 @@ export const AdjudicateClaimSchema = z.object({
   eobDocumentUrl: z.string().optional(),
   itemAdjudications: z.array(
     z.object({
-      itemId: z.string().uuid(),
+      itemId: z.string().guid(),
       approvedAmount: z.number().nonnegative(),
       deniedAmount: z.number().nonnegative(),
       patientResponsibility: z.number().nonnegative(),
@@ -849,9 +849,9 @@ export const AdjudicateClaimSchema = z.object({
 export type AdjudicateClaimRequest = z.infer<typeof AdjudicateClaimSchema>;
 
 export const RecordClaimDenialSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
-  claimItemId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
+  claimItemId: z.string().guid().optional(),
   denialCode: z.string().min(2),
   denialCategory: DenialCategoryEnum,
   denialReason: z.string().min(5),
@@ -865,9 +865,9 @@ export const RecordClaimDenialSchema = z.object({
 export type RecordClaimDenialRequest = z.infer<typeof RecordClaimDenialSchema>;
 
 export const CreateClaimAppealSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
-  denialId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
+  denialId: z.string().guid(),
   appealLevel: z.number().int().min(1).max(3).default(1),
   appealReason: z.string().min(10),
   supportingDocumentsSummary: z.string().optional(),
@@ -878,9 +878,9 @@ export const CreateClaimAppealSchema = z.object({
 export type CreateClaimAppealRequest = z.infer<typeof CreateClaimAppealSchema>;
 
 export const ResolveClaimAppealSchema = z.object({
-  tenantId: z.string().uuid(),
-  appealId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  appealId: z.string().guid(),
+  claimId: z.string().guid(),
   status: z.enum(['APPROVED', 'PARTIALLY_OVERTURNED', 'UPHELD_DENIED']),
   recoveredAmount: z.number().nonnegative().default(0),
   outcomeNotes: z.string().min(5),
@@ -891,12 +891,12 @@ export const ResolveClaimAppealSchema = z.object({
 export type ResolveClaimAppealRequest = z.infer<typeof ResolveClaimAppealSchema>;
 
 export const RecordSettlementSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  payerId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  payerId: z.string().guid(),
+  claimId: z.string().guid(),
   settlementReference: z.string().min(2),
   eftTransactionNumber: z.string().optional(),
   settlementAmount: z.number().positive(),
@@ -909,9 +909,9 @@ export const RecordSettlementSchema = z.object({
 export type RecordSettlementRequest = z.infer<typeof RecordSettlementSchema>;
 
 export const ReconcileSettlementSchema = z.object({
-  tenantId: z.string().uuid(),
-  settlementId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  settlementId: z.string().guid(),
+  claimId: z.string().guid(),
   expectedAmount: z.number().nonnegative(),
   receivedAmount: z.number().nonnegative(),
   reconciliationStatus: InsuranceReconciliationStatusEnum,
@@ -923,8 +923,8 @@ export const ReconcileSettlementSchema = z.object({
 export type ReconcileSettlementRequest = z.infer<typeof ReconcileSettlementSchema>;
 
 export const AmendClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   amendmentReason: z.string().min(5),
   updatedDiagnosisCode: z.string().optional(),
   updatedDiagnosisDescription: z.string().optional(),
@@ -944,8 +944,8 @@ export const AmendClaimSchema = z.object({
 export type AmendClaimRequest = z.infer<typeof AmendClaimSchema>;
 
 export const CancelClaimSchema = z.object({
-  tenantId: z.string().uuid(),
-  claimId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  claimId: z.string().guid(),
   reason: z.string().min(5),
   actorId: z.string(),
   actorRole: z.string(),

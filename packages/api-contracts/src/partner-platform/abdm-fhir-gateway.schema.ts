@@ -53,9 +53,9 @@ export type AbdmGatewayBridgeStatus = z.infer<typeof AbdmGatewayBridgeStatusEnum
 // ============================================================================
 
 export const AbhaAccountDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  patientId: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   abhaNumber: z.string(), // "91-4421-8890-1234"
@@ -72,8 +72,8 @@ export const AbhaAccountDtoSchema = z.object({
 export type AbhaAccountDto = z.infer<typeof AbhaAccountDtoSchema>;
 
 export const AbdmCareContextDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   abhaAddress: z.string(),
   patientMrn: z.string(),
   patientName: z.string(),
@@ -90,8 +90,8 @@ export const AbdmCareContextDtoSchema = z.object({
 export type AbdmCareContextDto = z.infer<typeof AbdmCareContextDtoSchema>;
 
 export const AbdmConsentArtefactDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   consentRequestId: z.string(),
   artefactId: z.string(),
   patientAbhaAddress: z.string(),
@@ -110,8 +110,8 @@ export const AbdmConsentArtefactDtoSchema = z.object({
 export type AbdmConsentArtefactDto = z.infer<typeof AbdmConsentArtefactDtoSchema>;
 
 export const FhirBundleRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   bundleId: z.string(),
   profileType: FhirBundleProfileEnum,
   patientAbhaAddress: z.string(),
@@ -129,7 +129,7 @@ export const FhirBundleRecordDtoSchema = z.object({
 export type FhirBundleRecordDto = z.infer<typeof FhirBundleRecordDtoSchema>;
 
 export const AbdmScanAndShareTokenDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   tokenNumber: z.string(), // "TKN-042"
   patientAbhaNumber: z.string(),
   patientAbhaAddress: z.string(),
@@ -160,8 +160,8 @@ export const AbdmGatewayOverviewMetricsDtoSchema = z.object({
 export type AbdmGatewayOverviewMetricsDto = z.infer<typeof AbdmGatewayOverviewMetricsDtoSchema>;
 
 export const AbdmAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -296,7 +296,7 @@ export type RevokeConsentRequest = z.infer<typeof RevokeConsentRequestSchema>;
 
 export const EncryptHealthPayloadRequestSchema = z.object({
   receiverPublicKeyPem: z.string(),
-  plainTextPayload: z.union([z.string(), z.record(z.unknown())])
+  plainTextPayload: z.union([z.string(), z.record(z.string(), z.unknown())])
 });
 export type EncryptHealthPayloadRequest = z.infer<typeof EncryptHealthPayloadRequestSchema>;
 

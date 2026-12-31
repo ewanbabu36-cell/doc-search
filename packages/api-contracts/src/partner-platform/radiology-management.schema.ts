@@ -317,7 +317,7 @@ export const RadiologyAuditTraceSchema = z.object({
   ipAddress: z.string(),
   integrityHash: z.string(),
   previousHash: z.string(),
-  newState: z.record(z.unknown()),
+  newState: z.record(z.string(), z.unknown()),
   timestamp: z.string()
 });
 export type RadiologyAuditTraceDto = z.infer<typeof RadiologyAuditTraceSchema>;

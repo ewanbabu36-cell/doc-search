@@ -123,6 +123,8 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
   const [isVerifyingPennyDrop, setIsVerifyingPennyDrop] = useState<boolean>(false);
   const [pennyDropSuccess, setPennyDropSuccess] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState<string | null>(null);
+  const [rejectTargetProofId, setRejectTargetProofId] = useState<string | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState<string>('');
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmAccNumber, setConfirmAccNumber] = useState<string>(DEFAULT_CONFIG.accountNumber);
@@ -256,20 +258,34 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
     }
   };
 
-  const handleVerifyPayment = async (proofId: string, decision: 'APPROVED' | 'REJECTED') => {
+  const handleVerifyPayment = async (proofId: string, decision: 'APPROVED' | 'REJECTED', explicitReason?: string) => {
+    if (decision === 'REJECTED' && explicitReason === undefined) {
+      setRejectTargetProofId(proofId);
+      setRejectReasonInput('');
+      return;
+    }
     setIsVerifying(proofId);
     try {
-      const reason = decision === 'REJECTED' ? prompt('Enter reason for rejection:') || 'Could not verify in bank statement' : undefined;
+      const reason =
+        decision === 'REJECTED'
+          ? (explicitReason?.trim() || 'Could not verify in bank statement')
+          : undefined;
+      const csrfMatch = typeof document !== 'undefined' ? document.cookie.match(/(?:^|;\s*)docsearch_csrf_token=([^;]+)/) : null;
+      const csrfToken = csrfMatch?.[1] ? decodeURIComponent(csrfMatch[1]) : null;
       const res = await fetch('/api/v1/commercial/hq/verify-payment', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(csrfToken ? { 'x-csrf-token': csrfToken } : {})
         },
         body: JSON.stringify({ proofId, decision, reason })
       });
       const json = await res.json();
       if (res.ok && json.success) {
+        setRejectTargetProofId(null);
+        setRejectReasonInput('');
         setSaveSuccess(decision === 'APPROVED' ? '✓ Payment verified! Partner subscription and license extended.' : 'Payment rejected.');
         setTimeout(() => setSaveSuccess(null), 6000);
         await loadData();
@@ -1041,6 +1057,81 @@ export const CompanyCorporateBankSettingsView: React.FC = () => {
           </Table>
         </TableContainer>
       </Card>
+
+      {rejectTargetProofId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reject-payment-modal-title"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '16px'
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--ds-color-surface, #ffffff)',
+              borderRadius: '12px',
+              maxWidth: '460px',
+              width: '100%',
+              padding: '24px',
+              boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)',
+              border: '1px solid var(--ds-color-border, #e2e8f0)'
+            }}
+          >
+            <h3 id="reject-payment-modal-title" style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 700 }}>
+              Reject Payment Proof
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: '0.85rem', color: 'var(--ds-color-text-secondary, #475569)' }}>
+              Enter a clear audit reason explaining why this UTR / payment proof could not be verified.
+            </p>
+            <textarea
+              value={rejectReasonInput}
+              onChange={(e) => setRejectReasonInput(e.target.value)}
+              placeholder="e.g., UTR not matched in HDFC corporate statement"
+              rows={3}
+              maxLength={500}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                border: '1px solid var(--ds-color-border, #cbd5e1)',
+                fontSize: '0.875rem',
+                marginBottom: '16px',
+                resize: 'vertical'
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={isVerifying === rejectTargetProofId}
+                onClick={() => {
+                  setRejectTargetProofId(null);
+                  setRejectReasonInput('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={isVerifying === rejectTargetProofId}
+                onClick={() => handleVerifyPayment(rejectTargetProofId, 'REJECTED', rejectReasonInput)}
+              >
+                {isVerifying === rejectTargetProofId ? 'Rejecting...' : 'Confirm Rejection'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

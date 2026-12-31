@@ -141,14 +141,14 @@ export const partnerReliabilityRoutes: FastifyPluginAsync = async (fastify) => {
     firmwareVersion: z.string().optional(),
     networkStatus: z.string().optional(),
     batteryLevel: z.number().optional(),
-    lastTelemetrySnapshot: z.record(z.any()).optional()
+    lastTelemetrySnapshot: z.record(z.string(), z.any()).optional()
   });
 
   fastify.post('/api/v1/partner/reliability/devices/heartbeat', async (request) => {
     const parseResult = DeviceHeartbeatSchema.safeParse(request.body);
     if (!parseResult.success) {
       throw new AppError({
-        message: 'Invalid device heartbeat payload: ' + parseResult.error.errors.map(e => e.message).join(', '),
+        message: 'Invalid device heartbeat payload: ' + parseResult.error.issues.map(e => e.message).join(', '),
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400
       });

@@ -441,7 +441,7 @@ export const EmergencyAuditTraceSchema = z.object({
   ipAddress: z.string(),
   integrityHash: z.string(),
   previousHash: z.string(),
-  newState: z.record(z.unknown()),
+  newState: z.record(z.string(), z.unknown()),
   timestamp: z.string()
 });
 export type EmergencyAuditTraceDto = z.infer<typeof EmergencyAuditTraceSchema>;

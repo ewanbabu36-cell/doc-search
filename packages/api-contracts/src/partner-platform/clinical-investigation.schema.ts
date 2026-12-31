@@ -109,11 +109,11 @@ export type InvestigationAuditOperationStatus = z.infer<typeof InvestigationAudi
 // ==========================================
 
 export const InvestigationCatalogDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   testCode: z.string().min(1),
   testName: z.string().min(1),
   shortName: z.string().optional(),
@@ -126,19 +126,19 @@ export const InvestigationCatalogDtoSchema = z.object({
   turnaroundTargetHours: z.number().int().min(1).default(24),
   sampleVolume: z.string().optional(),
   status: InvestigationCatalogStatusEnum.default('ACTIVE'),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InvestigationCatalogDto = z.infer<typeof InvestigationCatalogDtoSchema>;
 
 export const InvestigationPanelItemDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  panelId: z.string().uuid(),
-  investigationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  panelId: z.string().guid(),
+  investigationId: z.string().guid(),
   investigationCode: z.string().optional(),
   investigationName: z.string().optional(),
   displayOrder: z.number().int().default(0),
@@ -147,29 +147,29 @@ export const InvestigationPanelItemDtoSchema = z.object({
 export type InvestigationPanelItemDto = z.infer<typeof InvestigationPanelItemDtoSchema>;
 
 export const InvestigationPanelDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   panelCode: z.string().min(1),
   panelName: z.string().min(1),
   category: InvestigationCategoryEnum,
   description: z.string().optional(),
   status: z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE'),
   items: z.array(InvestigationPanelItemDtoSchema).default([]),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InvestigationPanelDto = z.infer<typeof InvestigationPanelDtoSchema>;
 
 export const InvestigationSpecimenDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  orderId: z.string().guid(),
+  patientId: z.string().guid(),
   accessionNumber: z.string().min(1),
   specimenType: InvestigationSpecimenTypeEnum,
   containerType: z.string().optional(),
@@ -190,12 +190,12 @@ export const InvestigationSpecimenDtoSchema = z.object({
 export type InvestigationSpecimenDto = z.infer<typeof InvestigationSpecimenDtoSchema>;
 
 export const InvestigationResultDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  specimenId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  orderId: z.string().guid(),
+  specimenId: z.string().guid().optional(),
   parameterCode: z.string().min(1),
   parameterName: z.string().min(1),
   resultValue: z.string().min(1),
@@ -221,13 +221,13 @@ export const InvestigationResultDtoSchema = z.object({
 export type InvestigationResultDto = z.infer<typeof InvestigationResultDtoSchema>;
 
 export const InvestigationResultAmendmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  resultId: z.string().uuid(),
-  reportId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  orderId: z.string().guid(),
+  resultId: z.string().guid(),
+  reportId: z.string().guid().optional(),
   amendmentNumber: z.number().int().default(1),
   previousValue: z.string().min(1),
   newValue: z.string().min(1),
@@ -241,12 +241,12 @@ export const InvestigationResultAmendmentDtoSchema = z.object({
 export type InvestigationResultAmendmentDto = z.infer<typeof InvestigationResultAmendmentDtoSchema>;
 
 export const InvestigationReportDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  orderId: z.string().guid(),
+  patientId: z.string().guid(),
   reportNumber: z.string().min(1),
   reportTitle: z.string().min(1),
   clinicalFindings: z.string().optional(),
@@ -260,38 +260,38 @@ export const InvestigationReportDtoSchema = z.object({
   reviewedByDoctorAt: z.string().datetime().optional(),
   reviewingDoctor: z.string().optional(),
   doctorReviewNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InvestigationReportDto = z.infer<typeof InvestigationReportDtoSchema>;
 
 export const InvestigationOrderDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
-  branchId: z.string().uuid().optional(),
+  branchId: z.string().guid().optional(),
   branchName: z.string().optional(),
   orderNumber: z.string().min(1),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string().min(1),
   patientMrn: z.string().min(1),
   patientDob: z.string().optional(),
   patientGender: z.string().optional(),
-  encounterId: z.string().uuid(),
+  encounterId: z.string().guid(),
   encounterNumber: z.string().min(1),
-  consultationId: z.string().uuid().optional(),
+  consultationId: z.string().guid().optional(),
   consultationNumber: z.string().optional(),
-  orderingDoctorId: z.string().uuid(),
+  orderingDoctorId: z.string().guid(),
   orderingDoctorName: z.string().min(1),
   orderingDoctorSpecialty: z.string().optional(),
-  investigationId: z.string().uuid(),
+  investigationId: z.string().guid(),
   investigationCode: z.string().min(1),
   investigationName: z.string().min(1),
   investigationCategory: InvestigationCategoryEnum,
-  panelId: z.string().uuid().optional(),
+  panelId: z.string().guid().optional(),
   panelName: z.string().optional(),
   priority: InvestigationPriorityEnum.default('ROUTINE'),
   clinicalIndication: z.string().min(1),
@@ -315,32 +315,32 @@ export const InvestigationOrderDtoSchema = z.object({
   cancelledAt: z.string().datetime().optional(),
   cancellationReason: z.string().optional(),
   cancelledBy: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InvestigationOrderDto = z.infer<typeof InvestigationOrderDtoSchema>;
 
 export const InvestigationAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  orderId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  orderId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   action: z.string().min(1),
   targetEntity: z.string().min(1),
   targetEntityId: z.string().min(1),
-  previousSnapshot: z.record(z.unknown()).optional(),
-  newSnapshot: z.record(z.unknown()).optional(),
+  previousSnapshot: z.record(z.string(), z.unknown()).optional(),
+  newSnapshot: z.record(z.string(), z.unknown()).optional(),
   justification: z.string().min(1),
   operationStatus: InvestigationAuditOperationStatusEnum.default('SUCCESS'),
   correlationId: z.string().min(1),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   occurredAt: z.string().datetime()
 });
 export type InvestigationAuditTraceDto = z.infer<typeof InvestigationAuditTraceDtoSchema>;
@@ -362,10 +362,10 @@ export type InvestigationOverviewDto = z.infer<typeof InvestigationOverviewDtoSc
 // ==========================================
 
 export const CreateInvestigationCatalogRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   testCode: z.string().min(1),
   testName: z.string().min(1),
   shortName: z.string().optional(),
@@ -384,8 +384,8 @@ export const CreateInvestigationCatalogRequestSchema = z.object({
 export type CreateInvestigationCatalogRequest = z.infer<typeof CreateInvestigationCatalogRequestSchema>;
 
 export const UpdateInvestigationCatalogRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  investigationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  investigationId: z.string().guid(),
   testName: z.string().min(1).optional(),
   shortName: z.string().optional(),
   category: InvestigationCategoryEnum.optional(),
@@ -404,14 +404,14 @@ export const UpdateInvestigationCatalogRequestSchema = z.object({
 export type UpdateInvestigationCatalogRequest = z.infer<typeof UpdateInvestigationCatalogRequestSchema>;
 
 export const CreateInvestigationPanelRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   panelCode: z.string().min(1),
   panelName: z.string().min(1),
   category: InvestigationCategoryEnum,
   description: z.string().optional(),
-  investigationIds: z.array(z.string().uuid()).min(1),
+  investigationIds: z.array(z.string().guid()).min(1),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   justification: z.string().min(1)
@@ -419,22 +419,22 @@ export const CreateInvestigationPanelRequestSchema = z.object({
 export type CreateInvestigationPanelRequest = z.infer<typeof CreateInvestigationPanelRequestSchema>;
 
 export const CreateInvestigationOrderRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid(),
   patientName: z.string().optional(),
   patientAge: z.string().optional(),
   patientGender: z.string().optional(),
   patientPhone: z.string().optional(),
   orderingDoctorName: z.string().optional(),
   referringDoctor: z.string().optional(),
-  encounterId: z.string().uuid(),
-  consultationId: z.string().uuid().optional(),
-  orderingDoctorId: z.string().uuid(),
-  investigationId: z.string().uuid(),
-  panelId: z.string().uuid().optional(),
+  encounterId: z.string().guid(),
+  consultationId: z.string().guid().optional(),
+  orderingDoctorId: z.string().guid(),
+  investigationId: z.string().guid(),
+  panelId: z.string().guid().optional(),
   priority: InvestigationPriorityEnum.default('ROUTINE'),
   clinicalIndication: z.string().min(1),
   diagnosisContext: z.string().optional(),
@@ -447,8 +447,8 @@ export const CreateInvestigationOrderRequestSchema = z.object({
 export type CreateInvestigationOrderRequest = z.infer<typeof CreateInvestigationOrderRequestSchema>;
 
 export const CancelInvestigationOrderRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   cancellationReason: z.string().min(1),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -457,8 +457,8 @@ export const CancelInvestigationOrderRequestSchema = z.object({
 export type CancelInvestigationOrderRequest = z.infer<typeof CancelInvestigationOrderRequestSchema>;
 
 export const AcknowledgeInvestigationOrderRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   justification: z.string().min(1)
@@ -466,8 +466,8 @@ export const AcknowledgeInvestigationOrderRequestSchema = z.object({
 export type AcknowledgeInvestigationOrderRequest = z.infer<typeof AcknowledgeInvestigationOrderRequestSchema>;
 
 export const CollectSpecimenRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   specimenType: InvestigationSpecimenTypeEnum,
   containerType: z.string().min(1),
   collectionSite: z.string().optional(),
@@ -479,9 +479,9 @@ export const CollectSpecimenRequestSchema = z.object({
 export type CollectSpecimenRequest = z.infer<typeof CollectSpecimenRequestSchema>;
 
 export const RejectSpecimenRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  specimenId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
+  specimenId: z.string().guid(),
   rejectionReason: z.string().min(1),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -507,9 +507,9 @@ export const ResultEntryItemSchema = z.object({
 export type ResultEntryItem = z.infer<typeof ResultEntryItemSchema>;
 
 export const EnterInvestigationResultRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  specimenId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
+  specimenId: z.string().guid().optional(),
   results: z.array(ResultEntryItemSchema).min(1),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -518,8 +518,8 @@ export const EnterInvestigationResultRequestSchema = z.object({
 export type EnterInvestigationResultRequest = z.infer<typeof EnterInvestigationResultRequestSchema>;
 
 export const VerifyInvestigationResultRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   verifyingPathologist: z.string().min(1),
   clinicalImpression: z.string().optional(),
   recommendations: z.string().optional(),
@@ -530,8 +530,8 @@ export const VerifyInvestigationResultRequestSchema = z.object({
 export type VerifyInvestigationResultRequest = z.infer<typeof VerifyInvestigationResultRequestSchema>;
 
 export const FinalizeInvestigationReportRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   reportTitle: z.string().min(1),
   clinicalFindings: z.string().optional(),
   impression: z.string().min(1),
@@ -545,8 +545,8 @@ export const FinalizeInvestigationReportRequestSchema = z.object({
 export type FinalizeInvestigationReportRequest = z.infer<typeof FinalizeInvestigationReportRequestSchema>;
 
 export const ReviewInvestigationResultRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
   reviewingDoctor: z.string().min(1),
   doctorReviewNotes: z.string().min(1),
   actorId: z.string().min(1),
@@ -556,9 +556,9 @@ export const ReviewInvestigationResultRequestSchema = z.object({
 export type ReviewInvestigationResultRequest = z.infer<typeof ReviewInvestigationResultRequestSchema>;
 
 export const AmendInvestigationResultRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid(),
-  resultId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid(),
+  resultId: z.string().guid(),
   newValue: z.string().min(1),
   newAbnormalFlag: InvestigationResultFlagEnum.optional(),
   amendmentReason: z.string().min(1),
@@ -569,13 +569,13 @@ export const AmendInvestigationResultRequestSchema = z.object({
 export type AmendInvestigationResultRequest = z.infer<typeof AmendInvestigationResultRequestSchema>;
 
 export const SearchInvestigationOrdersRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  encounterId: z.string().uuid().optional(),
-  orderingDoctorId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  encounterId: z.string().guid().optional(),
+  orderingDoctorId: z.string().guid().optional(),
   category: InvestigationCategoryEnum.optional(),
   status: InvestigationStatusEnum.optional(),
   priority: InvestigationPriorityEnum.optional(),
@@ -590,9 +590,9 @@ export const SearchInvestigationOrdersRequestSchema = z.object({
 export type SearchInvestigationOrdersRequest = z.infer<typeof SearchInvestigationOrdersRequestSchema>;
 
 export const QueryInvestigationAuditRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  orderId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  orderId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   actorId: z.string().optional(),
   action: z.string().optional(),
   pageIndex: z.number().int().min(0).default(0),

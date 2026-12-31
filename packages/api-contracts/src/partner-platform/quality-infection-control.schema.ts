@@ -103,8 +103,8 @@ export type BmwColorCategory = z.infer<typeof BmwColorCategoryEnum>;
 // ============================================================================
 
 export const QualityStandardDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   chapter: QualityAccreditationChapterEnum,
   standardCode: z.string(),
   standardTitle: z.string(),
@@ -118,8 +118,8 @@ export const QualityStandardDtoSchema = z.object({
 export type QualityStandardDto = z.infer<typeof QualityStandardDtoSchema>;
 
 export const HospitalIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   incidentNumber: z.string(),
   category: IncidentCategoryEnum,
   sacScore: SacScoreEnum,
@@ -145,10 +145,10 @@ export const HospitalIncidentDtoSchema = z.object({
 export type HospitalIncidentDto = z.infer<typeof HospitalIncidentDtoSchema>;
 
 export const IncidentRcaDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   rcaCode: z.string(),
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   incidentNumber: z.string(),
   leadInvestigator: z.string(),
   investigationTeam: z.array(z.string()),
@@ -173,10 +173,10 @@ export const IncidentRcaDtoSchema = z.object({
 export type IncidentRcaDto = z.infer<typeof IncidentRcaDtoSchema>;
 
 export const QualityCapaDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   capaCode: z.string(),
-  incidentId: z.string().uuid().nullable().optional(),
+  incidentId: z.string().guid().nullable().optional(),
   incidentNumber: z.string().nullable().optional(),
   title: z.string(),
   actionDescription: z.string(),
@@ -193,10 +193,10 @@ export const QualityCapaDtoSchema = z.object({
 export type QualityCapaDto = z.infer<typeof QualityCapaDtoSchema>;
 
 export const HaiSurveillanceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   surveillanceCode: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   departmentName: z.string(),
@@ -215,8 +215,8 @@ export const HaiSurveillanceDtoSchema = z.object({
 export type HaiSurveillanceDto = z.infer<typeof HaiSurveillanceDtoSchema>;
 
 export const HaiDeviceDaysDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   departmentName: z.string(),
   monthYear: z.string(),
   centralLineDays: z.number(),
@@ -235,8 +235,8 @@ export const HaiDeviceDaysDtoSchema = z.object({
 export type HaiDeviceDaysDto = z.infer<typeof HaiDeviceDaysDtoSchema>;
 
 export const PatientIsolationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   isolationCode: z.string(),
   patientMrn: z.string(),
   patientName: z.string(),
@@ -253,8 +253,8 @@ export const PatientIsolationDtoSchema = z.object({
 export type PatientIsolationDto = z.infer<typeof PatientIsolationDtoSchema>;
 
 export const HandHygieneAuditDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   auditCode: z.string(),
   auditDate: z.string(),
   departmentName: z.string(),
@@ -268,8 +268,8 @@ export const HandHygieneAuditDtoSchema = z.object({
 export type HandHygieneAuditDto = z.infer<typeof HandHygieneAuditDtoSchema>;
 
 export const EnvironmentalMicroSwabDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   sampleNumber: z.string(),
   sampleType: SwabSampleTypeEnum,
   locationDescription: z.string(), // e.g. "OT-1 Air Settle Plate", "RO Water Dialysis Port"
@@ -286,8 +286,8 @@ export const EnvironmentalMicroSwabDtoSchema = z.object({
 export type EnvironmentalMicroSwabDto = z.infer<typeof EnvironmentalMicroSwabDtoSchema>;
 
 export const NeedleStickOccupationalLogDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   incidentCode: z.string(),
   exposedStaffName: z.string(),
   staffRole: z.string(),
@@ -306,8 +306,8 @@ export const NeedleStickOccupationalLogDtoSchema = z.object({
 export type NeedleStickOccupationalLogDto = z.infer<typeof NeedleStickOccupationalLogDtoSchema>;
 
 export const BiomedicalWasteLogDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   logDate: z.string(),
   departmentName: z.string(),
   yellowBagWeightKg: z.number(),
@@ -338,8 +338,8 @@ export const QualityOverviewMetricsDtoSchema = z.object({
 export type QualityOverviewMetricsDto = z.infer<typeof QualityOverviewMetricsDtoSchema>;
 
 export const QualityAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -384,7 +384,7 @@ export const TriageIncidentRequestSchema = z.object({
 export type TriageIncidentRequest = z.infer<typeof TriageIncidentRequestSchema>;
 
 export const CreateIncidentRcaRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   leadInvestigator: z.string(),
   investigationTeam: z.array(z.string()),
   fiveWhysAnalysis: z.array(z.object({
@@ -405,7 +405,7 @@ export const CreateIncidentRcaRequestSchema = z.object({
 export type CreateIncidentRcaRequest = z.infer<typeof CreateIncidentRcaRequestSchema>;
 
 export const CreateQualityCapaRequestSchema = z.object({
-  incidentId: z.string().uuid().optional(),
+  incidentId: z.string().guid().optional(),
   title: z.string(),
   actionDescription: z.string(),
   actionType: z.enum(['CORRECTIVE', 'PREVENTIVE', 'SYSTEMIC_REDESIGN']),
@@ -422,7 +422,7 @@ export const VerifyQualityCapaRequestSchema = z.object({
 export type VerifyQualityCapaRequest = z.infer<typeof VerifyQualityCapaRequestSchema>;
 
 export const LogHaiCaseRequestSchema = z.object({
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   departmentName: z.string(),

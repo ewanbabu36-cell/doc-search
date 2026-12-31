@@ -862,7 +862,7 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send({
         success: false,
         error: 'MISSING_ACTION_TYPE',
-        details: parsedVaultReq.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+        details: parsedVaultReq.error.issues.map((e) => ({ field: e.path.join('.'), message: e.message }))
       });
     }
     const body = parsedVaultReq.data;

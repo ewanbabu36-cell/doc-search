@@ -60,7 +60,7 @@ async function recordCommercialAuditTrace(
 const APPROVED_DURATIONS = [1, 2, 3, 5] as const;
 
 const CalculateOrderSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   durationYears: z
     .number()
     .int()
@@ -74,8 +74,8 @@ const CalculateOrderSchema = z.object({
 });
 
 const CreateCheckoutOrderSchema = z.object({
-  partnerId: z.string().uuid(),
-  planId: z.string().uuid(),
+  partnerId: z.string().guid(),
+  planId: z.string().guid(),
   durationYears: z
     .number()
     .int()
@@ -126,7 +126,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
         message: 'Invalid calculate-order payload',
         code: ErrorCode.VALIDATION_ERROR,
         statusCode: 400,
-        details: parseResult.error.errors.map((e) => ({
+        details: parseResult.error.issues.map((e) => ({
           field: e.path.join('.'),
           message: e.message
         }))
@@ -174,7 +174,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
           message: 'Invalid create-checkout-order payload',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400,
-          details: parseResult.error.errors.map((e) => ({
+          details: parseResult.error.issues.map((e) => ({
             field: e.path.join('.'),
             message: e.message
           }))
@@ -732,7 +732,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
         storageQuotaGb: z.number().int().default(10),
         monthlyWhatsAppCredits: z.number().int().default(500),
         sacCode: z.string().default('998313'),
-        metadata: z.record(z.any()).optional().default({})
+        metadata: z.record(z.string(), z.any()).optional().default({})
       });
 
       const body = PlanCreateSchema.parse(request.body);
@@ -807,7 +807,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
         maxDoctors: z.number().int().optional(),
         maxBranches: z.number().int().optional(),
         status: z.enum(['ACTIVE', 'DRAFT', 'ARCHIVED']).optional(),
-        metadata: z.record(z.any()).optional()
+        metadata: z.record(z.string(), z.any()).optional()
       });
 
       const body = PlanUpdateSchema.parse(request.body);
@@ -906,7 +906,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireHqAdmin] },
     async (request, reply) => {
       const Schema = z.object({
-        partnerId: z.string().uuid(),
+        partnerId: z.string().guid(),
         additionalDays: z.number().int().min(1).max(60).default(7),
         reason: z.string().min(5)
       });
@@ -960,8 +960,8 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireHqAdmin] },
     async (request, reply) => {
       const Schema = z.object({
-        partnerId: z.string().uuid(),
-        planId: z.string().uuid(),
+        partnerId: z.string().guid(),
+        planId: z.string().guid(),
         durationYears: z.number().int().min(1).max(5).default(1),
         paymentMethod: z.enum(['NEFT', 'RTGS', 'CHEQUE', 'DIRECT_BANK_TRANSFER', 'CASH', 'UPI_OFFLINE']),
         transactionReference: z.string().min(3),
@@ -1088,7 +1088,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
         icon: z.string().optional().default('🏥'),
         defaultPlanCode: z.string().optional(),
         sortOrder: z.number().int().default(0),
-        metadata: z.record(z.any()).optional().default({})
+        metadata: z.record(z.string(), z.any()).optional().default({})
       });
 
       const body = Schema.parse(request.body);
@@ -1137,7 +1137,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
         defaultPlanCode: z.string().optional(),
         sortOrder: z.number().int().optional(),
         status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
-        metadata: z.record(z.any()).optional()
+        metadata: z.record(z.string(), z.any()).optional()
       });
 
       const body = Schema.parse(request.body);
@@ -1219,9 +1219,9 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireHqAdmin] },
     async (request, reply) => {
       const Schema = z.object({
-        partnerId: z.string().uuid(),
-        planId: z.string().uuid(),
-        priceVersionId: z.string().uuid().optional(),
+        partnerId: z.string().guid(),
+        planId: z.string().guid(),
+        priceVersionId: z.string().guid().optional(),
         overrideType: z.enum(['FIXED_PRICE', 'PERCENTAGE_DISCOUNT']).default('FIXED_PRICE'),
         overrideValue: z.number().int().min(1),
         validUntil: z.string().optional(),
@@ -1312,7 +1312,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireHqAdmin] },
     async (request, reply) => {
       const Schema = z.object({
-        planId: z.string().uuid(),
+        planId: z.string().guid(),
         versionNumber: z.string().min(1),
         annualBasePriceInr: z.number().positive(),
         gstRatePercent: z.number().nonnegative().optional(),
@@ -1332,8 +1332,8 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireHqAdmin] },
     async (request, reply) => {
       const Schema = z.object({
-        partnerId: z.string().uuid(),
-        planId: z.string().uuid(),
+        partnerId: z.string().guid(),
+        planId: z.string().guid(),
         durationYears: z.number().int().positive().optional().default(1)
       });
 
@@ -1482,8 +1482,8 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'FINANCE_MANAGER', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER')] },
     async (request, reply) => {
       const Schema = z.object({
-        partnerId: z.string().uuid(),
-        planId: z.string().uuid(),
+        partnerId: z.string().guid(),
+        planId: z.string().guid(),
         planName: z.string().optional(),
         planCode: z.string().optional(),
         durationYears: z.number().int().positive().optional().default(1),

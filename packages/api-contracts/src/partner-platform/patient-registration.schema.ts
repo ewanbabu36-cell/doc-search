@@ -125,25 +125,25 @@ export const IndianMobileSchema = z.string().regex(/^(\+91[\-\s]?)?[6-9]\d{9}$/,
 
 // DTO Schemas
 export const PatientContactDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   primaryMobile: IndianMobileSchema,
   alternateMobile: IndianMobileSchema.optional(),
   email: z.string().optional(),
   preferredContactMethod: ContactMethodEnum,
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientContactDto = z.infer<typeof PatientContactDtoSchema>;
 
 export const PatientAddressDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   addressType: AddressTypeEnum,
   addressLine1: z.string(),
   addressLine2: z.string().optional(),
@@ -152,69 +152,69 @@ export const PatientAddressDtoSchema = z.object({
   country: z.string(),
   postalCode: z.string(),
   isPrimary: z.boolean(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientAddressDto = z.infer<typeof PatientAddressDtoSchema>;
 
 export const EmergencyContactDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   contactName: z.string(),
   relationship: EmergencyRelationshipEnum,
   primaryPhone: z.string(),
   alternatePhone: z.string().optional(),
   address: z.string().optional(),
   isPrimary: z.boolean(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type EmergencyContactDto = z.infer<typeof EmergencyContactDtoSchema>;
 
 export const PatientIdentifierDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   identifierType: PatientIdentifierTypeEnum,
   identifierValue: z.string(),
   issuingAuthority: z.string().optional(),
   status: z.enum(['ACTIVE', 'REVOKED', 'EXPIRED', 'SUPERSEDED']),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientIdentifierDto = z.infer<typeof PatientIdentifierDtoSchema>;
 
 export const PatientConsentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   consentType: PatientConsentTypeEnum,
   consentStatus: PatientConsentStatusEnum,
   effectiveDate: z.string().datetime(),
   expiryDate: z.string().datetime().optional(),
   recordedBy: z.string(),
   auditReference: z.string().optional(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientConsentDto = z.infer<typeof PatientConsentDtoSchema>;
 
 export const PatientInsurancePolicyDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   payerName: z.string(),
   policyNumber: z.string(),
   memberId: z.string(),
@@ -224,21 +224,21 @@ export const PatientInsurancePolicyDtoSchema = z.object({
   eligibilityStatus: InsuranceEligibilityStatusEnum,
   coverageStartDate: z.string().datetime(),
   coverageEndDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientInsurancePolicyDto = z.infer<typeof PatientInsurancePolicyDtoSchema>;
 
 export const PatientDuplicateCandidateDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  sourcePatientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  sourcePatientId: z.string().guid(),
   sourcePatientName: z.string().optional(),
   sourceMrn: z.string().optional(),
-  matchedPatientId: z.string().uuid(),
+  matchedPatientId: z.string().guid(),
   matchedPatientName: z.string().optional(),
   matchedMrn: z.string().optional(),
   confidenceScore: z.number().min(0).max(100),
@@ -248,38 +248,38 @@ export const PatientDuplicateCandidateDtoSchema = z.object({
   reviewedBy: z.string().optional(),
   reviewNotes: z.string().optional(),
   reviewedAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type PatientDuplicateCandidateDto = z.infer<typeof PatientDuplicateCandidateDtoSchema>;
 
 export const PatientMergeEventDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  canonicalPatientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  canonicalPatientId: z.string().guid(),
   canonicalMrn: z.string().optional(),
-  mergedPatientId: z.string().uuid(),
+  mergedPatientId: z.string().guid(),
   mergedMrn: z.string().optional(),
   actorId: z.string(),
   actorRole: z.string(),
   mergeReason: z.string(),
-  mergedSnapshot: z.record(z.unknown()),
+  mergedSnapshot: z.record(z.string(), z.unknown()),
   correlationId: z.string(),
   mergedAt: z.string().datetime()
 });
 export type PatientMergeEventDto = z.infer<typeof PatientMergeEventDtoSchema>;
 
 export const PatientRegistrationAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   actorId: z.string(),
   actorRole: z.string(),
   action: z.string(),
@@ -288,18 +288,18 @@ export const PatientRegistrationAuditTraceDtoSchema = z.object({
   justification: z.string(),
   operationStatus: z.enum(['SUCCESS', 'FAILURE', 'DENIED']),
   correlationId: z.string(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   occurredAt: z.string().datetime()
 });
 export type PatientRegistrationAuditTraceDto = z.infer<typeof PatientRegistrationAuditTraceDtoSchema>;
 
 export const PatientDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
-  branchId: z.string().uuid(),
+  branchId: z.string().guid(),
   branchName: z.string().optional(),
   mrn: z.string(),
   patientCode: z.string(),
@@ -317,14 +317,14 @@ export const PatientDtoSchema = z.object({
   occupation: z.string().optional(),
   status: PatientStatusEnum,
   registrationSource: RegistrationSourceEnum,
-  mergedIntoPatientId: z.string().uuid().optional(),
+  mergedIntoPatientId: z.string().guid().optional(),
   primaryContact: PatientContactDtoSchema.optional(),
   primaryAddress: PatientAddressDtoSchema.optional(),
   emergencyContacts: z.array(EmergencyContactDtoSchema).default([]),
   identifiers: z.array(PatientIdentifierDtoSchema).default([]),
   consents: z.array(PatientConsentDtoSchema).default([]),
   insurancePolicies: z.array(PatientInsurancePolicyDtoSchema).default([]),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
@@ -353,10 +353,10 @@ export type PatientDuplicateCheckResultDto = z.infer<typeof PatientDuplicateChec
 export const CreatePatientSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   firstName: z.string().min(1),
   middleName: z.string().optional(),
   lastName: z.string().min(1),
@@ -393,10 +393,10 @@ export type CreatePatientRequest = z.infer<typeof CreatePatientSchema>;
 export const UpdatePatientSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   firstName: z.string().min(1).optional(),
   middleName: z.string().optional(),
   lastName: z.string().min(1).optional(),
@@ -416,10 +416,10 @@ export type UpdatePatientRequest = z.infer<typeof UpdatePatientSchema>;
 export const AddPatientIdentifierSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   identifierType: PatientIdentifierTypeEnum,
   identifierValue: z.string().min(1),
   issuingAuthority: z.string().optional(),
@@ -430,9 +430,9 @@ export type AddPatientIdentifierRequest = z.infer<typeof AddPatientIdentifierSch
 export const UpdatePatientContactSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   primaryMobile: IndianMobileSchema,
   alternateMobile: IndianMobileSchema.optional(),
   email: z.string().email().optional(),
@@ -444,9 +444,9 @@ export type UpdatePatientContactRequest = z.infer<typeof UpdatePatientContactSch
 export const UpdatePatientAddressSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   addressType: AddressTypeEnum.default('RESIDENTIAL'),
   addressLine1: z.string().optional().default(''),
   addressLine2: z.string().optional().default(''),
@@ -461,9 +461,9 @@ export type UpdatePatientAddressRequest = z.infer<typeof UpdatePatientAddressSch
 export const AddEmergencyContactSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  patientId: z.string().guid(),
   contactName: z.string().min(1),
   relationship: EmergencyRelationshipEnum,
   primaryPhone: IndianMobileSchema,
@@ -477,10 +477,10 @@ export type AddEmergencyContactRequest = z.infer<typeof AddEmergencyContactSchem
 export const AddPatientConsentSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   consentType: PatientConsentTypeEnum,
   consentStatus: PatientConsentStatusEnum.default('GRANTED'),
   expiryDate: z.string().datetime().optional(),
@@ -492,10 +492,10 @@ export type AddPatientConsentRequest = z.infer<typeof AddPatientConsentSchema>;
 export const AddPatientInsuranceSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  patientId: z.string().guid(),
   payerName: z.string().min(2),
   policyNumber: z.string().min(2),
   memberId: z.string().min(2),
@@ -509,10 +509,10 @@ export const AddPatientInsuranceSchema = z.object({
 export type AddPatientInsuranceRequest = z.infer<typeof AddPatientInsuranceSchema>;
 
 export const SearchPatientSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
   query: z.string().optional(), // MRN, patientCode, name, phone, email, identifier
   mrn: z.string().optional(),
   name: z.string().optional(),
@@ -542,8 +542,8 @@ export type SearchPatientRequest = {
 };
 
 export const CheckDuplicatePatientSchema = z.object({
-  tenantId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  organizationId: z.string().guid(),
   firstName: z.string(),
   lastName: z.string(),
   dateOfBirth: z.string(),
@@ -556,8 +556,8 @@ export type CheckDuplicatePatientRequest = z.infer<typeof CheckDuplicatePatientS
 export const ReviewDuplicatePatientSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  candidateId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  candidateId: z.string().guid(),
   reviewStatus: DuplicateReviewStatusEnum,
   reviewNotes: z.string().min(3),
   reason: z.string().min(3)
@@ -567,13 +567,13 @@ export type ReviewDuplicatePatientRequest = z.infer<typeof ReviewDuplicatePatien
 export const MergePatientSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  canonicalPatientId: z.string().uuid(),
-  mergedPatientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  canonicalPatientId: z.string().guid(),
+  mergedPatientId: z.string().guid(),
   mergeReason: z.string().min(3),
-  candidateId: z.string().uuid().optional()
+  candidateId: z.string().guid().optional()
 });
 export type MergePatientRequest = {
   actorId: string;
@@ -589,10 +589,10 @@ export type MergePatientRequest = {
 
 
 export const QueryPatientAuditSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   pageIndex: z.number().int().min(0).default(0),
   pageSize: z.number().int().min(1).max(100).default(50)
 });

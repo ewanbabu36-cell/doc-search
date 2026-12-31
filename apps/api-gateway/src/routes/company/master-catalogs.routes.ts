@@ -415,7 +415,7 @@ export const masterCatalogsRoutes: FastifyPluginAsync = async (fastify) => {
     route: z.string().default('ORAL'),
     controlledMedication: z.boolean().default(false),
     prescriptionRequired: z.boolean().default(true),
-    metadata: z.record(z.any()).default({})
+    metadata: z.record(z.string(), z.any()).default({})
   });
 
   fastify.post('/api/v1/company/masters/medications', async (request, reply) => {
@@ -527,7 +527,7 @@ export const masterCatalogsRoutes: FastifyPluginAsync = async (fastify) => {
     clinicalDescription: z.string().optional(),
     fastingRequired: z.boolean().default(false),
     turnaroundTargetHours: z.number().default(24),
-    metadata: z.record(z.any()).default({})
+    metadata: z.record(z.string(), z.any()).default({})
   });
 
   fastify.post('/api/v1/company/masters/investigations', async (request, reply) => {
@@ -611,7 +611,7 @@ export const masterCatalogsRoutes: FastifyPluginAsync = async (fastify) => {
     contactPerson: z.string().optional(),
     contactEmail: z.string().optional(),
     contactPhone: z.string().optional(),
-    metadata: z.record(z.any()).default({})
+    metadata: z.record(z.string(), z.any()).default({})
   });
 
   fastify.post('/api/v1/company/masters/insurance-payers', async (request, reply) => {
@@ -692,7 +692,7 @@ export const masterCatalogsRoutes: FastifyPluginAsync = async (fastify) => {
     category: z.string().default('DAYCARE'),
     defaultDurationMinutes: z.number().default(15),
     baseProcedureCharge: z.number().or(z.string()).default('150.00'),
-    metadata: z.record(z.any()).default({})
+    metadata: z.record(z.string(), z.any()).default({})
   });
 
   fastify.post('/api/v1/company/masters/daycare-procedures', async (request, reply) => {

@@ -50,8 +50,8 @@ const UpdateLocationBodySchema = z.object({
 const CreateDepartmentBodySchema = z.object({
   departmentCode: z.string().min(2).max(100),
   departmentName: z.string().min(2).max(255),
-  locationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
+  locationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
   costCenterCode: z.string().max(100).optional(),
   departmentHeadId: z.string().max(100).optional()
 });
@@ -66,8 +66,8 @@ const CreateServiceBodySchema = z.object({
   serviceCode: z.string().min(2).max(100),
   serviceName: z.string().min(2).max(255),
   category: z.string().min(2).max(100),
-  departmentId: z.string().uuid(),
-  locationId: z.string().uuid(),
+  departmentId: z.string().guid(),
+  locationId: z.string().guid(),
   baseTariffInr: z.number().min(0).optional(),
   turnaroundMinutes: z.number().int().min(1).optional(),
   isActive: z.boolean().optional()

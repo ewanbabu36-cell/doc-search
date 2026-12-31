@@ -1,6 +1,6 @@
 import { type FastifyRequest, type FastifyReply } from 'fastify';
 import crypto from 'node:crypto';
-import { getDatabase } from '@docsearch/database';
+import { getDatabase, sql } from '@docsearch/database';
 import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 
 const logger = createLogger('financial-idempotency');
@@ -108,19 +108,23 @@ export function getIdempotentResponse(
     if (!db) return null;
 
     try {
-      const querySql = `
-        SELECT "status", "status_code", "response_body", "response_headers", "request_hash", "expires_at", "created_at"
-        FROM "core"."idempotency_records"
-        WHERE "tenant_id" = '${dbTenantId}' AND "idempotency_key" = '${(key || '').replace(/'/g, "''")}'
-        LIMIT 1;
-      `;
-
       let rows: any[] = [];
       if (typeof db.execute === 'function') {
-        const res = await db.execute(querySql);
+        const res = await db.execute(sql`
+          SELECT "status", "status_code", "response_body", "response_headers", "request_hash", "expires_at", "created_at"
+          FROM "core"."idempotency_records"
+          WHERE "tenant_id" = ${dbTenantId} AND "idempotency_key" = ${key || ''}
+          LIMIT 1
+        `);
         rows = Array.isArray(res) ? res : (res?.rows || []);
       } else if (typeof db.query === 'function') {
-        const res = await db.query(querySql);
+        const res = await db.query(
+          `SELECT "status", "status_code", "response_body", "response_headers", "request_hash", "expires_at", "created_at"
+           FROM "core"."idempotency_records"
+           WHERE "tenant_id" = $1 AND "idempotency_key" = $2
+           LIMIT 1`,
+          [dbTenantId, key || '']
+        );
         rows = Array.isArray(res) ? res : (res?.rows || []);
       }
 
@@ -178,52 +182,71 @@ export async function claimInFlightIdempotency(
 ): Promise<{ claimed: boolean; existingRecord?: any }> {
   const db: any = getDatabase();
   const id = crypto.randomUUID();
-  const safeKey = key.replace(/'/g, "''");
-  const safeMethod = method.replace(/'/g, "''");
-  const safeRoute = routePath.replace(/'/g, "''");
-  const safeUser = (userId || '').replace(/'/g, "''");
+  const safeUser = userId || '';
 
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
   const dbTenantId = isUuid ? tenantId : '00000000-0000-4000-8000-000000000000';
+
+  const reclaimStaleLease = async (): Promise<boolean> => {
+    try {
+      if (typeof db.execute === 'function') {
+        await db.execute(sql`
+          UPDATE "core"."idempotency_records"
+          SET "id" = ${id}, "request_hash" = ${requestHash}, "user_id" = ${safeUser}, "method" = ${method},
+              "route_path" = ${routePath}, "status" = 'IN_FLIGHT', "created_at" = now(), "expires_at" = now() + interval '10 minutes'
+          WHERE "tenant_id" = ${dbTenantId} AND "idempotency_key" = ${key} AND "status" = 'IN_FLIGHT'
+        `);
+        return true;
+      } else if (typeof db.query === 'function') {
+        await db.query(
+          `UPDATE "core"."idempotency_records"
+           SET "id" = $1, "request_hash" = $2, "user_id" = $3, "method" = $4,
+               "route_path" = $5, "status" = 'IN_FLIGHT', "created_at" = now(), "expires_at" = now() + interval '10 minutes'
+           WHERE "tenant_id" = $6 AND "idempotency_key" = $7 AND "status" = 'IN_FLIGHT'`,
+          [id, requestHash, safeUser, method, routePath, dbTenantId, key]
+        );
+        return true;
+      }
+      return false;
+    } catch (reclaimErr) {
+      logger.warn('Failed to reclaim stale in-flight idempotency lease', { error: String(reclaimErr) });
+      return false;
+    }
+  };
 
   // Check if record already exists in L1 memory cache or DB
   const preCheck = await getIdempotentResponse(tenantId, key);
   if (preCheck) {
     if (preCheck.isStale && db) {
-      // Reclaim stale in-flight lease
-      const updateSql = `
-        UPDATE "core"."idempotency_records"
-        SET "id" = '${id}', "request_hash" = '${requestHash}', "user_id" = '${safeUser}', "method" = '${safeMethod}',
-            "route_path" = '${safeRoute}', "status" = 'IN_FLIGHT', "created_at" = now(), "expires_at" = now() + interval '10 minutes'
-        WHERE "tenant_id" = '${dbTenantId}' AND "idempotency_key" = '${safeKey}' AND "status" = 'IN_FLIGHT';
-      `;
-      try {
-        if (typeof db.execute === 'function') await db.execute(updateSql);
-        else if (typeof db.query === 'function') await db.query(updateSql);
-        return { claimed: true };
-      } catch {}
+      if (await reclaimStaleLease()) return { claimed: true };
     }
     return { claimed: false, existingRecord: preCheck };
   }
 
   if (!db) return { claimed: true };
 
-  const insertSql = `
-    INSERT INTO "core"."idempotency_records" (
-      "id", "tenant_id", "user_id", "idempotency_key", "request_hash", "method", "route_path", "status", "created_at", "expires_at"
-    ) VALUES (
-      '${id}', '${dbTenantId}', '${safeUser}', '${safeKey}', '${requestHash}', '${safeMethod}', '${safeRoute}', 'IN_FLIGHT', now(), now() + interval '10 minutes'
-    )
-    RETURNING "id";
-  `;
-
   try {
     let rows: any[] = [];
     if (typeof db.execute === 'function') {
-      const res = await db.execute(insertSql);
+      const res = await db.execute(sql`
+        INSERT INTO "core"."idempotency_records" (
+          "id", "tenant_id", "user_id", "idempotency_key", "request_hash", "method", "route_path", "status", "created_at", "expires_at"
+        ) VALUES (
+          ${id}, ${dbTenantId}, ${safeUser}, ${key}, ${requestHash}, ${method}, ${routePath}, 'IN_FLIGHT', now(), now() + interval '10 minutes'
+        )
+        RETURNING "id"
+      `);
       rows = Array.isArray(res) ? res : (res?.rows || []);
     } else if (typeof db.query === 'function') {
-      const res = await db.query(insertSql);
+      const res = await db.query(
+        `INSERT INTO "core"."idempotency_records" (
+          "id", "tenant_id", "user_id", "idempotency_key", "request_hash", "method", "route_path", "status", "created_at", "expires_at"
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, 'IN_FLIGHT', now(), now() + interval '10 minutes'
+        )
+        RETURNING "id"`,
+        [id, dbTenantId, safeUser, key, requestHash, method, routePath]
+      );
       rows = Array.isArray(res) ? res : (res?.rows || []);
     }
 
@@ -239,18 +262,7 @@ export async function claimInFlightIdempotency(
     if (isConflict) {
       const existing = await getIdempotentResponse(tenantId, key);
       if (existing && existing.isStale) {
-        // Reclaim stale in-flight lease
-        const updateSql = `
-          UPDATE "core"."idempotency_records"
-          SET "id" = '${id}', "request_hash" = '${requestHash}', "user_id" = '${safeUser}', "method" = '${safeMethod}',
-              "route_path" = '${safeRoute}', "status" = 'IN_FLIGHT', "created_at" = now(), "expires_at" = now() + interval '10 minutes'
-          WHERE "tenant_id" = '${dbTenantId}' AND "idempotency_key" = '${safeKey}' AND "status" = 'IN_FLIGHT';
-        `;
-        try {
-          if (typeof db.execute === 'function') await db.execute(updateSql);
-          else if (typeof db.query === 'function') await db.query(updateSql);
-          return { claimed: true };
-        } catch {}
+        if (await reclaimStaleLease()) return { claimed: true };
       }
       return { claimed: false, existingRecord: existing };
     }
@@ -307,25 +319,30 @@ export async function saveIdempotentResponse(
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
   const dbTenantId = isUuid ? tenantId : '00000000-0000-4000-8000-000000000000';
 
-  const safeKey = (key || '').replace(/'/g, "''");
-  const safePayload = payload.replace(/'/g, "''");
-  const headersJson = JSON.stringify({ 'content-type': record.contentType || 'application/json' }).replace(/'/g, "''");
-
-  const updateSql = `
-    UPDATE "core"."idempotency_records"
-    SET "status" = 'COMPLETED',
-        "status_code" = ${statusCode},
-        "response_body" = '${safePayload}',
-        "response_headers" = '${headersJson}'::jsonb,
-        "expires_at" = now() + interval '10 minutes'
-    WHERE "tenant_id" = '${dbTenantId}' AND "idempotency_key" = '${safeKey}';
-  `;
+  const headersJson = JSON.stringify({ 'content-type': record.contentType || 'application/json' });
 
   try {
     if (typeof db.execute === 'function') {
-      await db.execute(updateSql);
+      await db.execute(sql`
+        UPDATE "core"."idempotency_records"
+        SET "status" = 'COMPLETED',
+            "status_code" = ${statusCode},
+            "response_body" = ${payload},
+            "response_headers" = ${headersJson}::jsonb,
+            "expires_at" = now() + interval '10 minutes'
+        WHERE "tenant_id" = ${dbTenantId} AND "idempotency_key" = ${key || ''}
+      `);
     } else if (typeof db.query === 'function') {
-      await db.query(updateSql);
+      await db.query(
+        `UPDATE "core"."idempotency_records"
+         SET "status" = 'COMPLETED',
+             "status_code" = $1,
+             "response_body" = $2,
+             "response_headers" = $3::jsonb,
+             "expires_at" = now() + interval '10 minutes'
+         WHERE "tenant_id" = $4 AND "idempotency_key" = $5`,
+        [statusCode, payload, headersJson, dbTenantId, key || '']
+      );
     }
   } catch (err) {
     logger.warn('Failed to commit completed response to PostgreSQL idempotency store', { error: String(err) });
@@ -362,16 +379,22 @@ export async function failIdempotentRequest(arg1: string, arg2?: string): Promis
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
   const dbTenantId = isUuid ? tenantId : '00000000-0000-4000-8000-000000000000';
 
-  const safeKey = (key || '').replace(/'/g, "''");
-  const deleteSql = `
-    DELETE FROM "core"."idempotency_records"
-    WHERE "tenant_id" = '${dbTenantId}' AND "idempotency_key" = '${safeKey}' AND "status" = 'IN_FLIGHT';
-  `;
-
   try {
-    if (typeof db.execute === 'function') await db.execute(deleteSql);
-    else if (typeof db.query === 'function') await db.query(deleteSql);
-  } catch {}
+    if (typeof db.execute === 'function') {
+      await db.execute(sql`
+        DELETE FROM "core"."idempotency_records"
+        WHERE "tenant_id" = ${dbTenantId} AND "idempotency_key" = ${key || ''} AND "status" = 'IN_FLIGHT'
+      `);
+    } else if (typeof db.query === 'function') {
+      await db.query(
+        `DELETE FROM "core"."idempotency_records"
+         WHERE "tenant_id" = $1 AND "idempotency_key" = $2 AND "status" = 'IN_FLIGHT'`,
+        [dbTenantId, key || '']
+      );
+    }
+  } catch (delErr) {
+    logger.warn('Failed to clear in-flight idempotency lease', { error: String(delErr) });
+  }
 }
 
 export function clearIdempotencyStore(): void {

@@ -1257,4 +1257,76 @@ describe('Post-Remediation Security Hardening Verification Suite', () => {
       assert.ok(src.includes('/api/v1/auth/mfa/verify-login'), `${name} must handle MFA login verification step`);
     }
   });
+
+  test('20. [WORLD-STD] Redis rate-limit wiring, webhook Zod/quotas, parameterized idempotency, REQUIRE_ADMIN_MFA, minimal health & CI supply chain verified', async () => {
+    const securitySrc = fs.readFileSync(path.join(REPO_ROOT, 'apps/api-gateway/src/plugins/security.ts'), 'utf8');
+    assert.ok(securitySrc.includes("nameSpace: 'docsearch:rl:'"), 'Rate limiter must support Redis namespace');
+    assert.ok(securitySrc.includes('skipOnError: true'), 'Rate limiter must fail-open on transient Redis errors');
+    assert.ok(securitySrc.includes('webhook:${request.ip}'), 'Webhooks must use a dedicated rate-limit bucket');
+
+    const idempSrc = fs.readFileSync(path.join(REPO_ROOT, 'apps/api-gateway/src/plugins/idempotency.ts'), 'utf8');
+    assert.equal(idempSrc.includes(".replace(/'/g, \"''\")"), false, 'idempotency.ts must not use manual SQL quote escaping');
+
+    const bankViewSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'apps/company-platform/src/components/billing/CompanyCorporateBankSettingsView.tsx'),
+      'utf8'
+    );
+    assert.equal(/\bprompt\(/.test(bankViewSrc), false, 'CompanyCorporateBankSettingsView must not use native browser prompt()');
+    assert.ok(bankViewSrc.includes('x-csrf-token'), 'CompanyCorporateBankSettingsView must send x-csrf-token on mutations');
+
+    const deployWorkflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/deploy.yml'), 'utf8');
+    assert.ok(deployWorkflow.includes('BACKUP_ENCRYPTION_KEY'), 'deploy.yml must fail closed without BACKUP_ENCRYPTION_KEY');
+
+    const dockerWorkflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/docker-publish.yml'), 'utf8');
+    assert.ok(dockerWorkflow.includes('aquasecurity/trivy-action@v0.36.0'), 'Trivy action must be pinned to verified v0.36.0 tag');
+    assert.equal(dockerWorkflow.includes('trivy-action@master'), false, 'Trivy action must not float on @master');
+
+    const deployScript = fs.readFileSync(path.join(REPO_ROOT, 'deploy/deploy-production.sh'), 'utf8');
+    assert.equal(deployScript.includes('curl -fsSL https://get.docker.com'), false, 'deploy-production.sh must not pipe remote scripts to sh');
+
+    // Public reliability health must not leak internal DB/queue metadata to unauthenticated callers
+    const pubHealth = await app.inject({ method: 'GET', url: '/api/v1/hq/reliability/health' });
+    assert.equal(pubHealth.statusCode, 200);
+    const pubHealthBody = JSON.parse(pubHealth.payload);
+    assert.equal('database' in pubHealthBody, false, 'Unauthenticated health check must not expose database telemetry');
+    assert.equal('queues' in pubHealthBody, false, 'Unauthenticated health check must not expose queue telemetry');
+
+    // REQUIRE_ADMIN_MFA=true blocks privileged admin without TOTP on protected routes, but still allows /api/v1/auth/mfa/*
+    const prevRequireMfa = process.env['REQUIRE_ADMIN_MFA'];
+    try {
+      process.env['REQUIRE_ADMIN_MFA'] = 'true';
+      const unenrolledAdminJwt = makeJwt({
+        sub: crypto.randomUUID(),
+        roles: ['SUPER_ADMIN'],
+        isSuperAdmin: true,
+        tenantId: '00000000-0000-4000-8000-000000000000',
+        permissions: ['*']
+      });
+      const blockedAdmin = await app.inject({
+        method: 'GET',
+        url: '/api/v1/company/admin/internal-employees',
+        headers: { authorization: `Bearer ${unenrolledAdminJwt}` }
+      });
+      assert.equal(blockedAdmin.statusCode, 403);
+      assert.ok(blockedAdmin.payload.includes('MFA_ENROLLMENT_REQUIRED'));
+
+      const mfaStatusAllowed = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/mfa/status',
+        headers: { authorization: `Bearer ${unenrolledAdminJwt}` }
+      });
+      assert.equal(mfaStatusAllowed.statusCode, 200);
+    } finally {
+      if (prevRequireMfa === undefined) delete process.env['REQUIRE_ADMIN_MFA'];
+      else process.env['REQUIRE_ADMIN_MFA'] = prevRequireMfa;
+    }
+
+    // Correlation x-request-id echoed on response
+    const corrRes = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { 'x-request-id': 'req-world-std-001' }
+    });
+    assert.equal(corrRes.headers['x-request-id'], 'req-world-std-001');
+  });
 });

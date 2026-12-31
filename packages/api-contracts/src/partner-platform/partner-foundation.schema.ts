@@ -60,27 +60,27 @@ export type OperationalAuditOperationStatus = z.infer<typeof OperationalAuditOpe
  */
 
 export const OperationalPartnerDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   partnerCode: z.string().min(1),
   legalBusinessName: z.string().min(1),
   partnerType: OperationalPartnerTypeEnum,
   contactEmail: z.string().email(),
   contactPhone: z.string().optional(),
   status: OperationalPartnerLifecycleStatusEnum,
-  onboardingMetadata: z.record(z.unknown()).default({}),
+  onboardingMetadata: z.record(z.string(), z.unknown()).default({}),
   contractReference: z.string().optional(),
   subscriptionReference: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OperationalPartnerDto = z.infer<typeof OperationalPartnerDtoSchema>;
 
 export const OperationalOrganizationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
   partnerName: z.string().optional(),
   organizationCode: z.string().min(1),
   organizationName: z.string().min(1),
@@ -90,17 +90,17 @@ export const OperationalOrganizationDtoSchema = z.object({
   contactPhone: z.string().optional(),
   status: OrganizationStatusEnum,
   facilityCount: z.number().int().nonnegative().default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OperationalOrganizationDto = z.infer<typeof OperationalOrganizationDtoSchema>;
 
 export const OperationalFacilityDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
   facilityCode: z.string().min(1),
   facilityName: z.string().min(1),
@@ -113,36 +113,36 @@ export const OperationalFacilityDtoSchema = z.object({
   contactEmail: z.string().email(),
   contactPhone: z.string().min(1),
   status: FacilityOperationalStatusEnum,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OperationalFacilityDto = z.infer<typeof OperationalFacilityDtoSchema>;
 
 export const OperationalSubscriptionDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
   planReference: z.string().min(1),
   enabledModules: z.array(z.string()).default([]),
   entitlementStatus: OperationalEntitlementStatusEnum,
   effectiveDate: z.string().datetime(),
   expiryDate: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type OperationalSubscriptionDto = z.infer<typeof OperationalSubscriptionDtoSchema>;
 
 export const OperationalAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   action: z.string().min(1),
@@ -151,19 +151,19 @@ export const OperationalAuditTraceDtoSchema = z.object({
   justification: z.string().min(1),
   operationStatus: OperationalAuditOperationStatusEnum,
   correlationId: z.string().min(1),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   occurredAt: z.string().datetime()
 });
 export type OperationalAuditTraceDto = z.infer<typeof OperationalAuditTraceDtoSchema>;
 
 export const PanelContextDtoSchema = z.object({
-  activeTenantId: z.string().uuid(),
+  activeTenantId: z.string().guid(),
   activeTenantName: z.string(),
-  activePartnerId: z.string().uuid(),
+  activePartnerId: z.string().guid(),
   activePartnerName: z.string(),
-  activeOrganizationId: z.string().uuid().optional(),
+  activeOrganizationId: z.string().guid().optional(),
   activeOrganizationName: z.string().optional(),
-  activeFacilityId: z.string().uuid().optional(),
+  activeFacilityId: z.string().guid().optional(),
   activeFacilityName: z.string().optional(),
   userRole: z.string(),
   userEmail: z.string().email()
@@ -190,7 +190,7 @@ export type PartnerFoundationOverviewDto = z.infer<typeof PartnerFoundationOverv
 export const CreateOperationalPartnerRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
+  tenantId: z.string().guid(),
   partnerCode: z.string().min(2),
   legalBusinessName: z.string().min(2),
   partnerType: OperationalPartnerTypeEnum,
@@ -205,8 +205,8 @@ export type CreateOperationalPartnerRequest = z.infer<typeof CreateOperationalPa
 export const UpdateOperationalPartnerRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
   status: OperationalPartnerLifecycleStatusEnum.optional(),
   contactEmail: z.string().email().optional(),
   contactPhone: z.string().optional(),
@@ -219,8 +219,8 @@ export type UpdateOperationalPartnerRequest = z.infer<typeof UpdateOperationalPa
 export const CreateOperationalOrganizationRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
   organizationCode: z.string().min(2),
   organizationName: z.string().min(2),
   organizationType: OrganizationTypeEnum,
@@ -234,9 +234,9 @@ export type CreateOperationalOrganizationRequest = z.infer<typeof CreateOperatio
 export const UpdateOperationalOrganizationRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
   status: OrganizationStatusEnum.optional(),
   contactEmail: z.string().email().optional(),
@@ -248,9 +248,9 @@ export type UpdateOperationalOrganizationRequest = z.infer<typeof UpdateOperatio
 export const CreateOperationalFacilityRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   facilityCode: z.string().min(2),
   facilityName: z.string().min(2),
   facilityType: FacilityTypeEnum,
@@ -268,10 +268,10 @@ export type CreateOperationalFacilityRequest = z.infer<typeof CreateOperationalF
 export const UpdateOperationalFacilityRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  facilityId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  facilityId: z.string().guid(),
   status: FacilityOperationalStatusEnum.optional(),
   contactEmail: z.string().email().optional(),
   contactPhone: z.string().optional(),
@@ -282,9 +282,9 @@ export type UpdateOperationalFacilityRequest = z.infer<typeof UpdateOperationalF
 export const UpdateOperationalSubscriptionRequestSchema = z.object({
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   planReference: z.string().min(1),
   enabledModules: z.array(z.string()),
   entitlementStatus: OperationalEntitlementStatusEnum,
@@ -294,10 +294,10 @@ export const UpdateOperationalSubscriptionRequestSchema = z.object({
 export type UpdateOperationalSubscriptionRequest = z.infer<typeof UpdateOperationalSubscriptionRequestSchema>;
 
 export const QueryOperationalAuditRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
   pageIndex: z.number().int().nonnegative().default(0),
   pageSize: z.number().int().positive().default(50)
 });

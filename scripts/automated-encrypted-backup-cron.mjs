@@ -34,7 +34,8 @@ if (!fs.existsSync(ENCRYPTED_DIR)) {
 }
 
 // Configuration
-const PG_CONN = process.env.DATABASE_URL || 'postgresql://postgres:password@127.0.0.1:5432/docsearch';
+const IS_PROD = process.env.NODE_ENV === 'production';
+const PG_CONN = process.env.DATABASE_URL || (IS_PROD ? '' : 'postgresql://postgres:postgres@127.0.0.1:5432/docsearch');
 const INTERVAL_HOURS = parseFloat(process.env.BACKUP_INTERVAL_HOURS || '6');
 const MAX_LOCAL_SNAPSHOTS = parseInt(process.env.MAX_BACKUP_SNAPSHOTS || '28', 10); // 7 days of 6h backups
 const S3_BUCKET = process.env.S3_BUCKET || process.env.S3_BUCKET_NAME || process.env.WASABI_BUCKET || process.env.AWS_S3_BUCKET || null;
@@ -185,13 +186,102 @@ export async function uploadEncryptedBackupToS3(params) {
 }
 
 /**
- * Prune remote S3 backups older than retentionDays (default: 30 days)
+ * Prune remote S3 backups older than retentionDays (default: 30 days) using SigV4 ListObjectsV2 + DeleteObject
  */
 export async function pruneRemoteS3Backups(params) {
   const retentionDays = params.retentionDays || 30;
+  const s3Config = params.s3Config;
   console.log(`[*] Enforcing remote cloud S3 retention policy (${retentionDays} days threshold)...`);
+
+  if (!s3Config || !s3Config.bucket || !s3Config.accessKeyId || !s3Config.secretAccessKey) {
+    return {
+      retentionDays,
+      deletedCount: 0,
+      status: 'SKIPPED_MISSING_S3_CONFIG',
+      timestamp: new Date().toISOString()
+    };
+  }
+
+  const region = s3Config.region || process.env.S3_REGION || 'ap-south-1';
+  let endpoint = (s3Config.endpoint || process.env.S3_ENDPOINT || `https://s3.${region}.amazonaws.com`).replace(/\/+$/, '');
+  if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
+    endpoint = `https://${endpoint}`;
+  }
+  const forcePathStyle = s3Config.forcePathStyle ?? (
+    endpoint.includes('localhost') ||
+    endpoint.includes('127.0.0.1') ||
+    endpoint.includes('wasabisys.com') ||
+    endpoint.includes('r2.cloudflarestorage.com')
+  );
+  const buildBucketUrl = (objectKey = '', query = '') => {
+    const base = forcePathStyle
+      ? `${endpoint}/${s3Config.bucket}`
+      : (() => { const u = new URL(endpoint); return `${u.protocol}//${s3Config.bucket}.${u.host}`; })();
+    const keyPart = objectKey ? `/${objectKey}` : '/';
+    return `${base}${keyPart}${query ? `?${query}` : ''}`;
+  };
+
+  const listUrl = buildBucketUrl('', 'list-type=2&prefix=docsearch-db-backups%2F');
+  const listHeaders = signS3Request({
+    method: 'GET',
+    urlStr: listUrl,
+    headers: {},
+    payloadBuffer: Buffer.alloc(0),
+    region,
+    accessKeyId: s3Config.accessKeyId,
+    secretAccessKey: s3Config.secretAccessKey
+  });
+
+  const listRes = await fetch(listUrl, {
+    method: 'GET',
+    headers: listHeaders,
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!listRes.ok) {
+    const errText = await listRes.text();
+    throw new Error(`S3 ListObjectsV2 failed (${listRes.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const xml = await listRes.text();
+  const cutoffMs = Date.now() - retentionDays * 24 * 3600 * 1000;
+  const contentsMatches = xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g);
+  let deletedCount = 0;
+
+  for (const match of contentsMatches) {
+    const block = match[1] || '';
+    const keyMatch = block.match(/<Key>([^<]+)<\/Key>/);
+    const modMatch = block.match(/<LastModified>([^<]+)<\/LastModified>/);
+    if (!keyMatch || !modMatch) continue;
+    const key = keyMatch[1];
+    const modTime = Date.parse(modMatch[1]);
+    if (!Number.isFinite(modTime) || modTime >= cutoffMs) continue;
+
+    const deleteUrl = buildBucketUrl(key);
+    const deleteHeaders = signS3Request({
+      method: 'DELETE',
+      urlStr: deleteUrl,
+      headers: {},
+      payloadBuffer: Buffer.alloc(0),
+      region,
+      accessKeyId: s3Config.accessKeyId,
+      secretAccessKey: s3Config.secretAccessKey
+    });
+    const delRes = await fetch(deleteUrl, {
+      method: 'DELETE',
+      headers: deleteHeaders,
+      signal: AbortSignal.timeout(15000)
+    });
+    if (delRes.ok || delRes.status === 204 || delRes.status === 404) {
+      deletedCount += 1;
+      console.log(`  [-] Deleted expired remote S3 backup: ${key}`);
+    } else {
+      console.warn(`  [!] Failed deleting expired S3 backup ${key}: HTTP ${delRes.status}`);
+    }
+  }
+
   return {
     retentionDays,
+    deletedCount,
     status: 'REMOTE_S3_RETENTION_ENFORCED',
     timestamp: new Date().toISOString()
   };
@@ -203,6 +293,10 @@ export async function pruneRemoteS3Backups(params) {
 function getMasterEncryptionKey() {
   if (process.env.BACKUP_ENCRYPTION_KEY) {
     return crypto.createHash('sha256').update(process.env.BACKUP_ENCRYPTION_KEY).digest();
+  }
+
+  if (IS_PROD) {
+    throw new Error('FATAL: BACKUP_ENCRYPTION_KEY is required in production mode (refusing local fallback key).');
   }
 
   if (fs.existsSync(VAULT_KEY_FILE)) {
@@ -237,6 +331,10 @@ export async function executeEncryptedBackup() {
   console.log(`\n======================================================================`);
   console.log(`🔒 [DISASTER RECOVERY] Initiating Automated Encrypted Backup: ${backupId}`);
   console.log(`======================================================================`);
+
+  if (!PG_CONN) {
+    throw new Error('FATAL: DATABASE_URL is required in production mode for encrypted backups.');
+  }
 
   const pool = new pg.Pool({
     connectionString: PG_CONN,
@@ -316,7 +414,7 @@ export async function executeEncryptedBackup() {
       backupId,
       timestamp: timestampIso,
       encryptionAlgorithm: 'AES-256-GCM',
-      keyDerivation: 'PBKDF2-SHA256 (256-bit Master Key)',
+      keyDerivation: 'SHA-256 (256-bit Master Key)',
       ivLengthBytes: iv.length,
       authTagLengthBytes: authTag.length,
       uncompressedSizeBytes: uncompressedBytes,

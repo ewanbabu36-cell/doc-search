@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { authenticate } from '../../plugins/auth-guard.js';
 import {
   identitySecurityFoundationService,
@@ -8,6 +9,87 @@ import {
   type CredentialLifecycleStatus
 } from '../../services/security/IdentitySecurityFoundationService.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const CustomRoleSchema = z.object({
+  code: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9_-]+$/),
+  name: z.string().trim().min(2).max(128),
+  description: z.string().trim().max(500).optional(),
+  permissions: z.array(z.string().trim().min(1).max(128)).max(500)
+});
+
+const UpdateCustomRoleSchema = z.object({
+  addPermissions: z.array(z.string().trim().min(1).max(128)).max(500).optional(),
+  revokePermissions: z.array(z.string().trim().min(1).max(128)).max(500).optional(),
+  disable: z.boolean().optional()
+});
+
+const AuthorizeRequestSchema = z.object({
+  action: z.string().trim().min(1).max(160),
+  resource: z.record(z.string(), z.unknown()).optional(),
+  context: z.record(z.string(), z.unknown()).optional(),
+  partnerId: z.string().trim().max(128).optional(),
+  staffId: z.string().trim().max(128).optional()
+});
+
+const BreakGlassGrantSchema = z.object({
+  patientId: z.string().trim().min(1).max(128),
+  reason: z.string().trim().min(5).max(1000),
+  expiresInSeconds: z.coerce.number().int().positive().max(86400).optional(),
+  durationMinutes: z.coerce.number().int().positive().max(1440).optional()
+});
+
+const MakerCheckerSubmitSchema = z.object({
+  action: z.string().trim().min(1).max(160),
+  resourceType: z.string().trim().min(1).max(128),
+  resourceId: z.string().trim().min(1).max(128),
+  oldValue: z.record(z.string(), z.unknown()).nullable().optional(),
+  newValue: z.record(z.string(), z.unknown()),
+  reason: z.string().trim().min(3).max(1000)
+});
+
+const MakerCheckerDecideSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']).optional(),
+  reason: z.string().trim().max(1000).optional()
+});
+
+const StaffRuntimeStateSchema = z.object({
+  userId: z.string().trim().max(128).optional(),
+  staffStatus: z.enum(['ACTIVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED', 'INVITED', 'OFFBOARDED', 'LOCKED']).optional(),
+  departmentIds: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
+  locationIds: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
+  credentialStatus: z.enum(['ACTIVE', 'VERIFIED', 'PENDING', 'EXPIRED', 'REVOKED', 'SUSPENDED']).optional()
+});
+
+const RegisterPatientScopeSchema = z.object({
+  patientId: z.string().trim().min(1).max(128),
+  locationId: z.string().trim().min(1).max(128),
+  departmentId: z.string().trim().min(1).max(128),
+  assignedDoctorId: z.string().trim().max(128).optional(),
+  confidential: z.boolean().optional()
+});
+
+const RegisterEncounterScopeSchema = z.object({
+  encounterId: z.string().trim().min(1).max(128),
+  patientId: z.string().trim().min(1).max(128),
+  locationId: z.string().trim().min(1).max(128),
+  departmentId: z.string().trim().min(1).max(128),
+  encounterType: z.string().trim().max(64).optional(),
+  status: z.string().trim().max(64).optional(),
+  assignedDoctorId: z.string().trim().max(128).optional()
+});
+
+function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input || {});
+  if (!parsed.success) {
+    throw new AppError({
+      message: 'Validation failed: ' + parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      code: ErrorCode.VALIDATION_ERROR,
+      statusCode: 400,
+      details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+    });
+  }
+  return parsed.data;
+}
 
 export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Canonical Master Identity Resolution
@@ -38,7 +120,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/roles',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(CustomRoleSchema, request.body) as {
         code: string;
         name: string;
         description?: string;
@@ -54,7 +136,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { roleCode } = request.params as { roleCode: string };
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(UpdateCustomRoleSchema, request.body) as {
         addPermissions?: string[];
         revokePermissions?: string[];
         disable?: boolean;
@@ -70,10 +152,12 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
 
   // 4. Canonical Access Decision Engine Endpoint (authorize)
   const handleAuthorize = async (request: FastifyRequest, reply: FastifyReply) => {
-    const body = (request.body || {}) as {
+    const body = parseOrThrow(AuthorizeRequestSchema, request.body) as {
       action: string;
       resource?: AuthorizationResourceTarget;
       context?: AuthorizationEvaluationContext;
+      partnerId?: string;
+      staffId?: string;
     };
 
     const headers = request.headers;
@@ -129,7 +213,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/access-diagnostics',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(AuthorizeRequestSchema, request.body) as {
         action: string;
         resource?: AuthorizationResourceTarget;
         context?: AuthorizationEvaluationContext;
@@ -148,7 +232,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/break-glass',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(BreakGlassGrantSchema, request.body) as {
         patientId: string;
         reason: string;
         expiresInSeconds?: number;
@@ -174,7 +258,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/maker-checker/submit',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(MakerCheckerSubmitSchema, request.body) as {
         action: string;
         resourceType: string;
         resourceId: string;
@@ -192,10 +276,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { requestId } = request.params as { requestId: string };
-      const body = (request.body || {}) as {
-        decision: 'APPROVED' | 'REJECTED';
-        reason: string;
-      };
+      const body = parseOrThrow(MakerCheckerDecideSchema, request.body);
       const decided = await identitySecurityFoundationService.decideMakerCheckerRequest(
         request.session,
         requestId,
@@ -212,7 +293,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { staffId } = request.params as { staffId: string };
-      const body = (request.body || {}) as {
+      const body = parseOrThrow(StaffRuntimeStateSchema, request.body) as {
         userId?: string;
         staffStatus?: StaffLifecycleStatus;
         departmentIds?: string[];
@@ -265,13 +346,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/scope/register-patient',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
-        patientId: string;
-        locationId: string;
-        departmentId: string;
-        assignedDoctorId?: string;
-        confidential?: boolean;
-      };
+      const body = parseOrThrow(RegisterPatientScopeSchema, request.body);
       identitySecurityFoundationService.registerPatientScope({
         patientId: body.patientId,
         partnerId: request.session.tenantId,
@@ -288,15 +363,7 @@ export const identitySecurityFoundationRoutes: FastifyPluginAsync = async (fasti
     '/api/v1/partner/security/scope/register-encounter',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
-        encounterId: string;
-        patientId: string;
-        locationId: string;
-        departmentId: string;
-        encounterType?: string;
-        status?: string;
-        assignedDoctorId?: string;
-      };
+      const body = parseOrThrow(RegisterEncounterScopeSchema, request.body);
       identitySecurityFoundationService.registerEncounterScope({
         encounterId: body.encounterId,
         patientId: body.patientId,

@@ -1,6 +1,40 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { redisDistributedLockManager } from '@docsearch/auth';
 import { authenticate, requireRoles } from '../plugins/auth-guard.js';
+
+const AcquireLockSchema = z.object({
+  resource: z.string().trim().min(1).max(256),
+  ttlSeconds: z.coerce.number().int().min(1).max(600).optional(),
+  lockOwner: z.string().trim().min(1).max(128).optional()
+});
+
+const ReleaseLockSchema = z.object({
+  resource: z.string().trim().min(1).max(256),
+  lockOwner: z.string().trim().min(1).max(128)
+});
+
+const BedLockSchema = z.object({
+  tenantId: z.string().trim().max(128).optional(),
+  wardId: z.string().trim().min(1).max(128),
+  bedId: z.string().trim().min(1).max(128),
+  ttlSeconds: z.coerce.number().int().min(1).max(600).optional()
+});
+
+const QueueLockSchema = z.object({
+  tenantId: z.string().trim().max(128).optional(),
+  department: z.string().trim().min(1).max(128),
+  dateIso: z.string().trim().max(64).optional(),
+  ttlSeconds: z.coerce.number().int().min(1).max(600).optional()
+});
+
+const OtLockSchema = z.object({
+  tenantId: z.string().trim().max(128).optional(),
+  otRoomId: z.string().trim().min(1).max(128),
+  scheduledDate: z.string().trim().max(32).optional(),
+  startTime: z.string().trim().max(16).optional(),
+  ttlSeconds: z.coerce.number().int().min(1).max(600).optional()
+});
 
 const LOCK_AUTHORIZED_ROLES = [
   'DOCTOR',
@@ -24,10 +58,11 @@ export const distributedLockRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/locks/acquire',
     { preHandler: [requireRoles(...LOCK_AUTHORIZED_ROLES)] },
     async (req, reply) => {
-      const body = (req.body || {}) as { resource?: string; ttlSeconds?: number; lockOwner?: string };
-      if (!body.resource) {
-        return reply.code(400).send({ success: false, error: 'Resource identifier is required' });
+      const parsed = AcquireLockSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return reply.code(400).send({ success: false, error: 'Resource identifier is required', details: parsed.error.issues });
       }
+      const body = parsed.data;
 
       const result = await redisDistributedLockManager.acquireLock(
         body.resource,
@@ -55,10 +90,11 @@ export const distributedLockRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/locks/release',
     { preHandler: [requireRoles(...LOCK_AUTHORIZED_ROLES)] },
     async (req, reply) => {
-      const body = (req.body || {}) as { resource?: string; lockOwner?: string };
-      if (!body.resource || !body.lockOwner) {
-        return reply.code(400).send({ success: false, error: 'Resource and lockOwner are required' });
+      const parsed = ReleaseLockSchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        return reply.code(400).send({ success: false, error: 'Resource and lockOwner are required', details: parsed.error.issues });
       }
+      const body = parsed.data;
 
       const released = await redisDistributedLockManager.releaseLock(body.resource, body.lockOwner);
       return reply.code(200).send({
@@ -73,11 +109,12 @@ export const distributedLockRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/locks/bed',
     { preHandler: [requireRoles(...LOCK_AUTHORIZED_ROLES)] },
     async (req, reply) => {
-      const tenantId = (req as any).session?.tenantId || (req.body as any)?.tenantId;
-      const body = (req.body || {}) as { tenantId?: string; wardId?: string; bedId?: string; ttlSeconds?: number };
-      if (!tenantId || !body.wardId || !body.bedId) {
+      const parsed = BedLockSchema.safeParse(req.body || {});
+      const tenantId = (req as any).session?.tenantId || (parsed.success ? parsed.data.tenantId : undefined);
+      if (!tenantId || !parsed.success) {
         return reply.code(400).send({ success: false, error: 'tenantId, wardId, and bedId are required' });
       }
+      const body = parsed.data;
 
       const lock = await redisDistributedLockManager.acquireBedLock(
         tenantId,
@@ -103,11 +140,12 @@ export const distributedLockRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/locks/queue',
     { preHandler: [requireRoles(...LOCK_AUTHORIZED_ROLES)] },
     async (req, reply) => {
-      const tenantId = (req as any).session?.tenantId || (req.body as any)?.tenantId;
-      const body = (req.body || {}) as { tenantId?: string; department?: string; dateIso?: string; ttlSeconds?: number };
-      if (!tenantId || !body.department) {
+      const parsed = QueueLockSchema.safeParse(req.body || {});
+      const tenantId = (req as any).session?.tenantId || (parsed.success ? parsed.data.tenantId : undefined);
+      if (!tenantId || !parsed.success) {
         return reply.code(400).send({ success: false, error: 'tenantId and department are required' });
       }
+      const body = parsed.data;
 
       const dateStr = body.dateIso || new Date().toISOString();
       const lock = await redisDistributedLockManager.acquireQueueLock(
@@ -134,11 +172,12 @@ export const distributedLockRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/locks/ot',
     { preHandler: [requireRoles(...LOCK_AUTHORIZED_ROLES)] },
     async (req, reply) => {
-      const tenantId = (req as any).session?.tenantId || (req.body as any)?.tenantId;
-      const body = (req.body || {}) as { tenantId?: string; otRoomId?: string; scheduledDate?: string; startTime?: string; ttlSeconds?: number };
-      if (!tenantId || !body.otRoomId) {
+      const parsed = OtLockSchema.safeParse(req.body || {});
+      const tenantId = (req as any).session?.tenantId || (parsed.success ? parsed.data.tenantId : undefined);
+      if (!tenantId || !parsed.success) {
         return reply.code(400).send({ success: false, error: 'tenantId and otRoomId are required' });
       }
+      const body = parsed.data;
 
       const dateStr = body.scheduledDate || new Date().toISOString().slice(0, 10);
       const timeStr = body.startTime || '08:00';

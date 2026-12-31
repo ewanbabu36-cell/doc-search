@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # DocSearch Healthcare Enterprise Platform - Production Deployment Automation
-# Architecture: 9-Container Docker Compose Stack + NGINX Ingress + PostgreSQL 16
+# Architecture: 9-Container Docker Compose Stack + NGINX Ingress + PostgreSQL 18
 # Compatible with: Ubuntu 22.04/24.04 LTS, Debian 12, RHEL 9, Amazon Linux 2023
 # ==============================================================================
 
@@ -30,14 +30,10 @@ if [[ $EUID -ne 0 ]]; then
   echo -e "${YELLOW}[!] Note: Running as non-root user. Ensuring docker permissions are configured.${NC}"
 fi
 
-# Check Docker
+# Check Docker (never run remote curl | sh blindly in production)
 if ! command -v docker &> /dev/null; then
-  echo -e "${YELLOW}[*] Docker not found. Installing Docker engine via official repository...${NC}"
-  curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
-  sh /tmp/get-docker.sh
-  rm -f /tmp/get-docker.sh
-  systemctl enable --now docker
-  echo -e "${GREEN}[✔] Docker successfully installed.${NC}"
+  echo -e "${RED}[✘] Docker Engine is not installed. Install Docker from the official signed APT/RPM repository before running deploy-production.sh.${NC}"
+  exit 1
 else
   echo -e "${GREEN}[✔] Docker is installed: $(docker --version)${NC}"
 fi
@@ -74,6 +70,13 @@ if [[ ! -f ".env.production" ]]; then
     exit 1
   fi
 fi
+
+# Guard against unresolved placeholder secrets before launch
+if grep -qE "REPLACE_WITH_" .env.production; then
+  echo -e "${RED}[✘] FATAL: .env.production still contains REPLACE_WITH_ placeholder values. Populate real secrets before deploying.${NC}"
+  exit 1
+fi
+chmod 600 .env.production
 
 # ------------------------------------------------------------------------------
 # 2. Kernel & OS Performance Tuning for High-Concurrency Healthcare Workloads
@@ -132,22 +135,25 @@ echo ""
 if [[ "${HEALTHY}" == "true" ]]; then
   echo -e "${GREEN}[✔] NGINX Ingress is UP and answering healthy at http://localhost/health${NC}"
 else
-  echo -e "${YELLOW}[!] NGINX Ingress took longer than expected; checking individual container logs...${NC}"
+  echo -e "${RED}[✘] FATAL: NGINX Ingress failed health check after 60s. Aborting deployment.${NC}"
+  docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+  exit 1
 fi
 
 # Print Container Status
+DOMAIN_NAME="${DOMAIN_NAME:-docsearch.health}"
 echo -e "\n${CYAN}======================================================================${NC}"
 echo -e "${CYAN}📊 ACTIVE CONTAINER TOPOLOGY & PORTS${NC}"
 echo -e "${CYAN}======================================================================${NC}"
-docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 
 echo -e "\n${GREEN}======================================================================${NC}"
 echo -e "${GREEN}✅ DOCSEARCH PRODUCTION DEPLOYMENT COMPLETE!${NC}"
 echo -e "${GREEN}======================================================================${NC}"
-echo -e "• Marketing Landing Page:      http://localhost (or https://docsearch.in)"
-echo -e "• Hospital Partner Platform:    http://localhost/partner/ (or https://partner.docsearch.in)"
-echo -e "• Aarogya360 Patient Web App:   http://localhost/patient/ (or https://patient.docsearch.in)"
-echo -e "• SuperAdmin HQ Governance:     http://localhost/hq/ (or https://hq.docsearch.in)"
+echo -e "• Marketing Landing Page:      http://localhost (or https://${DOMAIN_NAME})"
+echo -e "• Hospital Partner Platform:    http://localhost/partner/ (or https://partner.${DOMAIN_NAME})"
+echo -e "• Aarogya360 Patient Web App:   http://localhost/patient/ (or https://patient.${DOMAIN_NAME})"
+echo -e "• SuperAdmin HQ Governance:     http://localhost/hq/ (or https://hq.${DOMAIN_NAME})"
 echo -e "• API Gateway Microservices:    http://localhost/api/v1/health"
 echo -e "• Radiology PACS DICOMweb:      http://localhost/pacs/ (DICOM TCP Port: 11112)"
 echo -e "${GREEN}======================================================================${NC}\n"

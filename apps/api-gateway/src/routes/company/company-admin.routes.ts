@@ -1,12 +1,34 @@
 import { type FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { companyAdminService } from '../../services/company/CompanyAdminService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { AppError, ErrorCode } from '@docsearch/shared-core';
 import type {
   CreateInternalEmployeeRequest,
   CreateLegalEntityRequest,
   CreateDepartmentRequest,
   CreateDesignationRequest
 } from '@docsearch/api-contracts';
+
+const EmployeeStatusSchema = z.object({
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED', 'INVITED', 'ON_LEAVE']),
+  reason: z.string().trim().max(500).optional()
+});
+
+const LooseObjectMinSchema = z.object({}).passthrough();
+
+function validateOr400<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input || {});
+  if (!parsed.success) {
+    throw new AppError({
+      message: 'Validation failed: ' + parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+      code: ErrorCode.VALIDATION_ERROR,
+      statusCode: 400,
+      details: parsed.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+    });
+  }
+  return parsed.data;
+}
 
 export const companyAdminRoutes: FastifyPluginAsync = async (fastify) => {
   // --- INTERNAL EMPLOYEES ---
@@ -27,7 +49,7 @@ export const companyAdminRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('admin', 'create'), requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (request) => {
-      const body = request.body as CreateInternalEmployeeRequest;
+      const body = validateOr400(LooseObjectMinSchema, request.body) as unknown as CreateInternalEmployeeRequest;
       const employee = await companyAdminService.createEmployee(body, request.session);
       return { success: true, data: employee };
     }
@@ -40,7 +62,7 @@ export const companyAdminRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { status: string; reason?: string };
+      const body = validateOr400(EmployeeStatusSchema, request.body);
       const updated = await companyAdminService.updateEmployeeStatus(id, body.status, body.reason || 'Status updated via admin console', request.session);
       return { success: true, data: updated };
     }

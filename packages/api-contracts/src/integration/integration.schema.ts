@@ -211,29 +211,29 @@ export type IntegrationAuditStatus = z.infer<typeof IntegrationAuditStatusSchema
 // ==========================================
 
 export const IntegrationProviderDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   providerCode: z.string().min(2),
   providerName: z.string().min(2),
   description: z.string(),
   integrationType: IntegrationTypeSchema,
   protocol: IntegrationProtocolSchema,
   status: IntegrationProviderStatusSchema,
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
   documentationReference: z.string(),
   supportReference: z.string().optional(),
   endpointsCount: z.number().int().min(0).default(0),
   activeConnectionsCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type IntegrationProviderDto = z.infer<typeof IntegrationProviderDtoSchema>;
 
 export const IntegrationEndpointDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   endpointCode: z.string().min(2),
-  providerId: z.string().uuid(),
+  providerId: z.string().guid(),
   providerName: z.string().optional(),
   name: z.string().min(2),
   baseUrlReference: z.string(),
@@ -243,16 +243,16 @@ export const IntegrationEndpointDtoSchema = z.object({
   healthCheckPathReference: z.string().optional(),
   timeoutMs: z.number().int().min(100).default(5000),
   retryPolicy: z.string().default('EXPONENTIAL_BACKOFF_3X'),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type IntegrationEndpointDto = z.infer<typeof IntegrationEndpointDtoSchema>;
 
 export const ApiRouteDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   routeCode: z.string().min(2),
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']),
   pathPattern: z.string().min(1),
@@ -263,19 +263,19 @@ export const ApiRouteDtoSchema = z.object({
   status: ApiRouteStatusSchema,
   authenticationRequired: z.boolean().default(true),
   requiredPermission: z.string().optional(),
-  rateLimitPolicyId: z.string().uuid().optional(),
+  rateLimitPolicyId: z.string().guid().optional(),
   rateLimitPolicyCode: z.string().optional(),
   description: z.string(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ApiRouteDto = z.infer<typeof ApiRouteDtoSchema>;
 
 export const ApiVersionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   apiName: z.string().min(2),
   version: z.string().min(1),
   status: ApiVersionStatusSchema,
@@ -284,22 +284,22 @@ export const ApiVersionDtoSchema = z.object({
   sunsetDate: z.string().datetime().optional(),
   breakingChange: z.boolean().default(false),
   migrationReference: z.string().optional(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ApiVersionDto = z.infer<typeof ApiVersionDtoSchema>;
 
 export const IntegrationConnectionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   connectionCode: z.string().min(2),
-  providerId: z.string().uuid(),
+  providerId: z.string().guid(),
   providerName: z.string().optional(),
-  endpointId: z.string().uuid(),
+  endpointId: z.string().guid(),
   endpointName: z.string().optional(),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerName: z.string().optional(),
   tenantScope: z.string().default('PLATFORM'),
   environment: EndpointEnvironmentSchema,
@@ -310,17 +310,17 @@ export const IntegrationConnectionDtoSchema = z.object({
   failureCount: z.number().int().min(0).default(0),
   successCount: z.number().int().min(0).default(0),
   healthStatus: IntegrationHealthStatusSchema,
-  credentialReferenceId: z.string().uuid().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  credentialReferenceId: z.string().guid().optional(),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type IntegrationConnectionDto = z.infer<typeof IntegrationConnectionDtoSchema>;
 
 export const HL7EndpointDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   endpointCode: z.string().min(2),
-  connectionId: z.string().uuid(),
+  connectionId: z.string().guid(),
   connectionCode: z.string().optional(),
   hl7Version: HL7VersionSchema,
   messageTypes: z.array(z.string()).default([]), // e.g. ['ADT_A01', 'ADT_A08', 'ORM_O01', 'ORU_R01']
@@ -330,15 +330,15 @@ export const HL7EndpointDtoSchema = z.object({
   facilityReference: z.string(),
   routingRules: z.array(z.string()).default([]),
   lastMessageAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type HL7EndpointDto = z.infer<typeof HL7EndpointDtoSchema>;
 
 export const FHIRCapabilityDtoSchema = z.object({
-  id: z.string().uuid(),
-  connectionId: z.string().uuid(),
+  id: z.string().guid(),
+  connectionId: z.string().guid(),
   connectionCode: z.string().optional(),
   fhirVersion: FHIRVersionSchema,
   capabilityMode: FHIRCapabilityModeSchema,
@@ -353,15 +353,15 @@ export const FHIRCapabilityDtoSchema = z.object({
   status: EndpointStatusSchema,
   capabilityReference: z.string(),
   lastVerifiedAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type FHIRCapabilityDto = z.infer<typeof FHIRCapabilityDtoSchema>;
 
 export const FHIRResourceConfigurationDtoSchema = z.object({
-  id: z.string().uuid(),
-  connectionId: z.string().uuid(),
+  id: z.string().guid(),
+  connectionId: z.string().guid(),
   resourceType: z.string().min(2),
   status: FHIRResourceStatusSchema,
   readEnabled: z.boolean().default(true),
@@ -371,18 +371,18 @@ export const FHIRResourceConfigurationDtoSchema = z.object({
   validationMode: z.enum(['STRICT_US_CORE', 'STANDARD_R4', 'PERMISSIVE']),
   mappingReference: z.string(),
   governancePolicyReference: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type FHIRResourceConfigurationDto = z.infer<typeof FHIRResourceConfigurationDtoSchema>;
 
 export const WebhookEndpointDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   webhookCode: z.string().min(2),
-  providerId: z.string().uuid().optional(),
+  providerId: z.string().guid().optional(),
   providerName: z.string().optional(),
-  connectionId: z.string().uuid().optional(),
+  connectionId: z.string().guid().optional(),
   endpointReference: z.string(),
   eventTypes: z.array(z.string()).default([]), // e.g. ['partner.status_changed', 'invoice.created', 'security.alert']
   status: WebhookStatusSchema,
@@ -392,16 +392,16 @@ export const WebhookEndpointDtoSchema = z.object({
   timeoutMs: z.number().int().min(100).default(5000),
   lastDeliveryAt: z.string().datetime().optional(),
   lastFailureAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type WebhookEndpointDto = z.infer<typeof WebhookEndpointDtoSchema>;
 
 export const WebhookDeliveryDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   deliveryId: z.string().min(2),
-  webhookEndpointId: z.string().uuid(),
+  webhookEndpointId: z.string().guid(),
   webhookCode: z.string().optional(),
   eventType: z.string().min(2),
   deliveryStatus: WebhookDeliveryStatusSchema,
@@ -412,13 +412,13 @@ export const WebhookDeliveryDtoSchema = z.object({
   deliveredAt: z.string().datetime().optional(),
   nextRetryAt: z.string().datetime().optional(),
   traceReference: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type WebhookDeliveryDto = z.infer<typeof WebhookDeliveryDtoSchema>;
 
 export const ApiRateLimitPolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string().min(2),
   name: z.string().min(2),
   scopeType: RateLimitScopeSchema,
@@ -430,19 +430,19 @@ export const ApiRateLimitPolicyDtoSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE', 'MONITORING_ONLY']),
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ApiRateLimitPolicyDto = z.infer<typeof ApiRateLimitPolicyDtoSchema>;
 
 export const ApiUsageRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  routeId: z.string().uuid(),
+  id: z.string().guid(),
+  routeId: z.string().guid(),
   routePath: z.string().optional(),
-  connectionId: z.string().uuid().optional(),
+  connectionId: z.string().guid().optional(),
   tenantScope: z.string().default('PLATFORM'),
   environment: EndpointEnvironmentSchema,
   requestCount: z.number().int().min(0).default(0),
@@ -451,13 +451,13 @@ export const ApiUsageRecordDtoSchema = z.object({
   rateLimitedCount: z.number().int().min(0).default(0),
   recordedAt: z.string().datetime(),
   sourceStatus: z.string().default('PENDING_TELEMETRY_PIPELINE'),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type ApiUsageRecordDto = z.infer<typeof ApiUsageRecordDtoSchema>;
 
 export const IntegrationHealthDtoSchema = z.object({
-  id: z.string().uuid(),
-  connectionId: z.string().uuid(),
+  id: z.string().guid(),
+  connectionId: z.string().guid(),
   connectionCode: z.string().optional(),
   providerName: z.string().optional(),
   healthStatus: IntegrationHealthStatusSchema,
@@ -468,16 +468,16 @@ export const IntegrationHealthDtoSchema = z.object({
   lastFailureAt: z.string().datetime().optional(),
   checkedAt: z.string().datetime(),
   checkSource: z.string().default('GATEWAY_PROBE'),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type IntegrationHealthDto = z.infer<typeof IntegrationHealthDtoSchema>;
 
 export const IntegrationIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   incidentCode: z.string().min(2),
-  connectionId: z.string().uuid().optional(),
+  connectionId: z.string().guid().optional(),
   connectionCode: z.string().optional(),
-  providerId: z.string().uuid().optional(),
+  providerId: z.string().guid().optional(),
   providerName: z.string().optional(),
   category: z.enum([
     'CONNECTION_FAILURE',
@@ -496,20 +496,20 @@ export const IntegrationIncidentDtoSchema = z.object({
   description: z.string(),
   source: z.string(),
   status: IntegrationIncidentStatusSchema,
-  assignedToId: z.string().uuid().optional(),
+  assignedToId: z.string().guid().optional(),
   assignedToEmail: z.string().optional(),
   detectedAt: z.string().datetime(),
   acknowledgedAt: z.string().datetime().optional(),
   resolvedAt: z.string().datetime().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type IntegrationIncidentDto = z.infer<typeof IntegrationIncidentDtoSchema>;
 
 export const IntegrationCredentialReferenceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   credentialCode: z.string().min(2),
   credentialType: z.enum([
     'API_KEY_REFERENCE',
@@ -522,24 +522,24 @@ export const IntegrationCredentialReferenceDtoSchema = z.object({
   ownerReference: z.string(),
   status: CredentialReferenceStatusSchema,
   secretReference: z.string(), // e.g. "vault://secrets/int/partner-stjude-apikey"
-  createdById: z.string().uuid().optional(),
+  createdById: z.string().guid().optional(),
   createdByEmail: z.string().email(),
   createdAt: z.string().datetime(),
   lastRotatedAt: z.string().datetime().optional(),
   nextRotationDue: z.string().datetime().optional(),
   revokedAt: z.string().datetime().optional(),
   expiresAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type IntegrationCredentialReferenceDto = z.infer<typeof IntegrationCredentialReferenceDtoSchema>;
 
 export const IntegrationAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(2),
-  connectionId: z.string().uuid().optional(),
-  routeId: z.string().uuid().optional(),
-  webhookDeliveryId: z.string().uuid().optional(),
-  actorId: z.string().uuid().optional(),
+  connectionId: z.string().guid().optional(),
+  routeId: z.string().guid().optional(),
+  webhookDeliveryId: z.string().guid().optional(),
+  actorId: z.string().guid().optional(),
   actorEmail: z.string().email(),
   action: z.string().min(2),
   operationStatus: IntegrationAuditStatusSchema,
@@ -547,7 +547,7 @@ export const IntegrationAuditTraceDtoSchema = z.object({
   occurredAt: z.string().datetime(),
   correlationReference: z.string(),
   evidenceReference: z.string(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type IntegrationAuditTraceDto = z.infer<typeof IntegrationAuditTraceDtoSchema>;
 
@@ -584,7 +584,7 @@ export const CreateIntegrationProviderRequestSchema = z.object({
 export type CreateIntegrationProviderRequest = z.infer<typeof CreateIntegrationProviderRequestSchema>;
 
 export const UpdateIntegrationProviderRequestSchema = z.object({
-  providerId: z.string().uuid(),
+  providerId: z.string().guid(),
   providerName: z.string().min(2).optional(),
   description: z.string().min(5).optional(),
   status: IntegrationProviderStatusSchema.optional(),
@@ -595,7 +595,7 @@ export type UpdateIntegrationProviderRequest = z.infer<typeof UpdateIntegrationP
 
 export const CreateIntegrationEndpointRequestSchema = z.object({
   endpointCode: z.string().min(2),
-  providerId: z.string().uuid(),
+  providerId: z.string().guid(),
   name: z.string().min(2),
   baseUrlReference: z.string().min(2),
   environment: EndpointEnvironmentSchema,
@@ -609,7 +609,7 @@ export const CreateIntegrationEndpointRequestSchema = z.object({
 export type CreateIntegrationEndpointRequest = z.infer<typeof CreateIntegrationEndpointRequestSchema>;
 
 export const UpdateIntegrationEndpointRequestSchema = z.object({
-  endpointId: z.string().uuid(),
+  endpointId: z.string().guid(),
   name: z.string().min(2).optional(),
   status: EndpointStatusSchema.optional(),
   timeoutMs: z.number().int().min(100).optional(),
@@ -628,7 +628,7 @@ export const RegisterApiRouteRequestSchema = z.object({
   environment: EndpointEnvironmentSchema.default('PRODUCTION'),
   authenticationRequired: z.boolean().default(true),
   requiredPermission: z.string().optional(),
-  rateLimitPolicyId: z.string().uuid().optional(),
+  rateLimitPolicyId: z.string().guid().optional(),
   description: z.string().min(5),
   ownerEmail: z.string().email(),
   actorEmail: z.string().email(),
@@ -637,9 +637,9 @@ export const RegisterApiRouteRequestSchema = z.object({
 export type RegisterApiRouteRequest = z.infer<typeof RegisterApiRouteRequestSchema>;
 
 export const UpdateApiRouteRequestSchema = z.object({
-  routeId: z.string().uuid(),
+  routeId: z.string().guid(),
   status: ApiRouteStatusSchema.optional(),
-  rateLimitPolicyId: z.string().uuid().optional(),
+  rateLimitPolicyId: z.string().guid().optional(),
   description: z.string().min(5).optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -659,7 +659,7 @@ export const CreateApiVersionRequestSchema = z.object({
 export type CreateApiVersionRequest = z.infer<typeof CreateApiVersionRequestSchema>;
 
 export const DeprecateApiVersionRequestSchema = z.object({
-  versionId: z.string().uuid(),
+  versionId: z.string().guid(),
   sunsetDate: z.string().datetime(),
   migrationReference: z.string().min(2),
   actorEmail: z.string().email(),
@@ -669,19 +669,19 @@ export type DeprecateApiVersionRequest = z.infer<typeof DeprecateApiVersionReque
 
 export const CreateIntegrationConnectionRequestSchema = z.object({
   connectionCode: z.string().min(2),
-  providerId: z.string().uuid(),
-  endpointId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
+  providerId: z.string().guid(),
+  endpointId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
   tenantScope: z.string().default('PLATFORM'),
   environment: EndpointEnvironmentSchema,
-  credentialReferenceId: z.string().uuid().optional(),
+  credentialReferenceId: z.string().guid().optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type CreateIntegrationConnectionRequest = z.infer<typeof CreateIntegrationConnectionRequestSchema>;
 
 export const TestIntegrationConnectionRequestSchema = z.object({
-  connectionId: z.string().uuid(),
+  connectionId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
@@ -689,7 +689,7 @@ export type TestIntegrationConnectionRequest = z.infer<typeof TestIntegrationCon
 
 export const RegisterHL7EndpointRequestSchema = z.object({
   endpointCode: z.string().min(2),
-  connectionId: z.string().uuid(),
+  connectionId: z.string().guid(),
   hl7Version: HL7VersionSchema,
   messageTypes: z.array(z.string()).min(1),
   transportProtocol: z.enum(['MLLP_TLS', 'HTTPS_REST_WRAPPED', 'SFTP_BATCH']),
@@ -702,7 +702,7 @@ export const RegisterHL7EndpointRequestSchema = z.object({
 export type RegisterHL7EndpointRequest = z.infer<typeof RegisterHL7EndpointRequestSchema>;
 
 export const RegisterFHIRCapabilityRequestSchema = z.object({
-  connectionId: z.string().uuid(),
+  connectionId: z.string().guid(),
   fhirVersion: FHIRVersionSchema,
   capabilityMode: FHIRCapabilityModeSchema,
   resourceTypes: z.array(z.string()).min(1),
@@ -718,7 +718,7 @@ export const RegisterFHIRCapabilityRequestSchema = z.object({
 export type RegisterFHIRCapabilityRequest = z.infer<typeof RegisterFHIRCapabilityRequestSchema>;
 
 export const ConfigureFHIRResourceRequestSchema = z.object({
-  connectionId: z.string().uuid(),
+  connectionId: z.string().guid(),
   resourceType: z.string().min(2),
   status: FHIRResourceStatusSchema,
   readEnabled: z.boolean().default(true),
@@ -735,8 +735,8 @@ export type ConfigureFHIRResourceRequest = z.infer<typeof ConfigureFHIRResourceR
 
 export const CreateWebhookEndpointRequestSchema = z.object({
   webhookCode: z.string().min(2),
-  providerId: z.string().uuid().optional(),
-  connectionId: z.string().uuid().optional(),
+  providerId: z.string().guid().optional(),
+  connectionId: z.string().guid().optional(),
   endpointReference: z.string().min(2),
   eventTypes: z.array(z.string()).min(1),
   authenticationMethod: AuthenticationMethodSchema,
@@ -749,7 +749,7 @@ export const CreateWebhookEndpointRequestSchema = z.object({
 export type CreateWebhookEndpointRequest = z.infer<typeof CreateWebhookEndpointRequestSchema>;
 
 export const UpdateWebhookEndpointRequestSchema = z.object({
-  webhookId: z.string().uuid(),
+  webhookId: z.string().guid(),
   status: WebhookStatusSchema.optional(),
   eventTypes: z.array(z.string()).optional(),
   actorEmail: z.string().email(),
@@ -758,7 +758,7 @@ export const UpdateWebhookEndpointRequestSchema = z.object({
 export type UpdateWebhookEndpointRequest = z.infer<typeof UpdateWebhookEndpointRequestSchema>;
 
 export const RetryWebhookDeliveryRequestSchema = z.object({
-  deliveryId: z.string().uuid(),
+  deliveryId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
@@ -780,7 +780,7 @@ export const CreateRateLimitPolicyRequestSchema = z.object({
 export type CreateRateLimitPolicyRequest = z.infer<typeof CreateRateLimitPolicyRequestSchema>;
 
 export const UpdateRateLimitPolicyRequestSchema = z.object({
-  policyId: z.string().uuid(),
+  policyId: z.string().guid(),
   limitValue: z.number().int().min(1).optional(),
   burstLimit: z.number().int().min(1).optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'MONITORING_ONLY']).optional(),
@@ -790,8 +790,8 @@ export const UpdateRateLimitPolicyRequestSchema = z.object({
 export type UpdateRateLimitPolicyRequest = z.infer<typeof UpdateRateLimitPolicyRequestSchema>;
 
 export const CreateIntegrationIncidentRequestSchema = z.object({
-  connectionId: z.string().uuid().optional(),
-  providerId: z.string().uuid().optional(),
+  connectionId: z.string().guid().optional(),
+  providerId: z.string().guid().optional(),
   category: z.enum([
     'CONNECTION_FAILURE',
     'AUTHENTICATION_FAILURE',
@@ -814,7 +814,7 @@ export const CreateIntegrationIncidentRequestSchema = z.object({
 export type CreateIntegrationIncidentRequest = z.infer<typeof CreateIntegrationIncidentRequestSchema>;
 
 export const AcknowledgeIntegrationIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   assignedToEmail: z.string().email(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -822,7 +822,7 @@ export const AcknowledgeIntegrationIncidentRequestSchema = z.object({
 export type AcknowledgeIntegrationIncidentRequest = z.infer<typeof AcknowledgeIntegrationIncidentRequestSchema>;
 
 export const ResolveIntegrationIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   resolutionNotes: z.string().min(5),
   actorEmail: z.string().email(),
   reason: z.string().min(3)

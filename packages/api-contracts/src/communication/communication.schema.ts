@@ -44,13 +44,13 @@ export type DeliveryStatus = z.infer<typeof DeliveryStatusSchema>;
 
 // DTOs
 export const ContentItemDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(3),
   slug: z.string().min(3),
   type: ContentTypeSchema,
   status: ContentStatusSchema,
   targetAudience: TargetAudienceSchema,
-  targetPartnerIds: z.array(z.string().uuid()).default([]),
+  targetPartnerIds: z.array(z.string().guid()).default([]),
   summary: z.string().min(5),
   bodyMarkdown: z.string().min(5),
   versionTag: z.string().optional(),
@@ -58,14 +58,14 @@ export const ContentItemDtoSchema = z.object({
   publishedAt: z.string().datetime().optional(),
   scheduledFor: z.string().datetime().optional(),
   authorEmail: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type ContentItemDto = z.infer<typeof ContentItemDtoSchema>;
 
 export const NotificationTemplateDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   code: z.string().min(3),
   name: z.string().min(3),
   channel: NotificationChannelSchema,
@@ -79,10 +79,10 @@ export const NotificationTemplateDtoSchema = z.object({
 export type NotificationTemplateDto = z.infer<typeof NotificationTemplateDtoSchema>;
 
 export const DispatchRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  contentItemId: z.string().uuid(),
+  id: z.string().guid(),
+  contentItemId: z.string().guid(),
   contentItemTitle: z.string(),
-  partnerId: z.string().uuid().optional(),
+  partnerId: z.string().guid().optional(),
   partnerTradeName: z.string().optional(),
   recipientEmail: z.string(),
   channel: NotificationChannelSchema,
@@ -90,7 +90,7 @@ export const DispatchRecordDtoSchema = z.object({
   dispatchedAt: z.string().datetime().optional(),
   deliveredAt: z.string().datetime().optional(),
   failureReason: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime()
 });
 export type DispatchRecordDto = z.infer<typeof DispatchRecordDtoSchema>;
@@ -103,7 +103,7 @@ export const TransitionContentStatusRequestSchema = z.object({
 export type TransitionContentStatusRequest = z.infer<typeof TransitionContentStatusRequestSchema>;
 
 export const TriggerDispatchRequestSchema = z.object({
-  contentItemId: z.string().uuid(),
+  contentItemId: z.string().guid(),
   channel: NotificationChannelSchema,
   reason: z.string().min(3)
 });

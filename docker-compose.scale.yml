@@ -10,7 +10,7 @@ version: '3.9'
 services:
   # 1. Primary PostgreSQL (Write Engine with High WAL Throughput)
   postgres-primary:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: docsearch-pg-primary
     environment:
       POSTGRES_DB: docsearch
@@ -48,7 +48,7 @@ services:
 
   # 2. PostgreSQL Read Replica (Read Scaling for 40,000+ QPS)
   postgres-replica:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: docsearch-pg-replica
     environment:
       POSTGRES_DB: docsearch

@@ -274,7 +274,7 @@ export type InfrastructureAuditStatus = z.infer<typeof InfrastructureAuditStatus
 // ==========================================
 
 export const InfrastructureProjectDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   projectCode: z.string().min(2),
   projectName: z.string().min(2),
   description: z.string(),
@@ -282,18 +282,18 @@ export const InfrastructureProjectDtoSchema = z.object({
   repositoryReference: z.string(),
   ownerEmail: z.string().email(),
   status: InfrastructureProjectStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureProjectDto = z.infer<typeof InfrastructureProjectDtoSchema>;
 
 export const InfrastructureClusterDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   clusterCode: z.string().min(2),
   clusterName: z.string().min(2),
   provider: z.string(), // e.g. AWS_EKS, GCP_GKE, LOCAL_DOCKER
-  regionId: z.string().uuid(),
+  regionId: z.string().guid(),
   regionCode: z.string().optional(),
   environment: z.string().default('PRODUCTION'),
   clusterType: InfrastructureClusterTypeSchema,
@@ -302,16 +302,16 @@ export const InfrastructureClusterDtoSchema = z.object({
   nodeCount: z.number().int().min(0).default(0),
   versionReference: z.string(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureClusterDto = z.infer<typeof InfrastructureClusterDtoSchema>;
 
 export const InfrastructureNodeDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   nodeCode: z.string().min(2),
-  clusterId: z.string().uuid(),
+  clusterId: z.string().guid(),
   clusterName: z.string().optional(),
   nodeName: z.string().min(2),
   nodeType: InfrastructureNodeTypeSchema,
@@ -321,55 +321,55 @@ export const InfrastructureNodeDtoSchema = z.object({
   status: z.enum(['READY', 'NOT_READY', 'DRAINING', 'PROVISIONING']),
   availabilityZoneReference: z.string(),
   environment: z.string().default('PRODUCTION'),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureNodeDto = z.infer<typeof InfrastructureNodeDtoSchema>;
 
 export const InfrastructureServiceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   serviceCode: z.string().min(2),
   serviceName: z.string().min(2),
   serviceType: InfrastructureServiceTypeSchema,
-  clusterId: z.string().uuid(),
+  clusterId: z.string().guid(),
   clusterName: z.string().optional(),
   environment: z.string().default('PRODUCTION'),
   status: z.enum(['RUNNING', 'DEGRADED', 'STOPPED', 'RESTARTING']),
   healthStatus: InfrastructureHealthStatusSchema,
   versionReference: z.string(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureServiceDto = z.infer<typeof InfrastructureServiceDtoSchema>;
 
 export const InfrastructureDatabaseDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   databaseCode: z.string().min(2),
   databaseName: z.string().min(2),
   databaseType: InfrastructureDatabaseTypeSchema,
-  clusterId: z.string().uuid().optional(),
-  regionId: z.string().uuid(),
+  clusterId: z.string().guid().optional(),
+  regionId: z.string().guid(),
   regionCode: z.string().optional(),
   environment: z.string().default('PRODUCTION'),
   status: z.enum(['ONLINE', 'DEGRADED', 'MAINTENANCE', 'FAILOVER_IN_PROGRESS', 'OFFLINE']),
   engineVersion: z.string(), // e.g. PostgreSQL 16.2
   replicationMode: DatabaseReplicationModeSchema,
-  backupPolicyId: z.string().uuid().optional(),
+  backupPolicyId: z.string().guid().optional(),
   backupPolicyName: z.string().optional(),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureDatabaseDto = z.infer<typeof InfrastructureDatabaseDtoSchema>;
 
 export const DatabaseConnectionPoolDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   poolCode: z.string().min(2),
-  databaseId: z.string().uuid(),
+  databaseId: z.string().guid(),
   databaseName: z.string().optional(),
   environment: z.string().default('PRODUCTION'),
   maxConnections: z.number().int().min(1),
@@ -379,12 +379,12 @@ export const DatabaseConnectionPoolDtoSchema = z.object({
   connectionTimeoutMs: z.number().int().min(100),
   status: ConnectionPoolStatusSchema,
   lastCheckedAt: z.string().datetime(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DatabaseConnectionPoolDto = z.infer<typeof DatabaseConnectionPoolDtoSchema>;
 
 export const InfrastructureRegionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   regionCode: z.string().min(2),
   regionName: z.string().min(2),
   provider: z.string(), // AWS, GCP, Azure, OnPrem
@@ -392,34 +392,34 @@ export const InfrastructureRegionDtoSchema = z.object({
   status: InfrastructureRegionStatusSchema,
   isPrimary: z.boolean().default(false),
   isDrRegion: z.boolean().default(false),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureRegionDto = z.infer<typeof InfrastructureRegionDtoSchema>;
 
 export const InfrastructureReplicationLinkDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   replicationCode: z.string().min(2),
-  sourceRegionId: z.string().uuid(),
+  sourceRegionId: z.string().guid(),
   sourceRegionCode: z.string().optional(),
-  targetRegionId: z.string().uuid(),
+  targetRegionId: z.string().guid(),
   targetRegionCode: z.string().optional(),
-  sourceDatabaseId: z.string().uuid(),
+  sourceDatabaseId: z.string().guid(),
   sourceDatabaseName: z.string().optional(),
-  targetDatabaseId: z.string().uuid(),
+  targetDatabaseId: z.string().guid(),
   targetDatabaseName: z.string().optional(),
   replicationMode: DatabaseReplicationModeSchema,
   status: InfrastructureReplicationStatusSchema,
   lagReference: z.string().default('0s (Synchronous Multi-AZ)'),
   lastVerifiedAt: z.string().datetime(),
   failureCount: z.number().int().min(0).default(0),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type InfrastructureReplicationLinkDto = z.infer<typeof InfrastructureReplicationLinkDtoSchema>;
 
 export const InfrastructureHealthSnapshotDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   resourceType: z.string(),
   resourceReference: z.string(),
   environment: z.string().default('PRODUCTION'),
@@ -432,12 +432,12 @@ export const InfrastructureHealthSnapshotDtoSchema = z.object({
   checkedAt: z.string().datetime(),
   checkSource: z.string(),
   sourceStatus: z.string().default('PENDING_TELEMETRY_PIPELINE'),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type InfrastructureHealthSnapshotDto = z.infer<typeof InfrastructureHealthSnapshotDtoSchema>;
 
 export const InfrastructureAlertDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   alertCode: z.string().min(2),
   resourceType: z.string(),
   resourceReference: z.string(),
@@ -451,12 +451,12 @@ export const InfrastructureAlertDtoSchema = z.object({
   resolvedAt: z.string().datetime().optional(),
   assignedToEmail: z.string().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type InfrastructureAlertDto = z.infer<typeof InfrastructureAlertDtoSchema>;
 
 export const InfrastructureIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   incidentCode: z.string().min(2),
   category: InfrastructureIncidentCategorySchema,
   severity: InfrastructureAlertSeveritySchema,
@@ -472,14 +472,14 @@ export const InfrastructureIncidentDtoSchema = z.object({
   containedAt: z.string().datetime().optional(),
   resolvedAt: z.string().datetime().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InfrastructureIncidentDto = z.infer<typeof InfrastructureIncidentDtoSchema>;
 
 export const BackupPolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string().min(2),
   policyName: z.string().min(2),
   resourceType: z.string(),
@@ -491,16 +491,16 @@ export const BackupPolicyDtoSchema = z.object({
   immutableBackupEnabled: z.boolean().default(true),
   status: z.enum(['ACTIVE', 'PAUSED', 'DEPRECATED']),
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type BackupPolicyDto = z.infer<typeof BackupPolicyDtoSchema>;
 
 export const BackupRecordDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   backupCode: z.string().min(2),
-  policyId: z.string().uuid(),
+  policyId: z.string().guid(),
   policyName: z.string().optional(),
   resourceReference: z.string(),
   environment: z.string().default('PRODUCTION'),
@@ -513,14 +513,14 @@ export const BackupRecordDtoSchema = z.object({
   checksumReference: z.string(),
   retentionUntil: z.string().datetime(),
   verificationStatus: BackupVerificationStatusSchema,
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type BackupRecordDto = z.infer<typeof BackupRecordDtoSchema>;
 
 export const RestoreVerificationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   verificationCode: z.string().min(2),
-  backupId: z.string().uuid(),
+  backupId: z.string().guid(),
   backupCode: z.string().optional(),
   targetEnvironment: z.string().default('DISASTER_RECOVERY'),
   verificationType: RestoreVerificationTypeSchema,
@@ -530,18 +530,18 @@ export const RestoreVerificationDtoSchema = z.object({
   verifiedByEmail: z.string().email(),
   evidenceReference: z.string(),
   notes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type RestoreVerificationDto = z.infer<typeof RestoreVerificationDtoSchema>;
 
 export const DisasterRecoveryPlanDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   planCode: z.string().min(2),
   planName: z.string().min(2),
   scope: z.string(),
-  primaryRegionId: z.string().uuid(),
+  primaryRegionId: z.string().guid(),
   primaryRegionCode: z.string().optional(),
-  drRegionId: z.string().uuid(),
+  drRegionId: z.string().guid(),
   drRegionCode: z.string().optional(),
   rtoMinutes: z.number().int().min(1), // e.g. 15
   rpoMinutes: z.number().int().min(1), // e.g. 5
@@ -551,14 +551,14 @@ export const DisasterRecoveryPlanDtoSchema = z.object({
   nextReviewDue: z.string().datetime(),
   status: DRPlanStatusSchema,
   ownerEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DisasterRecoveryPlanDto = z.infer<typeof DisasterRecoveryPlanDtoSchema>;
 
 export const DisasterRecoveryDrillDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   drillCode: z.string().min(2),
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   planName: z.string().optional(),
   drillType: DRDrillTypeSchema,
   scheduledAt: z.string().datetime(),
@@ -573,18 +573,18 @@ export const DisasterRecoveryDrillDtoSchema = z.object({
   findingsReference: z.string().optional(),
   evidenceReference: z.string().optional(),
   conductedByEmail: z.string().email(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type DisasterRecoveryDrillDto = z.infer<typeof DisasterRecoveryDrillDtoSchema>;
 
 export const FailoverEventDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   failoverCode: z.string().min(2),
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   planName: z.string().optional(),
-  sourceRegionId: z.string().uuid(),
+  sourceRegionId: z.string().guid(),
   sourceRegionCode: z.string().optional(),
-  targetRegionId: z.string().uuid(),
+  targetRegionId: z.string().guid(),
   targetRegionCode: z.string().optional(),
   environment: z.string().default('PRODUCTION'),
   triggerType: FailoverTriggerTypeSchema,
@@ -594,12 +594,12 @@ export const FailoverEventDtoSchema = z.object({
   initiatedByEmail: z.string().email(),
   rollbackReference: z.string().optional(),
   reason: z.string(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type FailoverEventDto = z.infer<typeof FailoverEventDtoSchema>;
 
 export const InfrastructureAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(2),
   actorEmail: z.string().email(),
   action: z.string().min(2),
@@ -610,7 +610,7 @@ export const InfrastructureAuditTraceDtoSchema = z.object({
   correlationReference: z.string(),
   evidenceReference: z.string(),
   reason: z.string().min(2),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type InfrastructureAuditTraceDto = z.infer<typeof InfrastructureAuditTraceDtoSchema>;
 
@@ -648,7 +648,7 @@ export const CreateClusterRequestSchema = z.object({
   clusterCode: z.string().min(2),
   clusterName: z.string().min(2),
   provider: z.string().min(2),
-  regionId: z.string().uuid(),
+  regionId: z.string().guid(),
   environment: z.string().default('PRODUCTION'),
   clusterType: InfrastructureClusterTypeSchema,
   orchestrationType: InfrastructureOrchestrationTypeSchema,
@@ -661,7 +661,7 @@ export type CreateClusterRequest = z.infer<typeof CreateClusterRequestSchema>;
 
 export const CreateNodeRequestSchema = z.object({
   nodeCode: z.string().min(2),
-  clusterId: z.string().uuid(),
+  clusterId: z.string().guid(),
   nodeName: z.string().min(2),
   nodeType: InfrastructureNodeTypeSchema,
   instanceReference: z.string().min(2),
@@ -678,7 +678,7 @@ export const CreateInfrastructureServiceRequestSchema = z.object({
   serviceCode: z.string().min(2),
   serviceName: z.string().min(2),
   serviceType: InfrastructureServiceTypeSchema,
-  clusterId: z.string().uuid(),
+  clusterId: z.string().guid(),
   environment: z.string().default('PRODUCTION'),
   versionReference: z.string().min(2),
   ownerEmail: z.string().email(),
@@ -691,8 +691,8 @@ export const CreateInfrastructureDatabaseRequestSchema = z.object({
   databaseCode: z.string().min(2),
   databaseName: z.string().min(2),
   databaseType: InfrastructureDatabaseTypeSchema,
-  clusterId: z.string().uuid().optional(),
-  regionId: z.string().uuid(),
+  clusterId: z.string().guid().optional(),
+  regionId: z.string().guid(),
   environment: z.string().default('PRODUCTION'),
   engineVersion: z.string().min(2),
   replicationMode: DatabaseReplicationModeSchema,
@@ -703,7 +703,7 @@ export const CreateInfrastructureDatabaseRequestSchema = z.object({
 export type CreateInfrastructureDatabaseRequest = z.infer<typeof CreateInfrastructureDatabaseRequestSchema>;
 
 export const UpdateConnectionPoolRequestSchema = z.object({
-  poolId: z.string().uuid(),
+  poolId: z.string().guid(),
   maxConnections: z.number().int().min(1),
   connectionTimeoutMs: z.number().int().min(100),
   actorEmail: z.string().email(),
@@ -725,10 +725,10 @@ export type CreateRegionRequest = z.infer<typeof CreateRegionRequestSchema>;
 
 export const CreateReplicationLinkRequestSchema = z.object({
   replicationCode: z.string().min(2),
-  sourceRegionId: z.string().uuid(),
-  targetRegionId: z.string().uuid(),
-  sourceDatabaseId: z.string().uuid(),
-  targetDatabaseId: z.string().uuid(),
+  sourceRegionId: z.string().guid(),
+  targetRegionId: z.string().guid(),
+  sourceDatabaseId: z.string().guid(),
+  targetDatabaseId: z.string().guid(),
   replicationMode: DatabaseReplicationModeSchema,
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -770,7 +770,7 @@ export const CreateInfrastructureIncidentRequestSchema = z.object({
 export type CreateInfrastructureIncidentRequest = z.infer<typeof CreateInfrastructureIncidentRequestSchema>;
 
 export const AcknowledgeInfrastructureIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   assignedToEmail: z.string().email(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -778,7 +778,7 @@ export const AcknowledgeInfrastructureIncidentRequestSchema = z.object({
 export type AcknowledgeInfrastructureIncidentRequest = z.infer<typeof AcknowledgeInfrastructureIncidentRequestSchema>;
 
 export const ResolveInfrastructureIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   resolutionNotes: z.string().min(5),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -802,7 +802,7 @@ export const CreateBackupPolicyRequestSchema = z.object({
 export type CreateBackupPolicyRequest = z.infer<typeof CreateBackupPolicyRequestSchema>;
 
 export const TriggerBackupRequestSchema = z.object({
-  policyId: z.string().uuid(),
+  policyId: z.string().guid(),
   resourceReference: z.string().min(2),
   backupType: BackupTypeSchema,
   environment: z.string().default('PRODUCTION'),
@@ -812,7 +812,7 @@ export const TriggerBackupRequestSchema = z.object({
 export type TriggerBackupRequest = z.infer<typeof TriggerBackupRequestSchema>;
 
 export const VerifyBackupRequestSchema = z.object({
-  backupId: z.string().uuid(),
+  backupId: z.string().guid(),
   targetEnvironment: z.string().default('DISASTER_RECOVERY'),
   verificationType: RestoreVerificationTypeSchema,
   actorEmail: z.string().email(),
@@ -824,8 +824,8 @@ export const CreateDRPlanRequestSchema = z.object({
   planCode: z.string().min(2),
   planName: z.string().min(2),
   scope: z.string().min(2),
-  primaryRegionId: z.string().uuid(),
-  drRegionId: z.string().uuid(),
+  primaryRegionId: z.string().guid(),
+  drRegionId: z.string().guid(),
   rtoMinutes: z.number().int().min(1),
   rpoMinutes: z.number().int().min(1),
   failoverStrategy: DRFailoverStrategySchema,
@@ -837,7 +837,7 @@ export const CreateDRPlanRequestSchema = z.object({
 export type CreateDRPlanRequest = z.infer<typeof CreateDRPlanRequestSchema>;
 
 export const ScheduleDRDrillRequestSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   drillType: DRDrillTypeSchema,
   scheduledAt: z.string().datetime(),
   expectedRtoMinutes: z.number().int().min(1),
@@ -848,14 +848,14 @@ export const ScheduleDRDrillRequestSchema = z.object({
 export type ScheduleDRDrillRequest = z.infer<typeof ScheduleDRDrillRequestSchema>;
 
 export const ExecuteDRDrillRequestSchema = z.object({
-  drillId: z.string().uuid(),
+  drillId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type ExecuteDRDrillRequest = z.infer<typeof ExecuteDRDrillRequestSchema>;
 
 export const InitiateFailoverRequestSchema = z.object({
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   environment: z.string().default('PRODUCTION'),
   triggerType: FailoverTriggerTypeSchema,
   actorEmail: z.string().email(),
@@ -864,7 +864,7 @@ export const InitiateFailoverRequestSchema = z.object({
 export type InitiateFailoverRequest = z.infer<typeof InitiateFailoverRequestSchema>;
 
 export const RollbackFailoverRequestSchema = z.object({
-  failoverEventId: z.string().uuid(),
+  failoverEventId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(5)
 });

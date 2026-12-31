@@ -120,8 +120,10 @@ import { chronicRefillRoutes } from './routes/patient/chronic-refill.routes.js';
 import { doctorReelsRoutes } from './routes/patient/doctor-reels.routes.js';
 import { revenueWaterfallRoutes } from './routes/company/revenue-waterfall.routes.js';
 import { riskManagementRoutes } from './routes/company/risk-management.routes.js';
-import { AppError, sanitizeObjectPrototype } from '@docsearch/shared-core';
+import { AppError, createLogger, sanitizeObjectPrototype } from '@docsearch/shared-core';
 import { ensureDatabaseReady, setTestDatabase } from '@docsearch/database';
+
+const appLogger = createLogger('api-gateway-app');
 
 export interface BuildAppOptions {
   db?: any;
@@ -134,8 +136,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   } else {
     try {
       await ensureDatabaseReady();
-    } catch {
-      // Non-fatal warning if in test/mock environment
+    } catch (err) {
+      if (process.env['NODE_ENV'] === 'production') {
+        appLogger.error('Database failed to initialize during production boot (fail-closed)', {
+          error: err instanceof Error ? err.message : String(err)
+        });
+        throw err;
+      }
+      appLogger.warn('Database not ready during non-production app initialization', {
+        error: err instanceof Error ? err.message : String(err)
+      });
     }
   }
 
@@ -170,6 +180,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       }
       return { value: data };
     };
+  });
+
+  // Propagate correlation request ID on every response for distributed tracing
+  app.addHook('onRequest', async (request, reply) => {
+    const incomingId = request.headers['x-request-id'];
+    const safeRequestId =
+      typeof incomingId === 'string' && /^[a-zA-Z0-9._-]{8,64}$/.test(incomingId)
+        ? incomingId
+        : request.id;
+    reply.header('x-request-id', safeRequestId);
   });
 
   // ⚡ V8 Light-Speed HTTP Conditional ETag Hook (Sub-5ms Responses & Zero Bandwidth Waste)
@@ -307,8 +327,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       });
     }
 
-    // Sanitize 500 internal errors (Zero internal leakage in production)
-    console.error('[FASTIFY_500_ERROR]', { requestId, error });
+    // Sanitize 500 internal errors (Zero internal leakage in production, structured logging without secrets)
+    appLogger.error('Unhandled API Gateway 500 error', {
+      requestId,
+      method: request.method,
+      path: request.url.split('?')[0],
+      errorCode: (error as any)?.code,
+      errorName: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message : String(error)
+    });
     const isProd = process.env['NODE_ENV'] === 'production';
     const serverErrMsg = isProd ? 'An internal server error occurred' : ((error as any)?.message || 'An internal server error occurred');
     return reply.status(500).send({

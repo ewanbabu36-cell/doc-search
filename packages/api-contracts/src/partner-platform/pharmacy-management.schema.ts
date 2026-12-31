@@ -188,9 +188,9 @@ export type PharmacyAuditOperationStatus = z.infer<typeof PharmacyAuditOperation
 // ============================================================================
 
 export const MedicationVariantDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  medicationId: z.string().guid(),
   variantCode: z.string(),
   variantName: z.string(),
   strength: z.string(),
@@ -205,11 +205,11 @@ export const MedicationVariantDtoSchema = z.object({
 export type MedicationVariantDto = z.infer<typeof MedicationVariantDtoSchema>;
 
 export const MedicationCatalogDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   medicationCode: z.string(),
   genericName: z.string(),
   brandName: z.string(),
@@ -232,10 +232,10 @@ export const MedicationCatalogDtoSchema = z.object({
 export type MedicationCatalogDto = z.infer<typeof MedicationCatalogDtoSchema>;
 
 export const PharmacyPrescriptionItemDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  prescriptionId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationCode: z.string(),
   medicationName: z.string(),
   genericName: z.string(),
@@ -263,25 +263,25 @@ export const PharmacyPrescriptionItemDtoSchema = z.object({
 export type PharmacyPrescriptionItemDto = z.infer<typeof PharmacyPrescriptionItemDtoSchema>;
 
 export const PharmacyPrescriptionDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string(),
-  branchId: z.string().uuid(),
+  branchId: z.string().guid(),
   branchName: z.string(),
   prescriptionNumber: z.string(),
   sourcePrescriptionId: z.string().optional(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   patientDob: z.string().optional(),
   patientGender: z.string().optional(),
   patientAllergies: z.array(z.string()).default([]),
-  encounterId: z.string().uuid(),
+  encounterId: z.string().guid(),
   encounterNumber: z.string(),
-  consultationId: z.string().uuid().optional(),
-  prescribingDoctorId: z.string().uuid(),
+  consultationId: z.string().guid().optional(),
+  prescribingDoctorId: z.string().guid(),
   prescribingDoctorName: z.string(),
   prescribingDoctorSpecialty: z.string().optional(),
   priority: PrescriptionPriorityEnum,
@@ -304,12 +304,12 @@ export const PharmacyPrescriptionDtoSchema = z.object({
 export type PharmacyPrescriptionDto = z.infer<typeof PharmacyPrescriptionDtoSchema>;
 
 export const PharmacyBatchDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationCode: z.string(),
   medicationName: z.string(),
   batchNumber: z.string(),
@@ -333,12 +333,12 @@ export const PharmacyBatchDtoSchema = z.object({
 export type PharmacyBatchDto = z.infer<typeof PharmacyBatchDtoSchema>;
 
 export const PharmacyInventoryDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationCode: z.string(),
   genericName: z.string(),
   brandName: z.string(),
@@ -361,14 +361,14 @@ export const PharmacyInventoryDtoSchema = z.object({
 export type PharmacyInventoryDto = z.infer<typeof PharmacyInventoryDtoSchema>;
 
 export const PharmacyStockMovementDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationName: z.string(),
-  batchId: z.string().uuid(),
+  batchId: z.string().guid(),
   batchNumber: z.string(),
   movementType: StockMovementTypeEnum,
   quantity: z.number(),
@@ -385,17 +385,17 @@ export const PharmacyStockMovementDtoSchema = z.object({
 export type PharmacyStockMovementDto = z.infer<typeof PharmacyStockMovementDtoSchema>;
 
 export const PharmacyStockReservationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  prescriptionId: z.string().guid(),
   prescriptionNumber: z.string(),
-  prescriptionItemId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  prescriptionItemId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationName: z.string(),
-  batchId: z.string().uuid(),
+  batchId: z.string().guid(),
   batchNumber: z.string(),
   reservedQuantity: z.number(),
   status: StockReservationStatusEnum,
@@ -406,19 +406,19 @@ export const PharmacyStockReservationDtoSchema = z.object({
 export type PharmacyStockReservationDto = z.infer<typeof PharmacyStockReservationDtoSchema>;
 
 export const PharmacyDispensingItemDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  dispensingId: z.string().uuid(),
-  prescriptionItemId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  dispensingId: z.string().guid(),
+  prescriptionItemId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationName: z.string(),
-  batchId: z.string().uuid(),
+  batchId: z.string().guid(),
   batchNumber: z.string(),
   quantity: z.number(),
   unit: z.string(),
   dosageInstructions: z.string(),
   isSubstituted: z.boolean(),
-  substitutedMedicationId: z.string().uuid().optional(),
+  substitutedMedicationId: z.string().guid().optional(),
   substitutedMedicationName: z.string().optional(),
   pharmacistNotes: z.string().optional(),
   createdAt: z.string(),
@@ -427,15 +427,15 @@ export const PharmacyDispensingItemDtoSchema = z.object({
 export type PharmacyDispensingItemDto = z.infer<typeof PharmacyDispensingItemDtoSchema>;
 
 export const PharmacyDispensingDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   dispensingNumber: z.string(),
-  prescriptionId: z.string().uuid(),
+  prescriptionId: z.string().guid(),
   prescriptionNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   pharmacistId: z.string(),
@@ -455,19 +455,19 @@ export const PharmacyDispensingDtoSchema = z.object({
 export type PharmacyDispensingDto = z.infer<typeof PharmacyDispensingDtoSchema>;
 
 export const PharmacyReturnDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   returnNumber: z.string(),
-  dispensingId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  dispensingId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  medicationId: z.string().uuid(),
+  medicationId: z.string().guid(),
   medicationName: z.string(),
-  batchId: z.string().uuid(),
+  batchId: z.string().guid(),
   batchNumber: z.string(),
   quantity: z.number(),
   returnReason: ReturnReasonEnum,
@@ -481,15 +481,15 @@ export const PharmacyReturnDtoSchema = z.object({
 export type PharmacyReturnDto = z.infer<typeof PharmacyReturnDtoSchema>;
 
 export const PharmacyStockAdjustmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   adjustmentNumber: z.string(),
-  medicationId: z.string().uuid(),
+  medicationId: z.string().guid(),
   medicationName: z.string(),
-  batchId: z.string().uuid(),
+  batchId: z.string().guid(),
   batchNumber: z.string(),
   reason: StockAdjustmentReasonEnum,
   justification: z.string(),
@@ -505,17 +505,17 @@ export const PharmacyStockAdjustmentDtoSchema = z.object({
 export type PharmacyStockAdjustmentDto = z.infer<typeof PharmacyStockAdjustmentDtoSchema>;
 
 export const PharmacySubstitutionRequestDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  prescriptionId: z.string().guid(),
   prescriptionNumber: z.string(),
-  prescriptionItemId: z.string().uuid(),
-  originalMedicationId: z.string().uuid(),
+  prescriptionItemId: z.string().guid(),
+  originalMedicationId: z.string().guid(),
   originalMedicationName: z.string(),
-  requestedMedicationId: z.string().uuid(),
+  requestedMedicationId: z.string().guid(),
   requestedMedicationName: z.string(),
   reason: z.string(),
   justification: z.string(),
@@ -533,11 +533,11 @@ export const PharmacySubstitutionRequestDtoSchema = z.object({
 export type PharmacySubstitutionRequestDto = z.infer<typeof PharmacySubstitutionRequestDtoSchema>;
 
 export const PharmacyAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   traceId: z.string(),
   correlationId: z.string(),
   actorId: z.string(),
@@ -545,10 +545,10 @@ export const PharmacyAuditTraceDtoSchema = z.object({
   action: z.string(),
   targetEntity: z.string(),
   targetEntityId: z.string(),
-  prescriptionId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  previousSnapshot: z.record(z.unknown()).optional(),
-  newSnapshot: z.record(z.unknown()).optional(),
+  prescriptionId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  previousSnapshot: z.record(z.string(), z.unknown()).optional(),
+  newSnapshot: z.record(z.string(), z.unknown()).optional(),
   justification: z.string(),
   operationStatus: PharmacyAuditOperationStatusEnum,
   occurredAt: z.string()
@@ -572,10 +572,10 @@ export type PharmacyOverviewDto = z.infer<typeof PharmacyOverviewDtoSchema>;
 // ============================================================================
 
 export const CreateMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   medicationCode: z.string().min(2),
   genericName: z.string().min(2),
   brandName: z.string().min(2),
@@ -597,8 +597,8 @@ export const CreateMedicationSchema = z.object({
 export type CreateMedicationRequest = z.infer<typeof CreateMedicationSchema>;
 
 export const UpdateCatalogMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  medicationId: z.string().guid(),
   genericName: z.string().optional(),
   brandName: z.string().optional(),
   strength: z.string().optional(),
@@ -619,11 +619,11 @@ export const UpdateCatalogMedicationSchema = z.object({
 export type UpdateCatalogMedicationRequest = z.infer<typeof UpdateCatalogMedicationSchema>;
 
 export const ReceiveStockSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  medicationId: z.string().guid(),
   batchNumber: z.string().min(2),
   manufacturer: z.string().min(2),
   manufacturingDate: z.string(),
@@ -639,8 +639,8 @@ export const ReceiveStockSchema = z.object({
 export type ReceiveStockRequest = z.infer<typeof ReceiveStockSchema>;
 
 export const VerifyPrescriptionSchema = z.object({
-  tenantId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  prescriptionId: z.string().guid(),
   pharmacistId: z.string(),
   pharmacistName: z.string(),
   verificationNotes: z.string().min(3),
@@ -654,11 +654,11 @@ export const VerifyPrescriptionSchema = z.object({
 export type VerifyPrescriptionRequest = z.infer<typeof VerifyPrescriptionSchema>;
 
 export const ReserveStockSchema = z.object({
-  tenantId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
-  prescriptionItemId: z.string().uuid(),
-  medicationId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  prescriptionId: z.string().guid(),
+  prescriptionItemId: z.string().guid(),
+  medicationId: z.string().guid(),
+  batchId: z.string().guid(),
   quantity: z.number().int().positive(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -667,24 +667,24 @@ export const ReserveStockSchema = z.object({
 export type ReserveStockRequest = z.infer<typeof ReserveStockSchema>;
 
 export const DispenseMedicationItemSchema = z.object({
-  prescriptionItemId: z.string().uuid(),
-  medicationId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  prescriptionItemId: z.string().guid(),
+  medicationId: z.string().guid(),
+  batchId: z.string().guid(),
   quantity: z.number().int().positive(),
   dosageInstructions: z.string(),
   isSubstituted: z.boolean().default(false),
-  substitutedMedicationId: z.string().uuid().optional(),
+  substitutedMedicationId: z.string().guid().optional(),
   pharmacistNotes: z.string().optional()
 });
 export type DispenseMedicationItem = z.infer<typeof DispenseMedicationItemSchema>;
 
 export const DispenseMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  prescriptionId: z.string().guid(),
+  patientId: z.string().guid(),
   pharmacistId: z.string(),
   pharmacistName: z.string(),
   dispensingMode: DispensingModeEnum.default('OUTPATIENT_COUNTER'),
@@ -698,12 +698,12 @@ export const DispenseMedicationSchema = z.object({
 export type DispenseMedicationRequest = z.infer<typeof DispenseMedicationSchema>;
 
 export const PartialDispenseMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  prescriptionId: z.string().guid(),
+  patientId: z.string().guid(),
   pharmacistId: z.string(),
   pharmacistName: z.string(),
   dispensingMode: DispensingModeEnum.default('OUTPATIENT_COUNTER'),
@@ -718,14 +718,14 @@ export const PartialDispenseMedicationSchema = z.object({
 export type PartialDispenseMedicationRequest = z.infer<typeof PartialDispenseMedicationSchema>;
 
 export const CreateSubstitutionRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
-  prescriptionItemId: z.string().uuid(),
-  originalMedicationId: z.string().uuid(),
-  requestedMedicationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  prescriptionId: z.string().guid(),
+  prescriptionItemId: z.string().guid(),
+  originalMedicationId: z.string().guid(),
+  requestedMedicationId: z.string().guid(),
   reason: z.string().min(3),
   pharmacistId: z.string(),
   pharmacistName: z.string(),
@@ -737,8 +737,8 @@ export const CreateSubstitutionRequestSchema = z.object({
 export type CreateSubstitutionRequest = z.infer<typeof CreateSubstitutionRequestSchema>;
 
 export const ApproveSubstitutionSchema = z.object({
-  tenantId: z.string().uuid(),
-  requestId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  requestId: z.string().guid(),
   approvedByDoctorId: z.string(),
   approvedByDoctorName: z.string(),
   approvalNotes: z.string().min(3),
@@ -749,8 +749,8 @@ export const ApproveSubstitutionSchema = z.object({
 export type ApproveSubstitutionRequest = z.infer<typeof ApproveSubstitutionSchema>;
 
 export const RejectSubstitutionSchema = z.object({
-  tenantId: z.string().uuid(),
-  requestId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  requestId: z.string().guid(),
   rejectedByDoctorId: z.string(),
   rejectionReason: z.string().min(3),
   actorId: z.string(),
@@ -760,14 +760,14 @@ export const RejectSubstitutionSchema = z.object({
 export type RejectSubstitutionRequest = z.infer<typeof RejectSubstitutionSchema>;
 
 export const CreateReturnSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  dispensingId: z.string().uuid(),
-  patientId: z.string().uuid(),
-  medicationId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  dispensingId: z.string().guid(),
+  patientId: z.string().guid(),
+  medicationId: z.string().guid(),
+  batchId: z.string().guid(),
   quantity: z.number().int().positive(),
   returnReason: ReturnReasonEnum,
   condition: z.enum(['INTACT_SEALED', 'OPENED_UNUSABLE', 'DAMAGED', 'COMPROMISED']),
@@ -780,12 +780,12 @@ export const CreateReturnSchema = z.object({
 export type CreateReturnRequest = z.infer<typeof CreateReturnSchema>;
 
 export const CreateStockAdjustmentSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  medicationId: z.string().guid(),
+  batchId: z.string().guid(),
   reason: StockAdjustmentReasonEnum,
   adjustmentQuantity: z.number().int(), // can be positive or negative
   actorId: z.string(),
@@ -795,13 +795,13 @@ export const CreateStockAdjustmentSchema = z.object({
 export type CreateStockAdjustmentRequest = z.infer<typeof CreateStockAdjustmentSchema>;
 
 export const TransferStockSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  sourceBranchId: z.string().uuid(),
-  destinationBranchId: z.string().uuid(),
-  medicationId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  sourceBranchId: z.string().guid(),
+  destinationBranchId: z.string().guid(),
+  medicationId: z.string().guid(),
+  batchId: z.string().guid(),
   quantity: z.number().int().positive(),
   actorId: z.string(),
   actorRole: z.string(),
@@ -810,8 +810,8 @@ export const TransferStockSchema = z.object({
 export type TransferStockRequest = z.infer<typeof TransferStockSchema>;
 
 export const BlockBatchSchema = z.object({
-  tenantId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  batchId: z.string().guid(),
   blockReason: z.string().min(3),
   actorId: z.string(),
   actorRole: z.string(),
@@ -820,8 +820,8 @@ export const BlockBatchSchema = z.object({
 export type BlockBatchRequest = z.infer<typeof BlockBatchSchema>;
 
 export const UnblockBatchSchema = z.object({
-  tenantId: z.string().uuid(),
-  batchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  batchId: z.string().guid(),
   unblockReason: z.string().min(3),
   actorId: z.string(),
   actorRole: z.string(),
@@ -830,8 +830,8 @@ export const UnblockBatchSchema = z.object({
 export type UnblockBatchRequest = z.infer<typeof UnblockBatchSchema>;
 
 export const CancelPrescriptionSchema = z.object({
-  tenantId: z.string().uuid(),
-  prescriptionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  prescriptionId: z.string().guid(),
   cancellationReason: z.string().min(3),
   actorId: z.string(),
   actorRole: z.string(),
@@ -840,8 +840,8 @@ export const CancelPrescriptionSchema = z.object({
 export type CancelPrescriptionRequest = z.infer<typeof CancelPrescriptionSchema>;
 
 export const ReverseDispensingSchema = z.object({
-  tenantId: z.string().uuid(),
-  dispensingId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  dispensingId: z.string().guid(),
   reversalReason: z.string().min(3),
   actorId: z.string(),
   actorRole: z.string(),
@@ -850,12 +850,12 @@ export const ReverseDispensingSchema = z.object({
 export type ReverseDispensingRequest = z.infer<typeof ReverseDispensingSchema>;
 
 export const SearchPharmacyOrdersSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  encounterId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  encounterId: z.string().guid().optional(),
   status: PharmacyPrescriptionStatusEnum.optional(),
   priority: PrescriptionPriorityEnum.optional(),
   searchTerm: z.string().optional(),
@@ -865,12 +865,12 @@ export const SearchPharmacyOrdersSchema = z.object({
 export type SearchPharmacyOrdersRequest = z.infer<typeof SearchPharmacyOrdersSchema>;
 
 export const QueryPharmacyAuditSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid().optional(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  prescriptionId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid().optional(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  prescriptionId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   action: z.string().optional(),
   pageIndex: z.number().int().nonnegative().default(0),
   pageSize: z.number().int().positive().default(50)

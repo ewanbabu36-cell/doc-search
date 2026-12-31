@@ -103,11 +103,11 @@ export type MaintenanceContractType = z.infer<typeof MaintenanceContractTypeEnum
 // ============================================================================
 
 export const BiomedicalAssetDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   modelNumber: z.string(),
@@ -143,9 +143,9 @@ export const BiomedicalAssetDtoSchema = z.object({
 export type BiomedicalAssetDto = z.infer<typeof BiomedicalAssetDtoSchema>;
 
 export const AssetTransferDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  assetId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   fromDepartment: z.string(),
@@ -162,10 +162,10 @@ export const AssetTransferDtoSchema = z.object({
 export type AssetTransferDto = z.infer<typeof AssetTransferDtoSchema>;
 
 export const PpmScheduleDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   scheduleCode: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   departmentName: z.string(),
@@ -182,10 +182,10 @@ export const PpmScheduleDtoSchema = z.object({
 export type PpmScheduleDto = z.infer<typeof PpmScheduleDtoSchema>;
 
 export const BreakdownWorkOrderDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   workOrderNumber: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   departmentName: z.string(),
@@ -211,10 +211,10 @@ export const BreakdownWorkOrderDtoSchema = z.object({
 export type BreakdownWorkOrderDto = z.infer<typeof BreakdownWorkOrderDtoSchema>;
 
 export const CalibrationRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   certificateNumber: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   calibrationDate: z.string(),
@@ -232,10 +232,10 @@ export const CalibrationRecordDtoSchema = z.object({
 export type CalibrationRecordDto = z.infer<typeof CalibrationRecordDtoSchema>;
 
 export const SafetyTestRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   testCode: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   testType: SafetyTestTypeEnum,
@@ -253,8 +253,8 @@ export const SafetyTestRecordDtoSchema = z.object({
 export type SafetyTestRecordDto = z.infer<typeof SafetyTestRecordDtoSchema>;
 
 export const SparePartDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   partCode: z.string(),
   partName: z.string(),
   compatibleModels: z.array(z.string()),
@@ -270,13 +270,13 @@ export const SparePartDtoSchema = z.object({
 export type SparePartDto = z.infer<typeof SparePartDtoSchema>;
 
 export const SparePartUsageDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   usageCode: z.string(),
-  workOrderId: z.string().uuid().nullable().optional(),
-  assetId: z.string().uuid(),
+  workOrderId: z.string().guid().nullable().optional(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
-  partId: z.string().uuid(),
+  partId: z.string().guid(),
   partCode: z.string(),
   partName: z.string(),
   quantityUsed: z.number(),
@@ -289,10 +289,10 @@ export const SparePartUsageDtoSchema = z.object({
 export type SparePartUsageDto = z.infer<typeof SparePartUsageDtoSchema>;
 
 export const VendorServiceVisitDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   visitCode: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   vendorName: z.string(),
@@ -310,10 +310,10 @@ export const VendorServiceVisitDtoSchema = z.object({
 export type VendorServiceVisitDto = z.infer<typeof VendorServiceVisitDtoSchema>;
 
 export const CondemnationRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   condemnationCode: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   departmentName: z.string(),
@@ -333,10 +333,10 @@ function numberOrStringToString() {
 export type CondemnationRecordDto = z.infer<typeof CondemnationRecordDtoSchema>;
 
 export const BiomedicalIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   incidentCode: z.string(),
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   assetCode: z.string(),
   assetName: z.string(),
   departmentName: z.string(),
@@ -356,8 +356,8 @@ export const BiomedicalIncidentDtoSchema = z.object({
 export type BiomedicalIncidentDto = z.infer<typeof BiomedicalIncidentDtoSchema>;
 
 export const BiomedicalAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -440,7 +440,7 @@ export const UpdateBiomedicalAssetRequestSchema = z.object({
 export type UpdateBiomedicalAssetRequest = z.infer<typeof UpdateBiomedicalAssetRequestSchema>;
 
 export const CreateAssetTransferRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   toDepartment: z.string(),
   toLocation: z.string(),
   transferReason: z.string(),
@@ -450,7 +450,7 @@ export const CreateAssetTransferRequestSchema = z.object({
 export type CreateAssetTransferRequest = z.infer<typeof CreateAssetTransferRequestSchema>;
 
 export const CreatePpmScheduleRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   frequency: PpmFrequencyEnum,
   scheduledDueDate: z.string(),
   assignedEngineer: z.string(),
@@ -466,7 +466,7 @@ export const CompletePpmTaskRequestSchema = z.object({
 export type CompletePpmTaskRequest = z.infer<typeof CompletePpmTaskRequestSchema>;
 
 export const CreateWorkOrderRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   problemDescription: z.string(),
   priority: WorkOrderPriorityEnum,
   clinicalImpactLevel: z.enum(['CRITICAL_PATIENT_SAFETY', 'PROCEDURE_HALTED', 'SUB_OPTIMAL_BACKUP_AVAILABLE', 'ROUTINE_NO_IMPACT']),
@@ -495,7 +495,7 @@ export const VerifyWorkOrderRequestSchema = z.object({
 export type VerifyWorkOrderRequest = z.infer<typeof VerifyWorkOrderRequestSchema>;
 
 export const CreateCalibrationRecordRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   calibrationDate: z.string(),
   validUntilDate: z.string(),
   calibratedByAgency: z.string(),
@@ -509,7 +509,7 @@ export const CreateCalibrationRecordRequestSchema = z.object({
 export type CreateCalibrationRecordRequest = z.infer<typeof CreateCalibrationRecordRequestSchema>;
 
 export const CreateSafetyTestRecordRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   testType: SafetyTestTypeEnum,
   testStandard: z.string(),
   earthResistanceOhms: z.number().nullable().optional(),
@@ -538,16 +538,16 @@ export const CreateSparePartRequestSchema = z.object({
 export type CreateSparePartRequest = z.infer<typeof CreateSparePartRequestSchema>;
 
 export const ConsumeSparePartRequestSchema = z.object({
-  workOrderId: z.string().uuid().optional(),
-  assetId: z.string().uuid(),
-  partId: z.string().uuid(),
+  workOrderId: z.string().guid().optional(),
+  assetId: z.string().guid(),
+  partId: z.string().guid(),
   quantityUsed: z.number(),
   usedByEngineer: z.string()
 });
 export type ConsumeSparePartRequest = z.infer<typeof ConsumeSparePartRequestSchema>;
 
 export const LogVendorVisitRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   vendorName: z.string(),
   serviceEngineerName: z.string(),
   contactPhone: z.string(),
@@ -562,7 +562,7 @@ export const LogVendorVisitRequestSchema = z.object({
 export type LogVendorVisitRequest = z.infer<typeof LogVendorVisitRequestSchema>;
 
 export const CreateCondemnationRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   reasonForCondemnation: z.string(),
   condemnationBoardChairman: z.string(),
   estimatedScrapValue: z.number(),
@@ -577,7 +577,7 @@ export const ApproveCondemnationRequestSchema = z.object({
 export type ApproveCondemnationRequest = z.infer<typeof ApproveCondemnationRequestSchema>;
 
 export const CreateBiomedicalIncidentRequestSchema = z.object({
-  assetId: z.string().uuid(),
+  assetId: z.string().guid(),
   departmentName: z.string(),
   incidentDateTime: z.string(),
   severity: z.enum(['CRITICAL_ADVERSE_EVENT', 'NEAR_MISS', 'EQUIPMENT_MALFUNCTION_NO_HARM']),

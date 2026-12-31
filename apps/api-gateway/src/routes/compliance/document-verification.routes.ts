@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import {
   UploadDocumentRequestSchema,
   VerifyDocumentRequestSchema
@@ -9,6 +10,10 @@ import {
   ensureUuid
 } from '../../repositories/core/DocumentVerificationRepository.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+
+const RevokeDocumentSchema = z.object({
+  reason: z.string().trim().max(1000).optional()
+});
 
 function isAuthorizedHqComplianceCaller(session: any): boolean {
   if (!session) return false;
@@ -278,7 +283,11 @@ export const documentVerificationRoutes: FastifyPluginAsync = async (fastify) =>
       }
 
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as { reason?: string };
+      const parsedRevoke = RevokeDocumentSchema.safeParse(request.body || {});
+      if (!parsedRevoke.success) {
+        throw AppError.badRequest('Invalid revoke document reason');
+      }
+      const body = parsedRevoke.data;
       const revoked = await documentVerificationRepository.revokeDocument(
         id,
         {

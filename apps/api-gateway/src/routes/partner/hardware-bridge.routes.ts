@@ -302,7 +302,7 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (app) => {
         return reply.status(400).send({
           success: false,
           error: 'Invalid test receipt payload',
-          details: parsedBody.error.errors.map((e) => ({ field: e.path.join('.'), message: e.message }))
+          details: parsedBody.error.issues.map((e) => ({ field: e.path.join('.'), message: e.message }))
         });
       }
       const body = parsedBody.data;

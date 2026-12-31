@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { z } from 'zod';
 import { validateEnv } from '@docsearch/shared-core';
 
@@ -19,14 +21,17 @@ const EnvSchema = z.object({
     .default(
       'http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176,http://localhost:5177,http://127.0.0.1:5173,http://127.0.0.1:5174,http://127.0.0.1:5175,http://127.0.0.1:5176,http://127.0.0.1:5177'
     ),
-  PARTNER_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://partner.docsearch.in' : 'http://localhost:5173'),
-  COMPANY_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://hq.docsearch.in' : 'http://localhost:5177'),
-  PATIENT_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://patient.docsearch.in' : 'http://localhost:5174'),
+  PARTNER_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://partner.docsearch.health' : 'http://localhost:5173'),
+  COMPANY_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://hq.docsearch.health' : 'http://localhost:5177'),
+  PATIENT_PORTAL_URL: z.string().default(process.env['NODE_ENV'] === 'production' ? 'https://patient.docsearch.health' : 'http://localhost:5174'),
   MEDIA_CDN_BASE_URL: z.string().url().optional(),
   FINANCING_ESCROW_API_KEY: z.string().optional(),
   RATE_LIMIT_MAX: z.coerce.number().default(100),
   RATE_LIMIT_TIME_WINDOW: z.coerce.number().default(60000),
+  WEBHOOK_RATE_LIMIT_MAX: z.coerce.number().default(600),
   REDIS_URL: z.string().optional(),
+  REQUIRE_REDIS_IN_PROD: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
+  REQUIRE_ADMIN_MFA: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
 
   // External ABDM National Health Gateway Configuration
   ABDM_BASE_URL: z.string().url().optional(),
@@ -126,8 +131,14 @@ if (env.NODE_ENV === 'production') {
 
   if (!env.ENCRYPTION_KEY || env.ENCRYPTION_KEY === DEV_DEFAULT_ENCRYPTION_KEY) {
     fatalErrors.push('FATAL: ENCRYPTION_KEY must be configured with a unique 64-character hex key in production.');
-  } else if (env.ENCRYPTION_KEY.length !== 64) {
+  } else if (!/^[0-9a-fA-F]{64}$/.test(env.ENCRYPTION_KEY)) {
     fatalErrors.push('FATAL: ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes AES-256).');
+  }
+
+  if (env.REQUIRE_REDIS_IN_PROD && !env.REDIS_URL) {
+    fatalErrors.push('FATAL: REQUIRE_REDIS_IN_PROD=true requires REDIS_URL for distributed rate limiting and session coordination.');
+  } else if (!env.REDIS_URL) {
+    console.warn('[SECURITY_WARN] REDIS_URL is not configured in production; rate limiting is process-local. Set REDIS_URL (and REQUIRE_REDIS_IN_PROD=true) for multi-instance deployments.');
   }
 
   if (!env.DATABASE_URL || (!process.env['ALLOW_LOCALHOST_DB_IN_PROD'] && env.DATABASE_URL.includes('localhost'))) {
@@ -190,9 +201,6 @@ export function getExternalReadinessReport() {
     isNonPlaceholder(e['BACKUP_ENCRYPTION_KEY']);
   const firebaseNativeConfigured = (() => {
     try {
-      // Check native Firebase config files if running in environment where fs is available
-      const fs = require('node:fs');
-      const path = require('node:path');
       const gServices = path.resolve(process.cwd(), 'google-services.json');
       const gPlist = path.resolve(process.cwd(), 'GoogleService-Info.plist');
       return fs.existsSync(gServices) || fs.existsSync(gPlist);

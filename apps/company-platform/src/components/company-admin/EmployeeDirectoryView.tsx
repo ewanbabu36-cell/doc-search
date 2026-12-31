@@ -215,6 +215,7 @@ SECURITY MANDATES:
     if (!generatedCreds) return;
     const printWindow = window.open('', '_blank', 'width=750,height=650');
     if (!printWindow) return;
+    printWindow.opener = null;
     const safeCode = escapeHtml(generatedCreds.employeeCode);
     const safeName = escapeHtml(generatedCreds.fullName);
     const safeEmail = escapeHtml(generatedCreds.loginEmail);
@@ -420,7 +421,7 @@ _DocSearch Corporate Administration_`;
     const encoded = encodeURIComponent(message);
     const cleanPhone = generatedCreds.phone ? generatedCreds.phone.replace(/[^0-9]/g, '') : '';
     const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${encoded}` : `https://api.whatsapp.com/send?text=${encoded}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     setActionFeedback('WhatsApp share opened!');
     setTimeout(() => setActionFeedback(null), 3500);
   };
@@ -452,7 +453,7 @@ Warm regards,
 DocSearch Corporate Administration
 DocSearch Technologies India Pvt Ltd`);
 
-    window.open(`mailto:${generatedCreds.loginEmail}?subject=${subject}&body=${body}`, '_blank');
+    window.open(`mailto:${generatedCreds.loginEmail}?subject=${subject}&body=${body}`, '_blank', 'noopener,noreferrer');
     setActionFeedback('Email composer opened!');
     setTimeout(() => setActionFeedback(null), 3500);
   };

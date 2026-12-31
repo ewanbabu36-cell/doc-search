@@ -41,7 +41,7 @@ import { env } from '../../config/env.js';
 import { partnerTombstoneService } from '../../services/company/PartnerTombstoneService.js';
 
 const CreatePartnerSchema = z.object({
-  tenantId: z.string().uuid().optional(),
+  tenantId: z.string().guid().optional(),
   legalName: z.string().min(2),
   tradeName: z.string().min(2),
   partnerType: z.string().default('HOSPITAL_NETWORK'),
@@ -53,13 +53,13 @@ const CreatePartnerSchema = z.object({
   primaryContactEmail: z.string().email(),
   primaryContactPhone: z.string().optional(),
   primaryContactRole: z.string().optional(),
-  planId: z.string().uuid().optional(),
+  planId: z.string().guid().optional(),
   planCode: z.string().optional(),
   billingCycle: z.enum(['MONTHLY', 'QUARTERLY', 'ANNUAL']).optional(),
   isTrial: z.boolean().optional(),
   tenantSlug: z.string().optional(),
   initialFacilityName: z.string().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 const UpdatePartnerStatusSchema = z.object({
@@ -299,7 +299,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           message: 'Invalid partner profile payload',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400,
-          details: parseResult.error.errors.map((e) => ({
+          details: parseResult.error.issues.map((e) => ({
             field: e.path.join('.'),
             message: e.message
           }))
@@ -608,7 +608,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           message: 'Invalid status update payload: toStatus is required',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400,
-          details: parseResult.error.errors.map((e) => ({
+          details: parseResult.error.issues.map((e) => ({
             field: e.path.join('.'),
             message: e.message
           }))

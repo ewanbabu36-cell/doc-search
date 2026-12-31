@@ -96,12 +96,12 @@ export type ConsultationAuditOperationStatus = z.infer<typeof ConsultationAuditO
  */
 
 export const ConsultationVitalsDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
+  patientId: z.string().guid(),
   temperatureCelsius: z.string().optional(),
   pulseBpm: z.number().int().optional(),
   respiratoryRateBpm: z.number().int().optional(),
@@ -121,11 +121,11 @@ export const ConsultationVitalsDtoSchema = z.object({
 export type ConsultationVitalsDto = z.infer<typeof ConsultationVitalsDtoSchema>;
 
 export const ConsultationExaminationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
   generalAppearance: z.string().optional(),
   cardiovascular: z.string().optional(),
   respiratory: z.string().optional(),
@@ -145,12 +145,12 @@ export const ConsultationExaminationDtoSchema = z.object({
 export type ConsultationExaminationDto = z.infer<typeof ConsultationExaminationDtoSchema>;
 
 export const ConsultationDiagnosisDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
+  patientId: z.string().guid(),
   diagnosisCode: z.string().min(1),
   diagnosisName: z.string().min(1),
   diagnosisType: DiagnosisTypeEnum,
@@ -166,12 +166,12 @@ export const ConsultationDiagnosisDtoSchema = z.object({
 export type ConsultationDiagnosisDto = z.infer<typeof ConsultationDiagnosisDtoSchema>;
 
 export const ConsultationMedicationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
+  patientId: z.string().guid(),
   medicationName: z.string().min(1),
   genericName: z.string().optional(),
   strength: z.string().min(1),
@@ -194,11 +194,11 @@ export const ConsultationMedicationDtoSchema = z.object({
 export type ConsultationMedicationDto = z.infer<typeof ConsultationMedicationDtoSchema>;
 
 export const ConsultationInstructionDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
   patientInstruction: z.string().optional(),
   dietInstruction: z.string().optional(),
   activityInstruction: z.string().optional(),
@@ -214,12 +214,12 @@ export const ConsultationInstructionDtoSchema = z.object({
 export type ConsultationInstructionDto = z.infer<typeof ConsultationInstructionDtoSchema>;
 
 export const ConsultationFollowUpDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  consultationId: z.string().guid(),
+  patientId: z.string().guid(),
   followUpRequired: z.boolean().default(true),
   recommendedDate: z.string().optional(),
   recommendedWindow: z.string().optional(),
@@ -234,50 +234,50 @@ export const ConsultationFollowUpDtoSchema = z.object({
 export type ConsultationFollowUpDto = z.infer<typeof ConsultationFollowUpDtoSchema>;
 
 export const ConsultationAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string().min(1),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  encounterId: z.string().uuid().optional(),
-  consultationId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  encounterId: z.string().guid().optional(),
+  consultationId: z.string().guid().optional(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   action: z.string().min(1),
   targetEntity: z.string().min(1),
   targetEntityId: z.string().min(1),
-  previousSnapshot: z.record(z.unknown()).optional(),
-  newSnapshot: z.record(z.unknown()).optional(),
+  previousSnapshot: z.record(z.string(), z.unknown()).optional(),
+  newSnapshot: z.record(z.string(), z.unknown()).optional(),
   justification: z.string().min(1),
   operationStatus: ConsultationAuditOperationStatusEnum.default('SUCCESS'),
   correlationId: z.string().min(1),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   occurredAt: z.string().datetime()
 });
 export type ConsultationAuditTraceDto = z.infer<typeof ConsultationAuditTraceDtoSchema>;
 
 export const ConsultationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
   organizationName: z.string().optional(),
-  branchId: z.string().uuid(),
+  branchId: z.string().guid(),
   branchName: z.string().optional(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string().min(1),
   patientMrn: z.string().min(1),
   patientDob: z.string().optional(),
   patientGender: z.string().optional(),
   patientMobile: z.string().optional(),
   patientAllergies: z.array(z.string()).default([]),
-  encounterId: z.string().uuid(),
+  encounterId: z.string().guid(),
   encounterNumber: z.string().min(1),
   encounterType: z.string().min(1),
   queueToken: z.string().optional(),
-  doctorId: z.string().uuid(),
+  doctorId: z.string().guid(),
   doctorName: z.string().min(1),
   doctorSpecialty: z.string().min(1),
   consultationNumber: z.string().min(1),
@@ -310,7 +310,7 @@ export const ConsultationDtoSchema = z.object({
   followUp: ConsultationFollowUpDtoSchema.optional(),
   createdBy: z.string().min(1),
   updatedBy: z.string().min(1),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
@@ -333,13 +333,13 @@ export type ConsultationOverviewDto = z.infer<typeof ConsultationOverviewDtoSche
  */
 
 export const CreateConsultationSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
-  encounterId: z.string().uuid(),
-  doctorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
+  encounterId: z.string().guid(),
+  doctorId: z.string().guid(),
   consultationType: ClinicalConsultationTypeEnum.default('OPD_CONSULTATION'),
   chiefComplaint: z.string().min(1),
   historyOfPresentIllness: z.string().optional(),
@@ -356,8 +356,8 @@ export const CreateConsultationSchema = z.object({
 export type CreateConsultationRequest = z.infer<typeof CreateConsultationSchema>;
 
 export const StartConsultationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   justification: z.string().min(1).default('Started clinician consultation session')
@@ -365,8 +365,8 @@ export const StartConsultationSchema = z.object({
 export type StartConsultationRequest = z.infer<typeof StartConsultationSchema>;
 
 export const SaveConsultationDraftSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   chiefComplaint: z.string().min(1).optional(),
   historyOfPresentIllness: z.string().optional(),
   medicalHistory: z.string().optional(),
@@ -388,8 +388,8 @@ export const SaveConsultationDraftSchema = z.object({
 export type SaveConsultationDraftRequest = z.infer<typeof SaveConsultationDraftSchema>;
 
 export const AddConsultationVitalsSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   temperatureCelsius: z.string().optional(),
   pulseBpm: z.number().int().optional(),
   respiratoryRateBpm: z.number().int().optional(),
@@ -408,8 +408,8 @@ export const AddConsultationVitalsSchema = z.object({
 export type AddConsultationVitalsRequest = z.infer<typeof AddConsultationVitalsSchema>;
 
 export const AddExaminationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   generalAppearance: z.string().optional(),
   cardiovascular: z.string().optional(),
   respiratory: z.string().optional(),
@@ -428,8 +428,8 @@ export const AddExaminationSchema = z.object({
 export type AddExaminationRequest = z.infer<typeof AddExaminationSchema>;
 
 export const AddDiagnosisSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   diagnosisCode: z.string().min(1),
   diagnosisName: z.string().min(1),
   diagnosisType: DiagnosisTypeEnum.default('PRIMARY'),
@@ -444,9 +444,9 @@ export const AddDiagnosisSchema = z.object({
 export type AddDiagnosisRequest = z.infer<typeof AddDiagnosisSchema>;
 
 export const UpdateDiagnosisSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  diagnosisId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
+  diagnosisId: z.string().guid(),
   diagnosisCode: z.string().min(1).optional(),
   diagnosisName: z.string().min(1).optional(),
   diagnosisType: DiagnosisTypeEnum.optional(),
@@ -461,9 +461,9 @@ export const UpdateDiagnosisSchema = z.object({
 export type UpdateDiagnosisRequest = z.infer<typeof UpdateDiagnosisSchema>;
 
 export const RemoveDiagnosisSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  diagnosisId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
+  diagnosisId: z.string().guid(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   justification: z.string().min(1)
@@ -471,8 +471,8 @@ export const RemoveDiagnosisSchema = z.object({
 export type RemoveDiagnosisRequest = z.infer<typeof RemoveDiagnosisSchema>;
 
 export const AddMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   medicationName: z.string().min(1),
   genericName: z.string().optional(),
   strength: z.string().min(1),
@@ -493,9 +493,9 @@ export const AddMedicationSchema = z.object({
 export type AddMedicationRequest = z.infer<typeof AddMedicationSchema>;
 
 export const UpdateMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
+  medicationId: z.string().guid(),
   medicationName: z.string().min(1).optional(),
   genericName: z.string().optional(),
   strength: z.string().min(1).optional(),
@@ -517,9 +517,9 @@ export const UpdateMedicationSchema = z.object({
 export type UpdateMedicationRequest = z.infer<typeof UpdateMedicationSchema>;
 
 export const DiscontinueMedicationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
-  medicationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
+  medicationId: z.string().guid(),
   discontinueReason: z.string().min(1),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -528,8 +528,8 @@ export const DiscontinueMedicationSchema = z.object({
 export type DiscontinueMedicationRequest = z.infer<typeof DiscontinueMedicationSchema>;
 
 export const AddInstructionSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   patientInstruction: z.string().optional(),
   dietInstruction: z.string().optional(),
   activityInstruction: z.string().optional(),
@@ -544,8 +544,8 @@ export const AddInstructionSchema = z.object({
 export type AddInstructionRequest = z.infer<typeof AddInstructionSchema>;
 
 export const CreateFollowUpPlanSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   followUpRequired: z.boolean().default(true),
   recommendedDate: z.string().optional(),
   recommendedWindow: z.string().optional(),
@@ -558,8 +558,8 @@ export const CreateFollowUpPlanSchema = z.object({
 export type CreateFollowUpPlanRequest = z.infer<typeof CreateFollowUpPlanSchema>;
 
 export const CompleteConsultationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   clinicalAssessment: z.string().min(1),
   treatmentPlan: z.string().min(1),
   actorId: z.string().min(1),
@@ -569,8 +569,8 @@ export const CompleteConsultationSchema = z.object({
 export type CompleteConsultationRequest = z.infer<typeof CompleteConsultationSchema>;
 
 export const AmendConsultationSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid(),
   amendmentReason: z.string().min(1),
   amendedAssessment: z.string().optional(),
   amendedPlan: z.string().optional(),
@@ -582,12 +582,12 @@ export const AmendConsultationSchema = z.object({
 export type AmendConsultationRequest = z.infer<typeof AmendConsultationSchema>;
 
 export const QueryConsultationSchema = z.object({
-  tenantId: z.string().uuid(),
-  organizationId: z.string().uuid().optional(),
-  branchId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
-  encounterId: z.string().uuid().optional(),
-  doctorId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  organizationId: z.string().guid().optional(),
+  branchId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
+  encounterId: z.string().guid().optional(),
+  doctorId: z.string().guid().optional(),
   consultationStatus: ConsultationStatusEnum.optional(),
   consultationType: ClinicalConsultationTypeEnum.optional(),
   searchTerm: z.string().optional()
@@ -595,9 +595,9 @@ export const QueryConsultationSchema = z.object({
 export type QueryConsultationRequest = z.infer<typeof QueryConsultationSchema>;
 
 export const QueryConsultationAuditSchema = z.object({
-  tenantId: z.string().uuid(),
-  consultationId: z.string().uuid().optional(),
-  patientId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  consultationId: z.string().guid().optional(),
+  patientId: z.string().guid().optional(),
   actorId: z.string().optional(),
   pageIndex: z.number().int().nonnegative().default(0),
   pageSize: z.number().int().positive().max(100).default(50)

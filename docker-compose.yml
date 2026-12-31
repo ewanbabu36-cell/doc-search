@@ -1,9 +1,9 @@
 services:
   # ----------------------------------------------------------------------------
-  # 1. Database Layer (PostgreSQL 16 with Row-Level Security)
+  # 1. Database Layer (PostgreSQL 18 with Row-Level Security)
   # ----------------------------------------------------------------------------
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: docsearch-postgres
     restart: unless-stopped
     environment:
@@ -53,6 +53,8 @@ services:
       HOST: 0.0.0.0
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-docsearch}
       REDIS_URL: redis://redis:6379
+      REQUIRE_REDIS_IN_PROD: ${REQUIRE_REDIS_IN_PROD:-true}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       JWT_ISSUER: docsearch-api
       JWT_AUDIENCE: docsearch-platform

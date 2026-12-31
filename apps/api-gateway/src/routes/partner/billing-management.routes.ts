@@ -73,7 +73,7 @@ export const CreateInvoiceSchema = z.object({
     chargeItemId: z.string().optional(),
     serviceCatalogId: z.string().optional()
   })).optional(),
-  lineItems: z.array(z.record(z.any())).optional()
+  lineItems: z.array(z.record(z.string(), z.any())).optional()
 }).transform((data) => {
   const items = (data.items || []).map((it) => {
     const qty = it.quantity || 1;
@@ -114,7 +114,7 @@ export const RecordInsurancePreAuthSchema = z.object({
   status: z.string().trim().optional(),
   claimStatus: z.string().trim().optional(),
   remarks: z.string().trim().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 export const CollectPaymentSchema = z.object({
@@ -124,7 +124,7 @@ export const CollectPaymentSchema = z.object({
   transactionReference: z.string().trim().optional(),
   transactionRef: z.string().trim().optional(),
   paymentReference: z.string().trim().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 }).transform((data) => ({
   ...data,
   paymentMode: (data.paymentMode || data.paymentMethod || 'CASH').toUpperCase() as 'CASH' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'UPI' | 'INSURANCE_SETTLEMENT'

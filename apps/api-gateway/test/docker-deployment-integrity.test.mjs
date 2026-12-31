@@ -54,7 +54,7 @@ describe('Docker & CI/CD Deployment Architecture Integrity Test Suite', () => {
     assert.ok(fs.existsSync(composePath), 'docker-compose.yml must exist');
 
     const content = fs.readFileSync(composePath, 'utf8');
-    assert.ok(content.includes('postgres:16-alpine'), 'Must include PostgreSQL 16');
+    assert.ok(content.includes('postgres:18-alpine'), 'Must include PostgreSQL 18');
     assert.ok(content.includes('redis:7-alpine'), 'Must include Redis 7');
     assert.ok(content.includes('api-gateway:'), 'Must include API Gateway service');
     assert.ok(content.includes('partner-platform:'), 'Must include Partner Platform frontend');

@@ -148,7 +148,7 @@ export type AuditOperationStatus = z.infer<typeof AuditOperationStatusSchema>;
 // ==========================================
 
 export const LegalEntityDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   entityCode: z.string(),
   entityName: z.string(),
   entityType: LegalEntityTypeSchema,
@@ -158,76 +158,76 @@ export const LegalEntityDtoSchema = z.object({
   taxIdentifierReference: z.string(),
   registeredAddress: z.string(),
   status: EntityStatusSchema,
-  parentEntityId: z.string().uuid().optional(),
+  parentEntityId: z.string().guid().optional(),
   parentEntityName: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type LegalEntityDto = z.infer<typeof LegalEntityDtoSchema>;
 
 export const DepartmentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   departmentCode: z.string(),
   departmentName: z.string(),
   description: z.string(),
   costCenterCode: z.string(),
-  legalEntityId: z.string().uuid(),
+  legalEntityId: z.string().guid(),
   legalEntityName: z.string().optional(),
-  parentDepartmentId: z.string().uuid().optional(),
+  parentDepartmentId: z.string().guid().optional(),
   parentDepartmentName: z.string().optional(),
-  leadEmployeeId: z.string().uuid().optional(),
+  leadEmployeeId: z.string().guid().optional(),
   leadEmail: z.string().optional(),
   employeeCount: z.number().default(0),
   status: DepartmentStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type DepartmentDto = z.infer<typeof DepartmentDtoSchema>;
 
 export const DesignationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   designationCode: z.string(),
   title: z.string(),
   bandLevel: BandLevelSchema,
-  departmentId: z.string().uuid().optional(),
+  departmentId: z.string().guid().optional(),
   departmentName: z.string().optional(),
   jobFamily: z.string(),
   isExecutive: z.boolean().default(false),
   status: z.enum(['ACTIVE', 'DEPRECATED']),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type DesignationDto = z.infer<typeof DesignationDtoSchema>;
 
 export const InternalEmployeeDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   employeeCode: z.string(),
-  userId: z.string().uuid().optional(),
+  userId: z.string().guid().optional(),
   firstName: z.string(),
   lastName: z.string(),
   workEmail: z.string().email(),
-  legalEntityId: z.string().uuid(),
+  legalEntityId: z.string().guid(),
   legalEntityName: z.string().optional(),
-  departmentId: z.string().uuid(),
+  departmentId: z.string().guid(),
   departmentName: z.string().optional(),
-  designationId: z.string().uuid(),
+  designationId: z.string().guid(),
   designationTitle: z.string().optional(),
-  managerEmployeeId: z.string().uuid().optional(),
+  managerEmployeeId: z.string().guid().optional(),
   managerName: z.string().optional(),
   employmentType: EmploymentTypeSchema,
   employmentStatus: EmploymentStatusSchema,
   startDate: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type InternalEmployeeDto = z.infer<typeof InternalEmployeeDtoSchema>;
 
 export const BoardMemberDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   memberCode: z.string(),
   fullName: z.string(),
   roleType: BoardRoleTypeSchema,
@@ -236,50 +236,50 @@ export const BoardMemberDtoSchema = z.object({
   termStartDate: z.string(),
   termEndDate: z.string().optional(),
   status: BoardMemberStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type BoardMemberDto = z.infer<typeof BoardMemberDtoSchema>;
 
 export const GovernanceCommitteeDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   committeeCode: z.string(),
   committeeName: z.string(),
   committeeType: CommitteeTypeSchema,
-  chairPersonId: z.string().uuid().optional(),
+  chairPersonId: z.string().guid().optional(),
   chairEmail: z.string(),
   charterReference: z.string(),
   memberCount: z.number().default(0),
   status: z.enum(['ACTIVE', 'INACTIVE']),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type GovernanceCommitteeDto = z.infer<typeof GovernanceCommitteeDtoSchema>;
 
 export const CommitteeMembershipDtoSchema = z.object({
-  id: z.string().uuid(),
-  committeeId: z.string().uuid(),
+  id: z.string().guid(),
+  committeeId: z.string().guid(),
   committeeName: z.string().optional(),
-  memberId: z.string().uuid().optional(),
+  memberId: z.string().guid().optional(),
   memberType: z.enum(['BOARD_MEMBER', 'INTERNAL_EMPLOYEE', 'EXTERNAL_ADVISOR']),
   memberName: z.string(),
   memberEmail: z.string(),
   roleInCommittee: z.enum(['CHAIR', 'REGULAR_MEMBER', 'ADVISOR']),
   joinedDate: z.string(),
   status: z.enum(['ACTIVE', 'INACTIVE']),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type CommitteeMembershipDto = z.infer<typeof CommitteeMembershipDtoSchema>;
 
 export const CorporatePolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string(),
   title: z.string(),
   category: CorporatePolicyCategorySchema,
   versionReference: z.string(),
-  legalEntityId: z.string().uuid().optional(),
+  legalEntityId: z.string().guid().optional(),
   legalEntityName: z.string().optional(),
   approvedByBoardAt: z.string().optional(),
   reviewCycleMonths: z.number().default(12),
@@ -287,30 +287,30 @@ export const CorporatePolicyDtoSchema = z.object({
   documentReference: z.string(),
   status: CorporatePolicyStatusSchema,
   ownerEmail: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type CorporatePolicyDto = z.infer<typeof CorporatePolicyDtoSchema>;
 
 export const ComplianceOfficerDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   officerCode: z.string(),
   officerRole: ComplianceOfficerRoleSchema,
-  employeeId: z.string().uuid().optional(),
+  employeeId: z.string().guid().optional(),
   officerName: z.string(),
   workEmail: z.string(),
   appointmentDate: z.string(),
   regulatoryAuthorityReference: z.string(),
   status: ComplianceOfficerStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type ComplianceOfficerDto = z.infer<typeof ComplianceOfficerDtoSchema>;
 
 export const GovernanceEventDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   eventCode: z.string(),
   eventType: GovernanceEventTypeSchema,
   title: z.string(),
@@ -320,16 +320,16 @@ export const GovernanceEventDtoSchema = z.object({
   minutesReference: z.string().optional(),
   resolutionReference: z.string().optional(),
   status: GovernanceEventStatusSchema,
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 export type GovernanceEventDto = z.infer<typeof GovernanceEventDtoSchema>;
 
 export const CompanyAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   traceId: z.string(),
-  actorId: z.string().uuid().optional(),
+  actorId: z.string().guid().optional(),
   actorEmail: z.string(),
   action: z.string(),
   entityReference: z.string(),
@@ -338,7 +338,7 @@ export const CompanyAuditTraceDtoSchema = z.object({
   correlationReference: z.string().optional(),
   evidenceReference: z.string().optional(),
   reason: z.string(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type CompanyAuditTraceDto = z.infer<typeof CompanyAuditTraceDtoSchema>;
 
@@ -368,7 +368,7 @@ export const CreateLegalEntityRequestSchema = z.object({
   incorporationDate: z.string(),
   taxIdentifierReference: z.string().min(2),
   registeredAddress: z.string().min(5),
-  parentEntityId: z.string().uuid().optional(),
+  parentEntityId: z.string().guid().optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
@@ -379,8 +379,8 @@ export const CreateDepartmentRequestSchema = z.object({
   departmentName: z.string().min(2),
   description: z.string().min(2),
   costCenterCode: z.string().min(2),
-  legalEntityId: z.string().uuid(),
-  parentDepartmentId: z.string().uuid().optional(),
+  legalEntityId: z.string().guid(),
+  parentDepartmentId: z.string().guid().optional(),
   leadEmail: z.string().email().optional(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -391,7 +391,7 @@ export const CreateDesignationRequestSchema = z.object({
   designationCode: z.string().min(2),
   title: z.string().min(2),
   bandLevel: BandLevelSchema,
-  departmentId: z.string().uuid().optional(),
+  departmentId: z.string().guid().optional(),
   jobFamily: z.string().min(2),
   isExecutive: z.boolean().default(false),
   actorEmail: z.string().email(),
@@ -404,10 +404,10 @@ export const CreateInternalEmployeeRequestSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   workEmail: z.string().email(),
-  legalEntityId: z.string().uuid(),
-  departmentId: z.string().uuid(),
-  designationId: z.string().uuid(),
-  managerEmployeeId: z.string().uuid().optional(),
+  legalEntityId: z.string().guid(),
+  departmentId: z.string().guid(),
+  designationId: z.string().guid(),
+  managerEmployeeId: z.string().guid().optional(),
   employmentType: EmploymentTypeSchema,
   startDate: z.string(),
   actorEmail: z.string().email(),
@@ -416,7 +416,7 @@ export const CreateInternalEmployeeRequestSchema = z.object({
 export type CreateInternalEmployeeRequest = z.infer<typeof CreateInternalEmployeeRequestSchema>;
 
 export const UpdateEmployeeStatusRequestSchema = z.object({
-  employeeId: z.string().uuid(),
+  employeeId: z.string().guid(),
   employmentStatus: EmploymentStatusSchema,
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -448,7 +448,7 @@ export const CreateGovernanceCommitteeRequestSchema = z.object({
 export type CreateGovernanceCommitteeRequest = z.infer<typeof CreateGovernanceCommitteeRequestSchema>;
 
 export const AssignCommitteeMemberRequestSchema = z.object({
-  committeeId: z.string().uuid(),
+  committeeId: z.string().guid(),
   memberType: z.enum(['BOARD_MEMBER', 'INTERNAL_EMPLOYEE', 'EXTERNAL_ADVISOR']),
   memberName: z.string().min(2),
   memberEmail: z.string().email(),
@@ -463,7 +463,7 @@ export const CreateCorporatePolicyRequestSchema = z.object({
   title: z.string().min(2),
   category: CorporatePolicyCategorySchema,
   versionReference: z.string().min(2),
-  legalEntityId: z.string().uuid().optional(),
+  legalEntityId: z.string().guid().optional(),
   reviewCycleMonths: z.number().min(1).default(12),
   documentReference: z.string().min(2),
   ownerEmail: z.string().email(),
@@ -473,7 +473,7 @@ export const CreateCorporatePolicyRequestSchema = z.object({
 export type CreateCorporatePolicyRequest = z.infer<typeof CreateCorporatePolicyRequestSchema>;
 
 export const ApproveCorporatePolicyRequestSchema = z.object({
-  policyId: z.string().uuid(),
+  policyId: z.string().guid(),
   resolutionReference: z.string().min(2),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
@@ -483,7 +483,7 @@ export type ApproveCorporatePolicyRequest = z.infer<typeof ApproveCorporatePolic
 export const AppointComplianceOfficerRequestSchema = z.object({
   officerCode: z.string().min(2),
   officerRole: ComplianceOfficerRoleSchema,
-  employeeId: z.string().uuid().optional(),
+  employeeId: z.string().guid().optional(),
   officerName: z.string().min(2),
   workEmail: z.string().email(),
   regulatoryAuthorityReference: z.string().min(2),
@@ -504,7 +504,7 @@ export const ScheduleGovernanceEventRequestSchema = z.object({
 export type ScheduleGovernanceEventRequest = z.infer<typeof ScheduleGovernanceEventRequestSchema>;
 
 export const CompleteGovernanceEventRequestSchema = z.object({
-  eventId: z.string().uuid(),
+  eventId: z.string().guid(),
   minutesReference: z.string().min(2),
   resolutionReference: z.string().optional(),
   actorEmail: z.string().email(),

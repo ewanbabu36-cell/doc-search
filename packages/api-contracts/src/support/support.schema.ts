@@ -42,9 +42,9 @@ export type CheckinStatus = z.infer<typeof CheckinStatusSchema>;
 
 // DTOs
 export const SupportTicketDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   ticketNumber: z.string(),
-  partnerId: z.string().uuid(),
+  partnerId: z.string().guid(),
   partnerTradeName: z.string(),
   partnerTenantSlug: z.string(),
   title: z.string().min(3),
@@ -60,15 +60,15 @@ export const SupportTicketDtoSchema = z.object({
   slaResolutionDue: z.string().datetime().optional(),
   resolvedDate: z.string().datetime().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type SupportTicketDto = z.infer<typeof SupportTicketDtoSchema>;
 
 export const TicketCommentDtoSchema = z.object({
-  id: z.string().uuid(),
-  ticketId: z.string().uuid(),
+  id: z.string().guid(),
+  ticketId: z.string().guid(),
   authorEmail: z.string(),
   authorName: z.string(),
   isInternalOnly: z.boolean().default(false),
@@ -78,8 +78,8 @@ export const TicketCommentDtoSchema = z.object({
 export type TicketCommentDto = z.infer<typeof TicketCommentDtoSchema>;
 
 export const PartnerHealthDtoSchema = z.object({
-  id: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  partnerId: z.string().guid(),
   partnerTradeName: z.string(),
   partnerTenantSlug: z.string(),
   healthStatus: PartnerHealthStatusSchema,
@@ -90,14 +90,14 @@ export const PartnerHealthDtoSchema = z.object({
   nextScheduledReview: z.string().datetime().optional(),
   riskFactors: z.array(z.string()).default([]),
   assignedSuccessLeadEmail: z.string(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   updatedAt: z.string().datetime()
 });
 export type PartnerHealthDto = z.infer<typeof PartnerHealthDtoSchema>;
 
 export const SuccessCheckinDtoSchema = z.object({
-  id: z.string().uuid(),
-  partnerId: z.string().uuid(),
+  id: z.string().guid(),
+  partnerId: z.string().guid(),
   partnerTradeName: z.string(),
   checkinType: CheckinTypeSchema,
   status: CheckinStatusSchema,
@@ -107,7 +107,7 @@ export const SuccessCheckinDtoSchema = z.object({
   attendeeNames: z.array(z.string()).default([]),
   summaryNotes: z.string().optional(),
   actionItems: z.array(z.string()).default([]),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
@@ -122,7 +122,7 @@ export const TransitionTicketRequestSchema = z.object({
 export type TransitionTicketRequest = z.infer<typeof TransitionTicketRequestSchema>;
 
 export const CreateTicketCommentRequestSchema = z.object({
-  ticketId: z.string().uuid(),
+  ticketId: z.string().guid(),
   content: z.string().min(1),
   isInternalOnly: z.boolean().default(false)
 });

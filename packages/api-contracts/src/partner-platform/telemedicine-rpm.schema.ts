@@ -45,8 +45,8 @@ export type VitalBreachSeverity = z.infer<typeof VitalBreachSeverityEnum>;
 // ============================================================================
 
 export const TeleconsultationSessionDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   appointmentNumber: z.string(),
   patientMrn: z.string(),
   patientName: z.string(),
@@ -67,7 +67,7 @@ export const TeleconsultationSessionDtoSchema = z.object({
 export type TeleconsultationSessionDto = z.infer<typeof TeleconsultationSessionDtoSchema>;
 
 export const WaitingRoomQueueItemDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   doctorName: z.string(),
@@ -80,7 +80,7 @@ export const WaitingRoomQueueItemDtoSchema = z.object({
 export type WaitingRoomQueueItemDto = z.infer<typeof WaitingRoomQueueItemDtoSchema>;
 
 export const IotConnectedDeviceDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   deviceSerial: z.string(),
   deviceModel: z.string(),
   deviceType: IotDeviceTypeEnum,
@@ -94,7 +94,7 @@ export const IotConnectedDeviceDtoSchema = z.object({
 export type IotConnectedDeviceDto = z.infer<typeof IotConnectedDeviceDtoSchema>;
 
 export const RpmTelemetryObservationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   deviceType: IotDeviceTypeEnum,
@@ -115,7 +115,7 @@ export const RpmTelemetryObservationDtoSchema = z.object({
 export type RpmTelemetryObservationDto = z.infer<typeof RpmTelemetryObservationDtoSchema>;
 
 export const RpmVitalBreachAlertDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   careProgram: RpmCareProgramEnum,
@@ -143,8 +143,8 @@ export const TelemedicineOverviewMetricsDtoSchema = z.object({
 export type TelemedicineOverviewMetricsDto = z.infer<typeof TelemedicineOverviewMetricsDtoSchema>;
 
 export const TelehealthAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -197,7 +197,7 @@ export const EnrollRpmPatientRequestSchema = z.object({
 export type EnrollRpmPatientRequest = z.infer<typeof EnrollRpmPatientRequestSchema>;
 
 export const AcknowledgeVitalBreachRequestSchema = z.object({
-  alertId: z.string().uuid(),
+  alertId: z.string().guid(),
   acknowledgedBy: z.string(),
   clinicalActionTaken: z.string(),
   escalateToVideoCall: z.boolean().default(false)

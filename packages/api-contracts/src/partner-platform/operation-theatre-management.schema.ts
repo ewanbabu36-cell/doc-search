@@ -137,11 +137,11 @@ export type PACUStatus = z.infer<typeof PACUStatusEnum>;
  */
 
 export const OperationTheatreComplexDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   complexCode: z.string(),
   complexName: z.string(),
   building: z.string(),
@@ -159,12 +159,12 @@ export const OperationTheatreComplexDtoSchema = z.object({
 export type OperationTheatreComplexDto = z.infer<typeof OperationTheatreComplexDtoSchema>;
 
 export const OperationTheatreRoomDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  complexId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  complexId: z.string().guid(),
   complexName: z.string().optional(),
   roomNumber: z.string(),
   roomName: z.string(),
@@ -181,7 +181,7 @@ export const OperationTheatreRoomDtoSchema = z.object({
   lastCleanedAt: z.string().datetime().nullable().optional(),
   hourlyRate: z.number(),
   isActive: z.boolean(),
-  currentSurgeryId: z.string().uuid().nullable().optional(),
+  currentSurgeryId: z.string().guid().nullable().optional(),
   currentPatientName: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
@@ -189,11 +189,11 @@ export const OperationTheatreRoomDtoSchema = z.object({
 export type OperationTheatreRoomDto = z.infer<typeof OperationTheatreRoomDtoSchema>;
 
 export const SurgicalProcedureDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   procedureCode: z.string(),
   procedureName: z.string(),
   specialty: SurgicalSpecialtyEnum,
@@ -212,23 +212,23 @@ export const SurgicalProcedureDtoSchema = z.object({
 export type SurgicalProcedureDto = z.infer<typeof SurgicalProcedureDtoSchema>;
 
 export const SurgeryRequestDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   requestNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   patientAge: z.number().int(),
   patientGender: z.string(),
-  encounterId: z.string().uuid().nullable().optional(),
-  admissionId: z.string().uuid().nullable().optional(),
+  encounterId: z.string().guid().nullable().optional(),
+  admissionId: z.string().guid().nullable().optional(),
   requestingDoctorName: z.string(),
   primarySurgeonName: z.string(),
   specialty: SurgicalSpecialtyEnum,
-  procedureId: z.string().uuid(),
+  procedureId: z.string().guid(),
   procedureName: z.string(),
   preOperativeDiagnosis: z.string(),
   clinicalIndication: z.string(),
@@ -250,13 +250,13 @@ export const SurgeryRequestDtoSchema = z.object({
 export type SurgeryRequestDto = z.infer<typeof SurgeryRequestDtoSchema>;
 
 export const PreOperativeAssessmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   assessedByAnaesthetist: z.string(),
   assessmentDate: z.string().datetime(),
@@ -279,13 +279,13 @@ export const PreOperativeAssessmentDtoSchema = z.object({
 export type PreOperativeAssessmentDto = z.infer<typeof PreOperativeAssessmentDtoSchema>;
 
 export const SurgicalConsentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   consentNumber: z.string(),
   procedureConsentGiven: z.boolean(),
@@ -306,18 +306,18 @@ export const SurgicalConsentDtoSchema = z.object({
 export type SurgicalConsentDto = z.infer<typeof SurgicalConsentDtoSchema>;
 
 export const OTScheduleDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   scheduleNumber: z.string(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   procedureName: z.string(),
-  roomId: z.string().uuid(),
+  roomId: z.string().guid(),
   roomName: z.string(),
   scheduledDate: z.string().datetime(),
   startTime: z.string().datetime(),
@@ -338,13 +338,13 @@ export const OTScheduleDtoSchema = z.object({
 export type OTScheduleDto = z.infer<typeof OTScheduleDtoSchema>;
 
 export const PreOpChecklistDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   verifiedByNurse: z.string(),
   patientIdentityVerified: z.boolean(),
   surgicalSiteMarked: z.boolean(),
@@ -365,13 +365,13 @@ export const PreOpChecklistDtoSchema = z.object({
 export type PreOpChecklistDto = z.infer<typeof PreOpChecklistDtoSchema>;
 
 export const SurgicalSafetyChecklistDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   stage: SurgicalSafetyStageEnum,
   conductedBy: z.string(),
   conductedRole: z.string(),
@@ -398,17 +398,17 @@ export const SurgicalSafetyChecklistDtoSchema = z.object({
 export type SurgicalSafetyChecklistDto = z.infer<typeof SurgicalSafetyChecklistDtoSchema>;
 
 export const OTTransferDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   transferNumber: z.string(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   sourceLocation: z.string(),
-  destinationRoomId: z.string().uuid(),
+  destinationRoomId: z.string().guid(),
   destinationRoomName: z.string(),
   transportStaffName: z.string(),
   handoverGivenBy: z.string(),
@@ -422,13 +422,13 @@ export const OTTransferDtoSchema = z.object({
 export type OTTransferDto = z.infer<typeof OTTransferDtoSchema>;
 
 export const AnaesthesiaRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   leadAnaesthetist: z.string(),
   anaesthesiaType: AnaesthesiaTypeEnum,
   inductionTime: z.string().datetime(),
@@ -448,13 +448,13 @@ export const AnaesthesiaRecordDtoSchema = z.object({
 export type AnaesthesiaRecordDto = z.infer<typeof AnaesthesiaRecordDtoSchema>;
 
 export const IntraoperativeRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   procedureName: z.string(),
   primarySurgeon: z.string(),
@@ -481,14 +481,14 @@ export const IntraoperativeRecordDtoSchema = z.object({
 export type IntraoperativeRecordDto = z.infer<typeof IntraoperativeRecordDtoSchema>;
 
 export const OperativeNoteDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
   noteNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   primarySurgeonName: z.string(),
@@ -511,14 +511,14 @@ export const OperativeNoteDtoSchema = z.object({
 export type OperativeNoteDto = z.infer<typeof OperativeNoteDtoSchema>;
 
 export const SurgicalSpecimenDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   specimenNumber: z.string(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   anatomicOriginSite: z.string(),
   specimenDescription: z.string(),
@@ -535,14 +535,14 @@ export const SurgicalSpecimenDtoSchema = z.object({
 export type SurgicalSpecimenDto = z.infer<typeof SurgicalSpecimenDtoSchema>;
 
 export const SurgicalImplantDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   implantTrackingNumber: z.string(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   implantName: z.string(),
   implantType: z.string(),
@@ -562,13 +562,13 @@ export const SurgicalImplantDtoSchema = z.object({
 export type SurgicalImplantDto = z.infer<typeof SurgicalImplantDtoSchema>;
 
 export const SurgicalConsumableUsageDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   itemCode: z.string(),
   itemName: z.string(),
   batchNumber: z.string(),
@@ -583,13 +583,13 @@ export const SurgicalConsumableUsageDtoSchema = z.object({
 export type SurgicalConsumableUsageDto = z.infer<typeof SurgicalConsumableUsageDtoSchema>;
 
 export const PACURecoveryRecordDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   recoveryBedNumber: z.string(),
@@ -617,14 +617,14 @@ export const PACURecoveryRecordDtoSchema = z.object({
 export type PACURecoveryRecordDto = z.infer<typeof PACURecoveryRecordDtoSchema>;
 
 export const PostoperativeTransferDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   transferNumber: z.string(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   originLocation: z.string(),
   destinationWardOrICU: z.string(),
@@ -639,14 +639,14 @@ export const PostoperativeTransferDtoSchema = z.object({
 export type PostoperativeTransferDto = z.infer<typeof PostoperativeTransferDtoSchema>;
 
 export const SurgeryCancellationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   cancellationNumber: z.string(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   procedureName: z.string(),
   cancellationReason: z.string(),
@@ -659,11 +659,11 @@ export const SurgeryCancellationDtoSchema = z.object({
 export type SurgeryCancellationDto = z.infer<typeof SurgeryCancellationDtoSchema>;
 
 export const OTAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   traceNumber: z.string(),
   actorId: z.string(),
   actorName: z.string(),
@@ -675,7 +675,7 @@ export const OTAuditTraceDtoSchema = z.object({
   justification: z.string(),
   ipAddress: z.string(),
   integrityHash: z.string(),
-  newState: z.record(z.unknown()).optional(),
+  newState: z.record(z.string(), z.unknown()).optional(),
   previousHash: z.string().optional(),
   timestamp: z.string().datetime()
 });
@@ -733,10 +733,10 @@ export type OTAnalyticsDto = z.infer<typeof OTAnalyticsDtoSchema>;
  */
 
 export const CreateOperationTheatreComplexRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   complexCode: z.string().min(2),
   complexName: z.string().min(3),
   building: z.string(),
@@ -748,7 +748,7 @@ export const CreateOperationTheatreComplexRequestSchema = z.object({
 export type CreateOperationTheatreComplexRequest = z.infer<typeof CreateOperationTheatreComplexRequestSchema>;
 
 export const UpdateOperationTheatreComplexRequestSchema = z.object({
-  complexId: z.string().uuid(),
+  complexId: z.string().guid(),
   complexName: z.string().min(3).optional(),
   operatingHours: z.string().optional(),
   hasLaminarAirflow: z.boolean().optional(),
@@ -758,11 +758,11 @@ export const UpdateOperationTheatreComplexRequestSchema = z.object({
 export type UpdateOperationTheatreComplexRequest = z.infer<typeof UpdateOperationTheatreComplexRequestSchema>;
 
 export const CreateOTRoomRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  complexId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  complexId: z.string().guid(),
   roomNumber: z.string().min(1),
   roomName: z.string().min(2),
   otType: OTTypeEnum,
@@ -778,10 +778,10 @@ export const CreateOTRoomRequestSchema = z.object({
 export type CreateOTRoomRequest = z.infer<typeof CreateOTRoomRequestSchema>;
 
 export const CreateSurgicalProcedureRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   procedureCode: z.string().min(2),
   procedureName: z.string().min(3),
   specialty: SurgicalSpecialtyEnum,
@@ -796,21 +796,21 @@ export const CreateSurgicalProcedureRequestSchema = z.object({
 export type CreateSurgicalProcedureRequest = z.infer<typeof CreateSurgicalProcedureRequestSchema>;
 
 export const CreateSurgeryRequestRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   patientAge: z.number().int().default(35),
   patientGender: z.string().default('M'),
-  encounterId: z.string().uuid().optional(),
-  admissionId: z.string().uuid().optional(),
+  encounterId: z.string().guid().optional(),
+  admissionId: z.string().guid().optional(),
   requestingDoctorName: z.string(),
   primarySurgeonName: z.string(),
   specialty: SurgicalSpecialtyEnum,
-  procedureId: z.string().uuid(),
+  procedureId: z.string().guid(),
   procedureName: z.string(),
   preOperativeDiagnosis: z.string().min(3),
   clinicalIndication: z.string().min(3),
@@ -827,8 +827,8 @@ export const CreateSurgeryRequestRequestSchema = z.object({
 export type CreateSurgeryRequestRequest = z.infer<typeof CreateSurgeryRequestRequestSchema>;
 
 export const ApproveSurgeryRequestRequestSchema = z.object({
-  requestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  requestId: z.string().guid(),
+  tenantId: z.string().guid(),
   approverName: z.string(),
   approverRole: z.string(),
   decisionNotes: z.string().min(3)
@@ -836,20 +836,20 @@ export const ApproveSurgeryRequestRequestSchema = z.object({
 export type ApproveSurgeryRequestRequest = z.infer<typeof ApproveSurgeryRequestRequestSchema>;
 
 export const RejectSurgeryRequestRequestSchema = z.object({
-  requestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  requestId: z.string().guid(),
+  tenantId: z.string().guid(),
   rejectorName: z.string(),
   reason: z.string().min(3)
 });
 export type RejectSurgeryRequestRequest = z.infer<typeof RejectSurgeryRequestRequestSchema>;
 
 export const CreatePreOperativeAssessmentRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   assessedByAnaesthetist: z.string(),
   asaClassification: ASAClassEnum,
@@ -868,12 +868,12 @@ export const CreatePreOperativeAssessmentRequestSchema = z.object({
 export type CreatePreOperativeAssessmentRequest = z.infer<typeof CreatePreOperativeAssessmentRequestSchema>;
 
 export const CreateSurgicalConsentRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   procedureConsentGiven: z.boolean().default(true),
   anaesthesiaConsentGiven: z.boolean().default(true),
@@ -889,16 +889,16 @@ export const CreateSurgicalConsentRequestSchema = z.object({
 export type CreateSurgicalConsentRequest = z.infer<typeof CreateSurgicalConsentRequestSchema>;
 
 export const CreateOTScheduleRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  surgeryRequestId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  surgeryRequestId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   procedureName: z.string(),
-  roomId: z.string().uuid(),
+  roomId: z.string().guid(),
   scheduledDate: z.string().datetime(),
   startTime: z.string().datetime(),
   endTime: z.string().datetime(),
@@ -914,9 +914,9 @@ export const CreateOTScheduleRequestSchema = z.object({
 export type CreateOTScheduleRequest = z.infer<typeof CreateOTScheduleRequestSchema>;
 
 export const RescheduleOTRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  newRoomId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
+  newRoomId: z.string().guid(),
   newStartTime: z.string().datetime(),
   newEndTime: z.string().datetime(),
   rescheduledBy: z.string(),
@@ -925,8 +925,8 @@ export const RescheduleOTRequestSchema = z.object({
 export type RescheduleOTRequest = z.infer<typeof RescheduleOTRequestSchema>;
 
 export const AssignSurgicalTeamRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
   primarySurgeonName: z.string(),
   assistantSurgeonName: z.string().optional(),
   leadAnaesthetistName: z.string(),
@@ -937,12 +937,12 @@ export const AssignSurgicalTeamRequestSchema = z.object({
 export type AssignSurgicalTeamRequest = z.infer<typeof AssignSurgicalTeamRequestSchema>;
 
 export const CompletePreOpChecklistRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   verifiedByNurse: z.string(),
   patientIdentityVerified: z.boolean(),
   surgicalSiteMarked: z.boolean(),
@@ -962,12 +962,12 @@ export const CompletePreOpChecklistRequestSchema = z.object({
 export type CompletePreOpChecklistRequest = z.infer<typeof CompletePreOpChecklistRequestSchema>;
 
 export const CompleteSafetyChecklistRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   stage: SurgicalSafetyStageEnum,
   conductedBy: z.string(),
   conductedRole: z.string(),
@@ -993,15 +993,15 @@ export const CompleteSafetyChecklistRequestSchema = z.object({
 export type CompleteSafetyChecklistRequest = z.infer<typeof CompleteSafetyChecklistRequestSchema>;
 
 export const CreateOTTransferRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   sourceLocation: z.string(),
-  destinationRoomId: z.string().uuid(),
+  destinationRoomId: z.string().guid(),
   transportStaffName: z.string(),
   handoverGivenBy: z.string(),
   handoverReceivedBy: z.string(),
@@ -1010,12 +1010,12 @@ export const CreateOTTransferRequestSchema = z.object({
 export type CreateOTTransferRequest = z.infer<typeof CreateOTTransferRequestSchema>;
 
 export const CreateAnaesthesiaRecordRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   leadAnaesthetist: z.string(),
   anaesthesiaType: AnaesthesiaTypeEnum,
   airwayDeviceUsed: z.string(),
@@ -1029,8 +1029,8 @@ export const CreateAnaesthesiaRecordRequestSchema = z.object({
 export type CreateAnaesthesiaRecordRequest = z.infer<typeof CreateAnaesthesiaRecordRequestSchema>;
 
 export const StartSurgeryRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
   startedBy: z.string(),
   surgicalApproach: z.string().min(3),
   notes: z.string().optional()
@@ -1038,8 +1038,8 @@ export const StartSurgeryRequestSchema = z.object({
 export type StartSurgeryRequest = z.infer<typeof StartSurgeryRequestSchema>;
 
 export const CompleteSurgeryRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
   completedBy: z.string(),
   intraoperativeFindings: z.string().min(5),
   procedureDetails: z.string().min(5),
@@ -1052,12 +1052,12 @@ export const CompleteSurgeryRequestSchema = z.object({
 export type CompleteSurgeryRequest = z.infer<typeof CompleteSurgeryRequestSchema>;
 
 export const CreateOperativeNoteRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   primarySurgeonName: z.string(),
@@ -1074,19 +1074,19 @@ export const CreateOperativeNoteRequestSchema = z.object({
 export type CreateOperativeNoteRequest = z.infer<typeof CreateOperativeNoteRequestSchema>;
 
 export const FinalizeOperativeNoteRequestSchema = z.object({
-  noteId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  noteId: z.string().guid(),
+  tenantId: z.string().guid(),
   finalizedBy: z.string()
 });
 export type FinalizeOperativeNoteRequest = z.infer<typeof FinalizeOperativeNoteRequestSchema>;
 
 export const CreateSurgicalSpecimenRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   anatomicOriginSite: z.string().min(2),
   specimenDescription: z.string().min(3),
@@ -1099,12 +1099,12 @@ export const CreateSurgicalSpecimenRequestSchema = z.object({
 export type CreateSurgicalSpecimenRequest = z.infer<typeof CreateSurgicalSpecimenRequestSchema>;
 
 export const CreateSurgicalImplantRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   implantName: z.string().min(3),
   implantType: z.string().min(2),
@@ -1119,12 +1119,12 @@ export const CreateSurgicalImplantRequestSchema = z.object({
 export type CreateSurgicalImplantRequest = z.infer<typeof CreateSurgicalImplantRequestSchema>;
 
 export const RecordConsumableUsageRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   itemCode: z.string(),
   itemName: z.string().min(2),
   batchNumber: z.string(),
@@ -1136,12 +1136,12 @@ export const RecordConsumableUsageRequestSchema = z.object({
 export type RecordConsumableUsageRequest = z.infer<typeof RecordConsumableUsageRequestSchema>;
 
 export const CreatePACURecordRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   recoveryBedNumber: z.string(),
@@ -1162,12 +1162,12 @@ export const CreatePACURecordRequestSchema = z.object({
 export type CreatePACURecordRequest = z.infer<typeof CreatePACURecordRequestSchema>;
 
 export const CreatePostoperativeTransferRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  scheduleId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  scheduleId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   originLocation: z.string().default('PACU_RECOVERY'),
   destinationWardOrICU: z.string(),
@@ -1179,8 +1179,8 @@ export const CreatePostoperativeTransferRequestSchema = z.object({
 export type CreatePostoperativeTransferRequest = z.infer<typeof CreatePostoperativeTransferRequestSchema>;
 
 export const CancelSurgeryRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
   cancellationReason: z.string().min(5),
   cancelledBy: z.string(),
   cancelledByRole: z.string(),
@@ -1190,18 +1190,18 @@ export const CancelSurgeryRequestSchema = z.object({
 export type CancelSurgeryRequest = z.infer<typeof CancelSurgeryRequestSchema>;
 
 export const CreateEmergencySurgeryRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   primarySurgeonName: z.string(),
   leadAnaesthetistName: z.string(),
   procedureName: z.string(),
   specialty: SurgicalSpecialtyEnum,
-  roomId: z.string().uuid(),
+  roomId: z.string().guid(),
   preOperativeDiagnosis: z.string().min(3),
   emergencyIndication: z.string().min(3),
   emergencyAuthorizationBy: z.string()
@@ -1209,8 +1209,8 @@ export const CreateEmergencySurgeryRequestSchema = z.object({
 export type CreateEmergencySurgeryRequest = z.infer<typeof CreateEmergencySurgeryRequestSchema>;
 
 export const OverrideOTConflictRequestSchema = z.object({
-  scheduleId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  scheduleId: z.string().guid(),
+  tenantId: z.string().guid(),
   authorizedBy: z.string(),
   authorizedRole: z.string(),
   conflictType: z.string(),

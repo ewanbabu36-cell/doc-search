@@ -45,7 +45,7 @@ export const CreateLabOrderSchema = z.object({
   organizationId: z.string().trim().optional(),
   branchId: z.string().trim().optional(),
   billingPolicy: z.string().trim().optional(),
-  metadata: z.record(z.unknown()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 export const CancelLabOrderSchema = z.object({
@@ -170,7 +170,7 @@ export const CreateCatalogTestSchema = z.object({
   preparationRequirements: z.string().trim().optional(),
   clinicalDescription: z.string().trim().optional(),
   status: z.string().trim().optional(),
-  metadata: z.record(z.unknown()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 export const UpdateCatalogTestSchema = CreateCatalogTestSchema.partial();

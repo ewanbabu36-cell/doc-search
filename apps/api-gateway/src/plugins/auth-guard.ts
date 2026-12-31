@@ -19,6 +19,7 @@ import { auditRepository } from '../repositories/core/AuditRepository.js';
 import { toDeterministicUuid } from '../repositories/company/PartnerOnboardingRepository.js';
 import { isValidUuid } from '../utils/uuid-guard.js';
 import { identitySecurityFoundationService } from '../services/security/IdentitySecurityFoundationService.js';
+import { mfaService } from '../services/security/MfaService.js';
 
 const logger = createLogger('auth-guard');
 
@@ -487,6 +488,29 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
       }
     }
 
+    // Optional strict admin MFA enrollment enforcement (REQUIRE_ADMIN_MFA=true in production onboarding)
+    const enforceAdminMfa = process.env['REQUIRE_ADMIN_MFA'] === 'true' || env.REQUIRE_ADMIN_MFA;
+    if (enforceAdminMfa) {
+      const reqPath = (request.url || '').split('?')[0] || '';
+      const isMfaExemptPath =
+        reqPath.startsWith('/api/v1/auth/mfa/') ||
+        reqPath === '/api/v1/auth/me' ||
+        reqPath === '/api/v1/auth/logout' ||
+        reqPath === '/api/v1/auth/change-password';
+      const privilegedRoles = new Set(['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN']);
+      const isPrivileged = (request.session.roles || []).some((r) => privilegedRoles.has(String(r).toUpperCase()));
+      if (isPrivileged && !isMfaExemptPath) {
+        const mfaEnabled = await mfaService.isMfaEnabled(request.session.userId);
+        if (!mfaEnabled) {
+          throw new AppError({
+            message: 'Multi-factor authentication (TOTP) enrollment is required for privileged administrator accounts.',
+            code: 'MFA_ENROLLMENT_REQUIRED' as ErrorCode,
+            statusCode: 403
+          });
+        }
+      }
+    }
+
     // =========================================================================
     // ZERO TRUST IDENTITY & SCOPE ENFORCEMENT
     // Reject any client attempts to cross tenant boundaries or tamper with scope
@@ -614,7 +638,12 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
             );
             if (pp) isPartnerOfTenant = true;
           }
-        } catch {}
+        } catch (err) {
+          logger.warn('Partner ownership verification lookup failed; denying cross-partner reference', {
+            requestId: request.id,
+            error: err instanceof Error ? err.message : String(err)
+          });
+        }
       }
 
       if (!isPartnerOfTenant) {
@@ -678,7 +707,12 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
               )
               .limit(1);
             if (fac) isFacilityOfTenant = true;
-          } catch {}
+          } catch (err) {
+            logger.warn('Branch ownership verification lookup failed; denying cross-branch reference', {
+              requestId: request.id,
+              error: err instanceof Error ? err.message : String(err)
+            });
+          }
         }
 
         if (!isFacilityOfTenant) {

@@ -41,8 +41,8 @@ export type PortalAccessRole = z.infer<typeof PortalAccessRoleEnum>;
 // ============================================================================
 
 export const WhatsAppMessageDtoSchema = z.object({
-  id: z.string().uuid(),
-  conversationId: z.string().uuid(),
+  id: z.string().guid(),
+  conversationId: z.string().guid(),
   direction: WhatsAppMessageDirectionEnum,
   senderPhone: z.string(),
   messageType: WhatsAppMessageTypeEnum,
@@ -56,8 +56,8 @@ export const WhatsAppMessageDtoSchema = z.object({
 export type WhatsAppMessageDto = z.infer<typeof WhatsAppMessageDtoSchema>;
 
 export const WhatsAppConversationThreadDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   phoneNumber: z.string(), // e.g. "+91 98201 54321"
@@ -71,7 +71,7 @@ export const WhatsAppConversationThreadDtoSchema = z.object({
 export type WhatsAppConversationThreadDto = z.infer<typeof WhatsAppConversationThreadDtoSchema>;
 
 export const HealthDocumentDispatchDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   patientName: z.string(),
   phoneNumber: z.string(),
@@ -86,7 +86,7 @@ export const HealthDocumentDispatchDtoSchema = z.object({
 export type HealthDocumentDispatchDto = z.infer<typeof HealthDocumentDispatchDtoSchema>;
 
 export const AarogyaPatientProfileDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   patientMrn: z.string(),
   abhaNumber: z.string().nullable().optional(),
   abhaAddress: z.string().nullable().optional(),
@@ -103,7 +103,7 @@ export const AarogyaPatientProfileDtoSchema = z.object({
 export type AarogyaPatientProfileDto = z.infer<typeof AarogyaPatientProfileDtoSchema>;
 
 export const LiveQueueTokenDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   tokenNumber: z.string(), // e.g. "TKN-042"
   patientMrn: z.string(),
   patientName: z.string(),
@@ -130,8 +130,8 @@ export const WhatsAppOverviewMetricsDtoSchema = z.object({
 export type WhatsAppOverviewMetricsDto = z.infer<typeof WhatsAppOverviewMetricsDtoSchema>;
 
 export const WhatsAppAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
   traceNumber: z.string(),
   action: z.string(),
   entityType: z.string(),
@@ -150,7 +150,7 @@ export type WhatsAppAuditTraceDto = z.infer<typeof WhatsAppAuditTraceDtoSchema>;
 // ============================================================================
 
 export const SendWhatsAppMessageRequestSchema = z.object({
-  conversationId: z.string().uuid(),
+  conversationId: z.string().guid(),
   messageType: WhatsAppMessageTypeEnum,
   textContent: z.string(),
   mediaUrl: z.string().nullable().optional()

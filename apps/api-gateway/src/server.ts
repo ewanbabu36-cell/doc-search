@@ -29,15 +29,33 @@ async function start(): Promise<void> {
     const { clinicalSweeperService } = await import('./services/partner/ClinicalSweeperService.js');
     clinicalSweeperService.start(parseInt(process.env['CLINICAL_SWEEPER_INTERVAL_MS'] || '60000', 10));
 
-    // Graceful Shutdown
+    // Graceful Shutdown with forced deadline guard so hung sockets cannot stall container termination
+    let isShuttingDown = false;
+    const shutdownDeadlineMs = parseInt(process.env['SHUTDOWN_TIMEOUT_MS'] || '10000', 10);
     const signals = ['SIGINT', 'SIGTERM'];
     for (const signal of signals) {
       process.on(signal, async () => {
-        logger.info(`Received ${signal}, initiating graceful shutdown...`);
-        clinicalSweeperService.stop();
-        await app.close();
-        await closeDatabase();
-        process.exit(0);
+        if (isShuttingDown) return;
+        isShuttingDown = true;
+        logger.info(`Received ${signal}, initiating graceful shutdown (deadline ${shutdownDeadlineMs}ms)...`);
+
+        const forceExitTimer = setTimeout(() => {
+          logger.error(`Graceful shutdown exceeded ${shutdownDeadlineMs}ms deadline; forcing exit.`);
+          process.exit(1);
+        }, shutdownDeadlineMs);
+        forceExitTimer.unref();
+
+        try {
+          clinicalSweeperService.stop();
+          await app.close();
+          await closeDatabase();
+          clearTimeout(forceExitTimer);
+          process.exit(0);
+        } catch (shutdownErr) {
+          logger.error('Error during graceful shutdown', shutdownErr);
+          clearTimeout(forceExitTimer);
+          process.exit(1);
+        }
       });
     }
   } catch (err) {

@@ -52,7 +52,7 @@ export const integrationRoutes: FastifyPluginAsync = async (fastify) => {
         webhookId: z.string().trim().max(128).optional(),
         targetUrl: z.string().url().optional(),
         eventType: z.string().trim().max(128).optional(),
-        payload: z.record(z.unknown()).optional(),
+        payload: z.record(z.string(), z.unknown()).optional(),
         secret: z.string().trim().min(1).max(512).optional()
       });
       const parsedBody = DispatchWebhookSchema.safeParse(request.body || {});

@@ -9,17 +9,17 @@ export const LoginRequestSchema = z.object({
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
 export const MFAChallengeSchema = z.object({
-  challengeId: z.string().uuid(),
+  challengeId: z.string().guid(),
   code: z.string().length(6)
 });
 
 export type MFAChallenge = z.infer<typeof MFAChallengeSchema>;
 
 export const TokenPayloadSchema = z.object({
-  sub: z.string().uuid(), // user id
+  sub: z.string().guid(), // user id
   email: z.string().email(),
-  tenantId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   roles: z.array(z.string()),
   permissions: z.array(z.string()),
   iat: z.number(),
@@ -32,12 +32,12 @@ export const AuthSessionResponseSchema = z.object({
   accessToken: z.string(),
   expiresIn: z.number(),
   user: z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     email: z.string().email(),
     firstName: z.string(),
     lastName: z.string(),
-    tenantId: z.string().uuid(),
-    branchId: z.string().uuid().optional(),
+    tenantId: z.string().guid(),
+    branchId: z.string().guid().optional(),
     roles: z.array(z.string())
   })
 });

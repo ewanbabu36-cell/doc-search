@@ -714,10 +714,10 @@ export interface ProcurementAnalyticsDto {
  */
 
 export const CreateVendorSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   vendorCode: z.string().min(2).max(50),
   legalName: z.string().min(2).max(255),
   tradeName: z.string().max(255).optional(),
@@ -743,8 +743,8 @@ export const CreateVendorSchema = z.object({
 export type CreateVendorRequest = z.infer<typeof CreateVendorSchema>;
 
 export const UpdateVendorSchema = z.object({
-  tenantId: z.string().uuid(),
-  vendorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  vendorId: z.string().guid(),
   legalName: z.string().min(2).max(255).optional(),
   tradeName: z.string().max(255).optional(),
   vendorCategory: VendorCategorySchema.optional(),
@@ -766,11 +766,11 @@ export const UpdateVendorSchema = z.object({
 export type UpdateVendorRequest = z.infer<typeof UpdateVendorSchema>;
 
 export const CreateVendorContractSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  vendorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  vendorId: z.string().guid(),
   contractNumber: z.string().min(2).max(100),
   title: z.string().min(2).max(255),
   effectiveDate: z.string().datetime(),
@@ -798,10 +798,10 @@ export const CreateVendorContractSchema = z.object({
 export type CreateVendorContractRequest = z.infer<typeof CreateVendorContractSchema>;
 
 export const CreateProcurementItemSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   itemCode: z.string().min(2).max(50),
   sku: z.string().max(50).optional(),
   barcode: z.string().max(100).optional(),
@@ -822,7 +822,7 @@ export const CreateProcurementItemSchema = z.object({
   isExpiryApplicable: z.boolean().default(true),
   isBatchApplicable: z.boolean().default(true),
   isSerialApplicable: z.boolean().default(false),
-  medicationCatalogId: z.string().uuid().optional(),
+  medicationCatalogId: z.string().guid().optional(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
   justification: z.string().min(3)
@@ -830,11 +830,11 @@ export const CreateProcurementItemSchema = z.object({
 export type CreateProcurementItemRequest = z.infer<typeof CreateProcurementItemSchema>;
 
 export const CreatePurchaseRequisitionSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  departmentId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  departmentId: z.string().guid().optional(),
   departmentName: z.string().min(1),
   storeName: z.string().min(1),
   requestedBy: z.string().min(1),
@@ -843,11 +843,11 @@ export const CreatePurchaseRequisitionSchema = z.object({
   isEmergency: z.boolean().default(false),
   reason: z.string().min(3),
   justification: z.string().optional(),
-  suggestedVendorId: z.string().uuid().optional(),
+  suggestedVendorId: z.string().guid().optional(),
   suggestedVendorName: z.string().optional(),
   items: z.array(
     z.object({
-      procurementItemId: z.string().uuid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       quantity: z.number().int().positive(),
@@ -862,12 +862,12 @@ export const CreatePurchaseRequisitionSchema = z.object({
 export type CreatePurchaseRequisitionRequest = z.infer<typeof CreatePurchaseRequisitionSchema>;
 
 export const ApprovePurchaseRequisitionSchema = z.object({
-  tenantId: z.string().uuid(),
-  requisitionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  requisitionId: z.string().guid(),
   tier: z.number().int().min(1).default(1),
   approvedItems: z.array(
     z.object({
-      itemId: z.string().uuid(),
+      itemId: z.string().guid(),
       approvedQuantity: z.number().int().min(0)
     })
   ).optional(),
@@ -879,8 +879,8 @@ export const ApprovePurchaseRequisitionSchema = z.object({
 export type ApprovePurchaseRequisitionRequest = z.infer<typeof ApprovePurchaseRequisitionSchema>;
 
 export const RejectPurchaseRequisitionSchema = z.object({
-  tenantId: z.string().uuid(),
-  requisitionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  requisitionId: z.string().guid(),
   reason: z.string().min(3),
   actorId: z.string().min(1),
   actorRole: z.string().min(1)
@@ -888,15 +888,15 @@ export const RejectPurchaseRequisitionSchema = z.object({
 export type RejectPurchaseRequisitionRequest = z.infer<typeof RejectPurchaseRequisitionSchema>;
 
 export const CreatePurchaseOrderSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  requisitionId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  requisitionId: z.string().guid().optional(),
   requisitionNumber: z.string().optional(),
-  vendorId: z.string().uuid(),
+  vendorId: z.string().guid(),
   vendorName: z.string().min(1),
-  contractId: z.string().uuid().optional(),
+  contractId: z.string().guid().optional(),
   contractNumber: z.string().optional(),
   deliveryLocation: z.string().min(1),
   expectedDeliveryDate: z.string().datetime(),
@@ -906,7 +906,7 @@ export const CreatePurchaseOrderSchema = z.object({
   notes: z.string().optional(),
   items: z.array(
     z.object({
-      procurementItemId: z.string().uuid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       orderedQuantity: z.number().int().positive(),
@@ -923,8 +923,8 @@ export const CreatePurchaseOrderSchema = z.object({
 export type CreatePurchaseOrderRequest = z.infer<typeof CreatePurchaseOrderSchema>;
 
 export const ApprovePurchaseOrderSchema = z.object({
-  tenantId: z.string().uuid(),
-  purchaseOrderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  purchaseOrderId: z.string().guid(),
   comments: z.string().optional(),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -933,8 +933,8 @@ export const ApprovePurchaseOrderSchema = z.object({
 export type ApprovePurchaseOrderRequest = z.infer<typeof ApprovePurchaseOrderSchema>;
 
 export const SendPurchaseOrderSchema = z.object({
-  tenantId: z.string().uuid(),
-  purchaseOrderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  purchaseOrderId: z.string().guid(),
   transmissionMethod: z.enum(['EMAIL', 'EDI_GATEWAY', 'VENDOR_PORTAL', 'MANUAL_DISPATCH']).default('EMAIL'),
   recipientEmail: z.string().email().optional(),
   notes: z.string().optional(),
@@ -944,11 +944,11 @@ export const SendPurchaseOrderSchema = z.object({
 export type SendPurchaseOrderRequest = z.infer<typeof SendPurchaseOrderSchema>;
 
 export const CreateGoodsReceiptSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  purchaseOrderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  purchaseOrderId: z.string().guid(),
   deliveryDocumentNumber: z.string().optional(),
   invoiceReferenceNumber: z.string().optional(),
   receivedDate: z.string().datetime(),
@@ -958,8 +958,8 @@ export const CreateGoodsReceiptSchema = z.object({
   remarks: z.string().optional(),
   items: z.array(
     z.object({
-      purchaseOrderItemId: z.string().uuid(),
-      procurementItemId: z.string().uuid(),
+      purchaseOrderItemId: z.string().guid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       receivedQuantity: z.number().int().min(0),
@@ -977,11 +977,11 @@ export const CreateGoodsReceiptSchema = z.object({
 export type CreateGoodsReceiptRequest = z.infer<typeof CreateGoodsReceiptSchema>;
 
 export const InspectGoodsReceiptSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  goodsReceiptId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  goodsReceiptId: z.string().guid(),
   inspectorId: z.string().min(1),
   inspectionDate: z.string().datetime(),
   status: QualityInspectionStatusSchema,
@@ -989,8 +989,8 @@ export const InspectGoodsReceiptSchema = z.object({
   notes: z.string().optional(),
   items: z.array(
     z.object({
-      goodsReceiptItemId: z.string().uuid(),
-      procurementItemId: z.string().uuid(),
+      goodsReceiptItemId: z.string().guid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       inspectedQuantity: z.number().int().positive(),
@@ -999,7 +999,7 @@ export const InspectGoodsReceiptSchema = z.object({
       quarantinedQuantity: z.number().int().min(0),
       defectCategory: z.string().optional(),
       rejectionReason: z.string().optional(),
-      checklist: z.record(z.boolean()).optional()
+      checklist: z.record(z.string(), z.boolean()).optional()
     })
   ).min(1),
   actorId: z.string().min(1),
@@ -1009,18 +1009,18 @@ export const InspectGoodsReceiptSchema = z.object({
 export type InspectGoodsReceiptRequest = z.infer<typeof InspectGoodsReceiptSchema>;
 
 export const CreateVendorReturnSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-  vendorId: z.string().uuid(),
-  goodsReceiptId: z.string().uuid().optional(),
-  purchaseOrderId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
+  vendorId: z.string().guid(),
+  goodsReceiptId: z.string().guid().optional(),
+  purchaseOrderId: z.string().guid().optional(),
   reason: z.string().min(3),
   requestedBy: z.string().min(1),
   items: z.array(
     z.object({
-      procurementItemId: z.string().uuid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       returnQuantity: z.number().int().positive(),
@@ -1037,8 +1037,8 @@ export const CreateVendorReturnSchema = z.object({
 export type CreateVendorReturnRequest = z.infer<typeof CreateVendorReturnSchema>;
 
 export const ApproveVendorReturnSchema = z.object({
-  tenantId: z.string().uuid(),
-  vendorReturnId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  vendorReturnId: z.string().guid(),
   vendorAcknowledgementRef: z.string().optional(),
   creditNoteRef: z.string().optional(),
   comments: z.string().optional(),
@@ -1049,14 +1049,14 @@ export const ApproveVendorReturnSchema = z.object({
 export type ApproveVendorReturnRequest = z.infer<typeof ApproveVendorReturnSchema>;
 
 export const CreatePurchaseInvoiceSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   vendorInvoiceNumber: z.string().min(1).max(100),
-  vendorId: z.string().uuid(),
-  purchaseOrderId: z.string().uuid().optional(),
-  goodsReceiptId: z.string().uuid().optional(),
+  vendorId: z.string().guid(),
+  purchaseOrderId: z.string().guid().optional(),
+  goodsReceiptId: z.string().guid().optional(),
   invoiceDate: z.string().datetime(),
   dueDate: z.string().datetime(),
   subtotal: z.number().min(0),
@@ -1070,8 +1070,8 @@ export const CreatePurchaseInvoiceSchema = z.object({
 export type CreatePurchaseInvoiceRequest = z.infer<typeof CreatePurchaseInvoiceSchema>;
 
 export const MatchPurchaseInvoiceSchema = z.object({
-  tenantId: z.string().uuid(),
-  purchaseInvoiceId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  purchaseInvoiceId: z.string().guid(),
   matchingType: z.enum(['TWO_WAY', 'THREE_WAY']).default('THREE_WAY'),
   tolerancePercentage: z.number().min(0).max(10).default(1.0),
   actorId: z.string().min(1),
@@ -1081,8 +1081,8 @@ export const MatchPurchaseInvoiceSchema = z.object({
 export type MatchPurchaseInvoiceRequest = z.infer<typeof MatchPurchaseInvoiceSchema>;
 
 export const ResolveProcurementExceptionSchema = z.object({
-  tenantId: z.string().uuid(),
-  exceptionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  exceptionId: z.string().guid(),
   resolutionStatus: ProcurementExceptionStatusSchema,
   resolution: z.string().min(5),
   actorId: z.string().min(1),
@@ -1092,19 +1092,19 @@ export const ResolveProcurementExceptionSchema = z.object({
 export type ResolveProcurementExceptionRequest = z.infer<typeof ResolveProcurementExceptionSchema>;
 
 export const CreateEmergencyPurchaseSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid().optional(),
   departmentName: z.string().min(1),
   storeName: z.string().min(1),
-  vendorId: z.string().uuid(),
+  vendorId: z.string().guid(),
   clinicalReason: z.string().min(5),
   justification: z.string().min(10),
   deliveryLocation: z.string().min(1),
   items: z.array(
     z.object({
-      procurementItemId: z.string().uuid(),
+      procurementItemId: z.string().guid(),
       itemCode: z.string().min(1),
       itemName: z.string().min(1),
       orderedQuantity: z.number().int().positive(),
@@ -1118,8 +1118,8 @@ export const CreateEmergencyPurchaseSchema = z.object({
 export type CreateEmergencyPurchaseRequest = z.infer<typeof CreateEmergencyPurchaseSchema>;
 
 export const SuspendVendorSchema = z.object({
-  tenantId: z.string().uuid(),
-  vendorId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  vendorId: z.string().guid(),
   reason: z.string().min(5),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),
@@ -1128,8 +1128,8 @@ export const SuspendVendorSchema = z.object({
 export type SuspendVendorRequest = z.infer<typeof SuspendVendorSchema>;
 
 export const CancelPurchaseOrderSchema = z.object({
-  tenantId: z.string().uuid(),
-  purchaseOrderId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  purchaseOrderId: z.string().guid(),
   reason: z.string().min(5),
   actorId: z.string().min(1),
   actorRole: z.string().min(1),

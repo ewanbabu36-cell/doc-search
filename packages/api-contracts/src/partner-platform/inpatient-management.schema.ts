@@ -139,34 +139,34 @@ export type BedTurnaroundStatus = z.infer<typeof BedTurnaroundStatusEnum>;
  * DTOs & Entity Schemas
  */
 export const InpatientUnitDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   unitCode: z.string(),
   unitName: z.string(),
   unitType: InpatientUnitTypeEnum,
   specialty: z.string(),
   building: z.string(),
   floor: z.string(),
-  headNurseId: z.string().uuid().nullable().optional(),
-  clinicalDirectorId: z.string().uuid().nullable().optional(),
+  headNurseId: z.string().guid().nullable().optional(),
+  clinicalDirectorId: z.string().guid().nullable().optional(),
   totalCapacity: z.number().int(),
   isActive: z.boolean(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type InpatientUnitDto = z.infer<typeof InpatientUnitDtoSchema>;
 
 export const InpatientWardDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  unitId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  unitId: z.string().guid(),
   wardCode: z.string(),
   wardName: z.string(),
   wardType: InpatientWardTypeEnum,
@@ -190,14 +190,14 @@ export const InpatientWardDtoSchema = z.object({
 export type InpatientWardDto = z.infer<typeof InpatientWardDtoSchema>;
 
 export const InpatientBedDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  wardId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  wardId: z.string().guid(),
   wardName: z.string().optional(),
-  roomId: z.string().uuid().nullable().optional(),
+  roomId: z.string().guid().nullable().optional(),
   roomNumber: z.string().optional(),
   bedCode: z.string(),
   bedNumber: z.string(),
@@ -210,10 +210,10 @@ export const InpatientBedDtoSchema = z.object({
   hasVentilator: z.boolean(),
   hasCardiacMonitor: z.boolean(),
   dailyChargeRate: z.number(),
-  currentPatientId: z.string().uuid().nullable().optional(),
+  currentPatientId: z.string().guid().nullable().optional(),
   currentPatientName: z.string().nullable().optional(),
   currentPatientMrn: z.string().nullable().optional(),
-  currentAdmissionId: z.string().uuid().nullable().optional(),
+  currentAdmissionId: z.string().guid().nullable().optional(),
   lastCleanedAt: z.string().datetime().nullable().optional(),
   lastOccupiedAt: z.string().datetime().nullable().optional(),
   isActive: z.boolean(),
@@ -224,16 +224,16 @@ export const InpatientBedDtoSchema = z.object({
 export type InpatientBedDto = z.infer<typeof InpatientBedDtoSchema>;
 
 export const InpatientAdmissionRequestDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   requestNumber: z.string(),
-  patientId: z.string().uuid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  encounterId: z.string().uuid().nullable().optional(),
+  encounterId: z.string().guid().nullable().optional(),
   referringDoctorName: z.string(),
   admittingDoctorName: z.string(),
   department: z.string(),
@@ -255,26 +255,26 @@ export const InpatientAdmissionRequestDtoSchema = z.object({
 export type InpatientAdmissionRequestDto = z.infer<typeof InpatientAdmissionRequestDtoSchema>;
 
 export const InpatientAdmissionDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   admissionNumber: z.string(),
-  admissionRequestId: z.string().uuid().nullable().optional(),
-  patientId: z.string().uuid(),
+  admissionRequestId: z.string().guid().nullable().optional(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   patientGender: z.string(),
   patientAge: z.number().int(),
-  encounterId: z.string().uuid().nullable().optional(),
+  encounterId: z.string().guid().nullable().optional(),
   admittingDoctorName: z.string(),
   attendingConsultantName: z.string(),
   department: z.string(),
   specialty: z.string(),
-  wardId: z.string().uuid(),
+  wardId: z.string().guid(),
   wardName: z.string(),
-  bedId: z.string().uuid(),
+  bedId: z.string().guid(),
   bedCode: z.string(),
   admissionType: AdmissionTypeEnum,
   admissionSource: z.string(),
@@ -301,23 +301,23 @@ export const InpatientAdmissionDtoSchema = z.object({
 export type InpatientAdmissionDto = z.infer<typeof InpatientAdmissionDtoSchema>;
 
 export const InpatientTransferDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   transferNumber: z.string(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  sourceWardId: z.string().uuid(),
+  sourceWardId: z.string().guid(),
   sourceWardName: z.string(),
-  sourceBedId: z.string().uuid(),
+  sourceBedId: z.string().guid(),
   sourceBedCode: z.string(),
-  destinationWardId: z.string().uuid(),
+  destinationWardId: z.string().guid(),
   destinationWardName: z.string(),
-  destinationBedId: z.string().uuid().nullable().optional(),
+  destinationBedId: z.string().guid().nullable().optional(),
   destinationBedCode: z.string().nullable().optional(),
   transferType: z.string(),
   priority: z.string(),
@@ -335,13 +335,13 @@ export const InpatientTransferDtoSchema = z.object({
 export type InpatientTransferDto = z.infer<typeof InpatientTransferDtoSchema>;
 
 export const InpatientNursingAssessmentDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   assessedBy: z.string(),
   shiftType: z.string(),
   assessmentType: z.string(),
@@ -359,13 +359,13 @@ export const InpatientNursingAssessmentDtoSchema = z.object({
 export type InpatientNursingAssessmentDto = z.infer<typeof InpatientNursingAssessmentDtoSchema>;
 
 export const InpatientVitalObservationDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   recordedBy: z.string(),
   temperatureCelsius: z.number().nullable().optional(),
   pulseBpm: z.number().int().nullable().optional(),
@@ -384,13 +384,13 @@ export const InpatientVitalObservationDtoSchema = z.object({
 export type InpatientVitalObservationDto = z.infer<typeof InpatientVitalObservationDtoSchema>;
 
 export const InpatientDoctorRoundDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   doctorName: z.string(),
   doctorSpecialty: z.string(),
   roundType: z.string(),
@@ -407,13 +407,13 @@ export const InpatientDoctorRoundDtoSchema = z.object({
 export type InpatientDoctorRoundDto = z.infer<typeof InpatientDoctorRoundDtoSchema>;
 
 export const InpatientDischargePlanDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   targetDischargeDate: z.string().datetime(),
   readinessStatus: DischargeReadinessStatusEnum,
   isMedicationReconciled: z.boolean(),
@@ -431,14 +431,14 @@ export const InpatientDischargePlanDtoSchema = z.object({
 export type InpatientDischargePlanDto = z.infer<typeof InpatientDischargePlanDtoSchema>;
 
 export const InpatientDischargeSummaryDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   summaryNumber: z.string(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   admissionDate: z.string().datetime(),
@@ -465,16 +465,16 @@ export const InpatientDischargeSummaryDtoSchema = z.object({
 export type InpatientDischargeSummaryDto = z.infer<typeof InpatientDischargeSummaryDtoSchema>;
 
 export const InpatientBedTurnaroundDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   turnaroundNumber: z.string(),
-  bedId: z.string().uuid(),
+  bedId: z.string().guid(),
   bedCode: z.string(),
-  wardId: z.string().uuid(),
-  vacatedByPatientId: z.string().uuid().nullable().optional(),
+  wardId: z.string().guid(),
+  vacatedByPatientId: z.string().guid().nullable().optional(),
   cleaningType: z.string(),
   requestedAt: z.string().datetime(),
   assignedHousekeeper: z.string().nullable().optional(),
@@ -491,15 +491,15 @@ export const InpatientBedTurnaroundDtoSchema = z.object({
 export type InpatientBedTurnaroundDto = z.infer<typeof InpatientBedTurnaroundDtoSchema>;
 
 export const InpatientBedBlockDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   blockNumber: z.string(),
-  bedId: z.string().uuid(),
+  bedId: z.string().guid(),
   bedCode: z.string(),
-  wardId: z.string().uuid(),
+  wardId: z.string().guid(),
   blockReason: z.string(),
   blockedFrom: z.string().datetime(),
   blockedUntil: z.string().datetime().nullable().optional(),
@@ -514,23 +514,23 @@ export const InpatientBedBlockDtoSchema = z.object({
 export type InpatientBedBlockDto = z.infer<typeof InpatientBedBlockDtoSchema>;
 
 export const InpatientAuditTraceDtoSchema = z.object({
-  id: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
+  id: z.string().guid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
   traceNumber: z.string(),
-  actorId: z.string().uuid().nullable().optional(),
+  actorId: z.string().guid().nullable().optional(),
   actorName: z.string(),
   actorRole: z.string(),
   action: z.string(),
   entityType: z.string(),
-  entityId: z.string().uuid(),
+  entityId: z.string().guid(),
   entityCode: z.string(),
-  patientId: z.string().uuid().nullable().optional(),
+  patientId: z.string().guid().nullable().optional(),
   patientMrn: z.string().nullable().optional(),
-  previousState: z.record(z.unknown()).nullable().optional(),
-  newState: z.record(z.unknown()),
+  previousState: z.record(z.string(), z.unknown()).nullable().optional(),
+  newState: z.record(z.string(), z.unknown()),
   justification: z.string(),
   ipAddress: z.string(),
   integrityHash: z.string(),
@@ -591,11 +591,11 @@ export type InpatientAnalyticsDto = z.infer<typeof InpatientAnalyticsDtoSchema>;
  * Mutation Request Payloads
  */
 export const CreateWardRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  unitId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  unitId: z.string().guid(),
   wardCode: z.string().min(2),
   wardName: z.string().min(2),
   wardType: InpatientWardTypeEnum,
@@ -612,8 +612,8 @@ export const CreateWardRequestSchema = z.object({
 export type CreateWardRequest = z.infer<typeof CreateWardRequestSchema>;
 
 export const UpdateWardRequestSchema = z.object({
-  wardId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  wardId: z.string().guid(),
+  tenantId: z.string().guid(),
   wardName: z.string().min(2),
   careLevel: InpatientCareLevelEnum,
   nursingStationName: z.string(),
@@ -624,11 +624,11 @@ export const UpdateWardRequestSchema = z.object({
 export type UpdateWardRequest = z.infer<typeof UpdateWardRequestSchema>;
 
 export const CreateBedRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  wardId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  wardId: z.string().guid(),
   bedCode: z.string().min(2),
   bedNumber: z.string().min(1),
   bedType: BedTypeEnum,
@@ -643,8 +643,8 @@ export const CreateBedRequestSchema = z.object({
 export type CreateBedRequest = z.infer<typeof CreateBedRequestSchema>;
 
 export const UpdateBedRequestSchema = z.object({
-  bedId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  bedId: z.string().guid(),
+  tenantId: z.string().guid(),
   bedType: BedTypeEnum,
   bedClass: BedClassEnum,
   dailyChargeRate: z.number().min(0),
@@ -657,11 +657,11 @@ export const UpdateBedRequestSchema = z.object({
 export type UpdateBedRequest = z.infer<typeof UpdateBedRequestSchema>;
 
 export const BlockBedRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  bedId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  bedId: z.string().guid(),
   blockReason: z.string(),
   authorizedBy: z.string(),
   justificationNotes: z.string().min(5)
@@ -669,16 +669,16 @@ export const BlockBedRequestSchema = z.object({
 export type BlockBedRequest = z.infer<typeof BlockBedRequestSchema>;
 
 export const CreateBedReservationRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
-  wardId: z.string().uuid(),
-  bedId: z.string().uuid(),
-  admissionRequestId: z.string().uuid().optional(),
+  wardId: z.string().guid(),
+  bedId: z.string().guid(),
+  admissionRequestId: z.string().guid().optional(),
   reservedFrom: z.string().datetime(),
   reservedUntil: z.string().datetime(),
   priority: z.string().default('ROUTINE'),
@@ -688,19 +688,19 @@ export const CreateBedReservationRequestSchema = z.object({
 export type CreateBedReservationRequest = z.infer<typeof CreateBedReservationRequestSchema>;
 
 export const CancelBedReservationRequestSchema = z.object({
-  reservationId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  reservationId: z.string().guid(),
+  tenantId: z.string().guid(),
   reason: z.string().min(5),
   cancelledBy: z.string()
 });
 export type CancelBedReservationRequest = z.infer<typeof CancelBedReservationRequestSchema>;
 
 export const CreateAdmissionRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  patientId: z.string().guid(),
   patientName: z.string(),
   patientMrn: z.string(),
   referringDoctorName: z.string(),
@@ -720,51 +720,51 @@ export const CreateAdmissionRequestSchema = z.object({
 export type CreateAdmissionRequest = z.infer<typeof CreateAdmissionRequestSchema>;
 
 export const ApproveAdmissionRequestSchema = z.object({
-  requestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  requestId: z.string().guid(),
+  tenantId: z.string().guid(),
   approverName: z.string(),
   approverRole: z.string(),
-  allocatedWardId: z.string().uuid(),
-  allocatedBedId: z.string().uuid(),
+  allocatedWardId: z.string().guid(),
+  allocatedBedId: z.string().guid(),
   justification: z.string().min(3)
 });
 export type ApproveAdmissionRequest = z.infer<typeof ApproveAdmissionRequestSchema>;
 
 export const RejectAdmissionRequestSchema = z.object({
-  requestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  requestId: z.string().guid(),
+  tenantId: z.string().guid(),
   rejectorName: z.string(),
   reason: z.string().min(5)
 });
 export type RejectAdmissionRequest = z.infer<typeof RejectAdmissionRequestSchema>;
 
 export const CancelAdmissionRequestSchema = z.object({
-  requestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  requestId: z.string().guid(),
+  tenantId: z.string().guid(),
   reason: z.string().min(5),
   cancelledBy: z.string()
 });
 export type CancelAdmissionRequest = z.infer<typeof CancelAdmissionRequestSchema>;
 
 export const AllocateBedRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  wardId: z.string().uuid(),
-  bedId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  wardId: z.string().guid(),
+  bedId: z.string().guid(),
   allocatedBy: z.string()
 });
 export type AllocateBedRequest = z.infer<typeof AllocateBedRequestSchema>;
 
 export const CreateTransferRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  destinationWardId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  destinationWardId: z.string().guid(),
   transferType: z.string().default('CLINICAL_ESCALATION'),
   priority: z.string().default('ROUTINE'),
   transferReason: z.string().min(5),
@@ -775,30 +775,30 @@ export const CreateTransferRequestSchema = z.object({
 export type CreateTransferRequest = z.infer<typeof CreateTransferRequestSchema>;
 
 export const ApproveTransferRequestSchema = z.object({
-  transferId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  transferId: z.string().guid(),
+  tenantId: z.string().guid(),
   approverName: z.string(),
-  assignedBedId: z.string().uuid(),
+  assignedBedId: z.string().guid(),
   justification: z.string().min(3)
 });
 export type ApproveTransferRequest = z.infer<typeof ApproveTransferRequestSchema>;
 
 export const CompleteTransferRequestSchema = z.object({
-  transferId: z.string().uuid(),
-  tenantId: z.string().uuid(),
-  destinationBedId: z.string().uuid(),
+  transferId: z.string().guid(),
+  tenantId: z.string().guid(),
+  destinationBedId: z.string().guid(),
   completedBy: z.string(),
   handoffConfirmed: z.boolean()
 });
 export type CompleteTransferRequest = z.infer<typeof CompleteTransferRequestSchema>;
 
 export const RecordNursingAssessmentRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   assessedBy: z.string(),
   shiftType: z.string(),
   assessmentType: z.string(),
@@ -815,12 +815,12 @@ export const RecordNursingAssessmentRequestSchema = z.object({
 export type RecordNursingAssessmentRequest = z.infer<typeof RecordNursingAssessmentRequestSchema>;
 
 export const RecordNursingNoteRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   authorName: z.string(),
   noteType: z.string(),
   shift: z.string(),
@@ -830,12 +830,12 @@ export const RecordNursingNoteRequestSchema = z.object({
 export type RecordNursingNoteRequest = z.infer<typeof RecordNursingNoteRequestSchema>;
 
 export const RecordCarePlanRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   nursingDiagnosis: z.string().min(3),
   expectedOutcome: z.string().min(5),
   interventions: z.string().min(5),
@@ -845,12 +845,12 @@ export const RecordCarePlanRequestSchema = z.object({
 export type RecordCarePlanRequest = z.infer<typeof RecordCarePlanRequestSchema>;
 
 export const RecordVitalObservationRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   recordedBy: z.string(),
   temperatureCelsius: z.number().optional(),
   pulseBpm: z.number().int().optional(),
@@ -868,12 +868,12 @@ export const RecordVitalObservationRequestSchema = z.object({
 export type RecordVitalObservationRequest = z.infer<typeof RecordVitalObservationRequestSchema>;
 
 export const RecordDoctorRoundRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   doctorName: z.string(),
   doctorSpecialty: z.string(),
   roundType: z.string().default('MORNING_PRIMARY_ROUND'),
@@ -888,12 +888,12 @@ export const RecordDoctorRoundRequestSchema = z.object({
 export type RecordDoctorRoundRequest = z.infer<typeof RecordDoctorRoundRequestSchema>;
 
 export const CreateDischargePlanRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
-  patientId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
+  patientId: z.string().guid(),
   targetDischargeDate: z.string().datetime(),
   coordinatorName: z.string(),
   transportArrangement: z.string().default('SELF_TRANSPORT'),
@@ -903,11 +903,11 @@ export const CreateDischargePlanRequestSchema = z.object({
 export type CreateDischargePlanRequest = z.infer<typeof CreateDischargePlanRequestSchema>;
 
 export const RequestDischargeRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
   requestingDoctorName: z.string(),
   dischargeType: z.string().default('ROUTINE_HOME'),
   conditionAtDischarge: z.string().default('STABLE_IMPROVED')
@@ -915,8 +915,8 @@ export const RequestDischargeRequestSchema = z.object({
 export type RequestDischargeRequest = z.infer<typeof RequestDischargeRequestSchema>;
 
 export const ApproveDischargeRequestSchema = z.object({
-  dischargeRequestId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  dischargeRequestId: z.string().guid(),
+  tenantId: z.string().guid(),
   clinicalClearance: z.boolean(),
   financialClearance: z.boolean(),
   insuranceClearance: z.boolean(),
@@ -925,19 +925,19 @@ export const ApproveDischargeRequestSchema = z.object({
 export type ApproveDischargeRequest = z.infer<typeof ApproveDischargeRequestSchema>;
 
 export const CompleteDischargeRequestSchema = z.object({
-  admissionId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  admissionId: z.string().guid(),
+  tenantId: z.string().guid(),
   dischargedBy: z.string(),
   dischargeDisposition: z.string().default('HOME_ROUTINE')
 });
 export type CompleteDischargeRequest = z.infer<typeof CompleteDischargeRequestSchema>;
 
 export const FinalizeDischargeSummaryRequestSchema = z.object({
-  tenantId: z.string().uuid(),
-  partnerId: z.string().uuid(),
-  organizationId: z.string().uuid(),
-  branchId: z.string().uuid(),
-  admissionId: z.string().uuid(),
+  tenantId: z.string().guid(),
+  partnerId: z.string().guid(),
+  organizationId: z.string().guid(),
+  branchId: z.string().guid(),
+  admissionId: z.string().guid(),
   attendingConsultantName: z.string(),
   finalPrimaryDiagnosis: z.string().min(3),
   finalSecondaryDiagnosis: z.string().optional(),
@@ -955,16 +955,16 @@ export const FinalizeDischargeSummaryRequestSchema = z.object({
 export type FinalizeDischargeSummaryRequest = z.infer<typeof FinalizeDischargeSummaryRequestSchema>;
 
 export const ReleaseBedRequestSchema = z.object({
-  bedId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  bedId: z.string().guid(),
+  tenantId: z.string().guid(),
   releasedBy: z.string(),
   reason: z.string().min(3)
 });
 export type ReleaseBedRequest = z.infer<typeof ReleaseBedRequestSchema>;
 
 export const CompleteCleaningRequestSchema = z.object({
-  turnaroundId: z.string().uuid(),
-  tenantId: z.string().uuid(),
+  turnaroundId: z.string().guid(),
+  tenantId: z.string().guid(),
   inspectedBy: z.string(),
   passed: z.boolean(),
   notes: z.string().optional()

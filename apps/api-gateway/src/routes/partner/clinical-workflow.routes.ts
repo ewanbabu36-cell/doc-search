@@ -27,7 +27,7 @@ export const CreatePatientSchema = z.object({
   branchId: z.string().trim().optional(),
   departmentId: z.string().trim().optional(),
   tenantId: z.string().trim().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   mrn: z.string().trim().optional()
 });
 
@@ -43,7 +43,7 @@ export const CreateEncounterSchema = z.object({
   branchId: z.string().trim().optional(),
   departmentId: z.string().trim().optional(),
   tenantId: z.string().trim().optional(),
-  metadata: z.record(z.unknown()).optional()
+  metadata: z.record(z.string(), z.unknown()).optional()
 });
 
 export const UpdateEncounterStatusSchema = z.object({
@@ -71,7 +71,7 @@ export const CreateQueueTokenSchema = z.object({
   departmentId: z.string().trim().optional(),
   queueDate: z.string().trim().optional(),
   estimatedWaitMinutes: z.number().int().positive().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 export const SaveConsultationSchema = z.object({
@@ -85,19 +85,19 @@ export const SaveConsultationSchema = z.object({
   examinationNotes: z.string().trim().optional(),
   assessmentNotes: z.string().trim().optional(),
   planNotes: z.string().trim().optional(),
-  vitals: z.record(z.any()).optional(),
-  diagnoses: z.union([z.array(z.string()), z.array(z.record(z.any()))]).optional(),
-  medications: z.array(z.record(z.any())).optional(),
-  prescriptions: z.array(z.record(z.any())).optional(),
+  vitals: z.record(z.string(), z.any()).optional(),
+  diagnoses: z.union([z.array(z.string()), z.array(z.record(z.string(), z.any()))]).optional(),
+  medications: z.array(z.record(z.string(), z.any())).optional(),
+  prescriptions: z.array(z.record(z.string(), z.any())).optional(),
   investigations: z.union([
     z.array(z.string()),
-    z.array(z.record(z.any())),
-    z.record(z.any())
+    z.array(z.record(z.string(), z.any())),
+    z.record(z.string(), z.any())
   ]).optional(),
   labInvestigations: z.union([
     z.array(z.string()),
-    z.array(z.record(z.any())),
-    z.record(z.any())
+    z.array(z.record(z.string(), z.any())),
+    z.record(z.string(), z.any())
   ]).optional(),
   followUpAdvice: z.string().trim().optional(),
   partnerId: z.string().trim().optional(),
@@ -148,7 +148,7 @@ export const CreateAppointmentSchema = z.object({
   departmentId: z.string().trim().optional(),
   appointmentType: z.string().trim().optional(),
   reason: z.string().trim().optional(),
-  metadata: z.record(z.any()).optional()
+  metadata: z.record(z.string(), z.any()).optional()
 });
 
 export const RescheduleAppointmentSchema = z.object({
@@ -161,9 +161,9 @@ export const CancelAppointmentSchema = z.object({
 });
 
 export const RecordEncounterVitalsSchema = z.object({
-  systolicBp: z.number({ required_error: 'systolicBp is required' }).min(40).max(300),
-  diastolicBp: z.number({ required_error: 'diastolicBp is required' }).min(20).max(200),
-  pulseRateBpm: z.number({ required_error: 'pulseRateBpm is required' }).min(20).max(300),
+  systolicBp: z.number({ error: 'systolicBp is required' }).min(40).max(300),
+  diastolicBp: z.number({ error: 'diastolicBp is required' }).min(20).max(200),
+  pulseRateBpm: z.number({ error: 'pulseRateBpm is required' }).min(20).max(300),
   temperatureFahrenheit: z.number().optional(),
   respiratoryRate: z.number().optional(),
   oxygenSaturationPercent: z.number().min(0).max(100).optional(),
@@ -176,7 +176,7 @@ export const RecordEncounterVitalsSchema = z.object({
 });
 
 export const CreateOpdPaymentSchema = z.object({
-  amount: z.number({ required_error: 'amount is required' }).positive('Payment amount must be greater than zero'),
+  amount: z.number({ error: 'amount is required' }).positive('Payment amount must be greater than zero'),
   paymentMethod: z.string().trim().optional(),
   consultationFee: z.number().optional(),
   registrationFee: z.number().optional(),

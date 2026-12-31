@@ -11,8 +11,8 @@ const RenewSubscriptionSchema = z.object({
 });
 
 const ChangePlanSchema = z.object({
-  planId: z.string().uuid().optional(),
-  targetPlanId: z.string().uuid().optional(),
+  planId: z.string().guid().optional(),
+  targetPlanId: z.string().guid().optional(),
   planCode: z.string().optional(),
   reason: z.string().optional(),
   effectiveImmediately: z.boolean().optional()
@@ -28,7 +28,7 @@ const CancelSubscriptionSchema = z.object({
 
 const NegotiateDealSchema = z.object({
   partnerId: z.string().min(10),
-  planId: z.string().uuid(),
+  planId: z.string().guid(),
   tenureCode: z.enum(['HALF_YEARLY', 'YEARLY', 'TWO_YEARS', 'THREE_YEARS', 'FIVE_YEARS']),
   customDiscountAmount: z.number().optional(),
   customDiscountPercent: z.number().optional(),
@@ -68,7 +68,7 @@ export const subscriptionRoutes: FastifyPluginAsync = async (fastify) => {
           message: 'Invalid negotiate-deal payload',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400,
-          details: parseResult.error.errors.map((e) => ({
+          details: parseResult.error.issues.map((e) => ({
             field: e.path.join('.'),
             message: e.message
           }))

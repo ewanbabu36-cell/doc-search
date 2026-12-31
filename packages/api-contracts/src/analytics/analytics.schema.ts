@@ -32,7 +32,7 @@ export type TrendDirection = z.infer<typeof TrendDirectionSchema>;
 
 // DTOs
 export const PlatformUsageMetricDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   metricCode: z.string().min(2),
   metricName: z.string().min(2),
   category: ReportCategorySchema,
@@ -47,7 +47,7 @@ export const PlatformUsageMetricDtoSchema = z.object({
 export type PlatformUsageMetricDto = z.infer<typeof PlatformUsageMetricDtoSchema>;
 
 export const CrossTenantAggregatedMetricDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   metricCategory: ReportCategorySchema,
   dimension: z.string(),
   anonymizedCohort: z.string(),
@@ -60,7 +60,7 @@ export const CrossTenantAggregatedMetricDtoSchema = z.object({
 export type CrossTenantAggregatedMetricDto = z.infer<typeof CrossTenantAggregatedMetricDtoSchema>;
 
 export const ApiTelemetryTimeSeriesDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   timestamp: z.string().datetime(),
   endpointCategory: z.string(),
   requestCountEstimate: z.number().int().min(0),
@@ -71,7 +71,7 @@ export const ApiTelemetryTimeSeriesDtoSchema = z.object({
 export type ApiTelemetryTimeSeriesDto = z.infer<typeof ApiTelemetryTimeSeriesDtoSchema>;
 
 export const SavedReportDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   reportName: z.string().min(3),
   code: z.string().min(3),
   category: ReportCategorySchema,
@@ -87,7 +87,7 @@ export const SavedReportDtoSchema = z.object({
 export type SavedReportDto = z.infer<typeof SavedReportDtoSchema>;
 
 export const SystemInsightDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   title: z.string().min(3),
   category: ReportCategorySchema,
   severity: InsightSeveritySchema,
@@ -101,13 +101,13 @@ export type SystemInsightDto = z.infer<typeof SystemInsightDtoSchema>;
 
 // Requests
 export const GenerateReportRequestSchema = z.object({
-  reportId: z.string().uuid(),
+  reportId: z.string().guid(),
   dateRange: z.string().min(3)
 });
 export type GenerateReportRequest = z.infer<typeof GenerateReportRequestSchema>;
 
 export const AcknowledgeInsightRequestSchema = z.object({
-  insightId: z.string().uuid(),
+  insightId: z.string().guid(),
   reason: z.string().min(3)
 });
 export type AcknowledgeInsightRequest = z.infer<typeof AcknowledgeInsightRequestSchema>;

@@ -136,7 +136,7 @@ export type SecurityAuditVerificationStatus = z.infer<typeof SecurityAuditVerifi
 
 // DTOs
 export const SecurityRoleDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   roleCode: z.string().min(2),
   roleName: z.string().min(2),
   description: z.string(),
@@ -146,7 +146,7 @@ export const SecurityRoleDtoSchema = z.object({
   isSystemRole: z.boolean().default(false),
   permissionCount: z.number().int().min(0).default(0),
   userCount: z.number().int().min(0).default(0),
-  createdById: z.string().uuid().optional(),
+  createdById: z.string().guid().optional(),
   createdByEmail: z.string().optional(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
@@ -154,7 +154,7 @@ export const SecurityRoleDtoSchema = z.object({
 export type SecurityRoleDto = z.infer<typeof SecurityRoleDtoSchema>;
 
 export const SecurityPermissionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   permissionCode: z.string().min(2),
   permissionName: z.string().min(2),
   domain: z.string().min(2),
@@ -169,31 +169,31 @@ export const SecurityPermissionDtoSchema = z.object({
 export type SecurityPermissionDto = z.infer<typeof SecurityPermissionDtoSchema>;
 
 export const SecurityRolePermissionDtoSchema = z.object({
-  id: z.string().uuid(),
-  roleId: z.string().uuid(),
+  id: z.string().guid(),
+  roleId: z.string().guid(),
   roleCode: z.string().optional(),
-  permissionId: z.string().uuid(),
+  permissionId: z.string().guid(),
   permissionCode: z.string().optional(),
   permissionName: z.string().optional(),
   action: SecurityPermissionActionSchema.optional(),
   riskLevel: SecurityRiskLevelSchema.optional(),
-  grantedById: z.string().uuid().optional(),
+  grantedById: z.string().guid().optional(),
   grantedByEmail: z.string(),
   grantedAt: z.string().datetime()
 });
 export type SecurityRolePermissionDto = z.infer<typeof SecurityRolePermissionDtoSchema>;
 
 export const SecurityUserRoleDtoSchema = z.object({
-  id: z.string().uuid(),
-  userId: z.string().uuid(),
+  id: z.string().guid(),
+  userId: z.string().guid(),
   userEmail: z.string().email(),
   userName: z.string().optional(),
-  roleId: z.string().uuid(),
+  roleId: z.string().guid(),
   roleCode: z.string(),
   roleName: z.string(),
   scopeType: SecurityScopeTypeSchema,
   scopeReference: z.string(),
-  assignedById: z.string().uuid().optional(),
+  assignedById: z.string().guid().optional(),
   assignedByEmail: z.string(),
   assignedAt: z.string().datetime(),
   expiresAt: z.string().datetime().optional(),
@@ -203,7 +203,7 @@ export const SecurityUserRoleDtoSchema = z.object({
 export type SecurityUserRoleDto = z.infer<typeof SecurityUserRoleDtoSchema>;
 
 export const SecurityPolicyDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   policyCode: z.string().min(2),
   name: z.string().min(2),
   description: z.string(),
@@ -214,22 +214,22 @@ export const SecurityPolicyDtoSchema = z.object({
   enforcementMode: SecurityPolicyEnforcementSchema,
   effectiveDate: z.string().datetime().optional(),
   expirationDate: z.string().datetime().optional(),
-  ownerId: z.string().uuid().optional(),
+  ownerId: z.string().guid().optional(),
   ownerEmail: z.string(),
-  approvedById: z.string().uuid().optional(),
+  approvedById: z.string().guid().optional(),
   approvedByEmail: z.string().optional(),
   approvedAt: z.string().datetime().optional(),
   version: z.string().default('1.0.0'),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type SecurityPolicyDto = z.infer<typeof SecurityPolicyDtoSchema>;
 
 export const SecuritySessionDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   sessionId: z.string(),
-  userId: z.string().uuid(),
+  userId: z.string().guid(),
   userEmail: z.string().email(),
   authenticationMethod: z.string(),
   ipHash: z.string(),
@@ -242,30 +242,30 @@ export const SecuritySessionDtoSchema = z.object({
   expiresAt: z.string().datetime(),
   terminatedAt: z.string().datetime().optional(),
   terminationReason: z.string().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type SecuritySessionDto = z.infer<typeof SecuritySessionDtoSchema>;
 
 export const SecurityCredentialDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   credentialCode: z.string(),
   credentialType: SecurityCredentialTypeSchema,
   ownerType: z.string(),
   ownerReference: z.string(),
   status: SecurityCredentialStatusSchema,
-  createdById: z.string().uuid().optional(),
+  createdById: z.string().guid().optional(),
   createdByEmail: z.string(),
   createdAt: z.string().datetime(),
   lastRotatedAt: z.string().datetime().optional(),
   nextRotationDue: z.string().datetime().optional(),
   revokedAt: z.string().datetime().optional(),
   expiresAt: z.string().datetime().optional(),
-  metadata: z.record(z.unknown()).default({})
+  metadata: z.record(z.string(), z.unknown()).default({})
 });
 export type SecurityCredentialDto = z.infer<typeof SecurityCredentialDtoSchema>;
 
 export const SecurityIncidentDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   incidentCode: z.string(),
   category: SecurityIncidentCategorySchema,
   severity: SecurityIncidentSeveritySchema,
@@ -273,25 +273,25 @@ export const SecurityIncidentDtoSchema = z.object({
   description: z.string(),
   source: z.string(),
   status: SecurityIncidentStatusSchema,
-  assignedToId: z.string().uuid().optional(),
+  assignedToId: z.string().guid().optional(),
   assignedToEmail: z.string().optional(),
   detectedAt: z.string().datetime(),
   acknowledgedAt: z.string().datetime().optional(),
   resolvedAt: z.string().datetime().optional(),
   resolutionNotes: z.string().optional(),
-  metadata: z.record(z.unknown()).default({}),
+  metadata: z.record(z.string(), z.unknown()).default({}),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime()
 });
 export type SecurityIncidentDto = z.infer<typeof SecurityIncidentDtoSchema>;
 
 export const SecurityAuditVerificationDtoSchema = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   verificationCode: z.string(),
   auditEventReference: z.string(),
   verificationType: z.string(),
   verificationStatus: SecurityAuditVerificationStatusSchema,
-  verifiedById: z.string().uuid().optional(),
+  verifiedById: z.string().guid().optional(),
   verifiedByEmail: z.string(),
   verifiedAt: z.string().datetime(),
   evidenceReference: z.string(),
@@ -334,17 +334,17 @@ export const UpdateRoleRequestSchema = z.object({
 export type UpdateRoleRequest = z.infer<typeof UpdateRoleRequestSchema>;
 
 export const AssignPermissionRequestSchema = z.object({
-  roleId: z.string().uuid(),
-  permissionId: z.string().uuid(),
+  roleId: z.string().guid(),
+  permissionId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type AssignPermissionRequest = z.infer<typeof AssignPermissionRequestSchema>;
 
 export const AssignUserRoleRequestSchema = z.object({
-  userId: z.string().uuid(),
+  userId: z.string().guid(),
   userEmail: z.string().email(),
-  roleId: z.string().uuid(),
+  roleId: z.string().guid(),
   scopeType: SecurityScopeTypeSchema,
   scopeReference: z.string().min(2),
   expiresAt: z.string().datetime().optional(),
@@ -354,7 +354,7 @@ export const AssignUserRoleRequestSchema = z.object({
 export type AssignUserRoleRequest = z.infer<typeof AssignUserRoleRequestSchema>;
 
 export const RevokeUserRoleRequestSchema = z.object({
-  userRoleId: z.string().uuid(),
+  userRoleId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
@@ -413,14 +413,14 @@ export const CreateSecurityIncidentRequestSchema = z.object({
 export type CreateSecurityIncidentRequest = z.infer<typeof CreateSecurityIncidentRequestSchema>;
 
 export const AcknowledgeSecurityIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   actorEmail: z.string().email(),
   reason: z.string().min(3)
 });
 export type AcknowledgeSecurityIncidentRequest = z.infer<typeof AcknowledgeSecurityIncidentRequestSchema>;
 
 export const ResolveSecurityIncidentRequestSchema = z.object({
-  incidentId: z.string().uuid(),
+  incidentId: z.string().guid(),
   resolutionStatus: SecurityIncidentStatusSchema,
   resolutionNotes: z.string().min(3),
   actorEmail: z.string().email()

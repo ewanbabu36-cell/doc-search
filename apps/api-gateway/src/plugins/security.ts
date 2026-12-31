@@ -2,8 +2,19 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import helmet from '@fastify/helmet';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
+import { Redis } from 'ioredis';
 import { verifyJwt, type VerifiedTokenClaims } from '@docsearch/auth';
+import { createLogger } from '@docsearch/shared-core';
 import { env } from '../config/env.js';
+
+const logger = createLogger('security-plugins');
+
+function isWebhookRoute(url: string): boolean {
+  return (
+    url.startsWith('/api/v1/partner/billing/webhooks') ||
+    url.startsWith('/api/v1/webhooks/')
+  );
+}
 
 interface RateLimitPrincipal {
   tenantId: string;
@@ -155,10 +166,50 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
     ]
   });
 
-  // 3. Hospital NAT-Safe Rate Limiting
-  // Authenticated clinical staff are keyed by tenantId:userId (5,000 req/min quota)
-  // Unauthenticated public traffic is keyed by IP (60 req/min quota for brute-force defense)
+  // 3. Hospital NAT-Safe Distributed Rate Limiting
+  // - When REDIS_URL is set: backed by Redis (`docsearch:rl:`) for cluster-wide & multi-replica enforcement.
+  // - skipOnError: true prevents transient Redis blips from taking down emergency clinical workflows.
+  // - Authenticated clinical staff are keyed by tenantId:userId (10,000 req/min quota).
+  // - Signed provider webhooks get a dedicated burst quota (600 req/min/IP) instead of unlimited exemption.
+  // - Unauthenticated public traffic is keyed by IP (RATE_LIMIT_MAX, default 100 req/min).
+  const redisUrl = process.env['REDIS_URL'] || env.REDIS_URL;
+  let rateLimitRedis: Redis | undefined;
+  if (redisUrl) {
+    try {
+      rateLimitRedis = new Redis(redisUrl, {
+        connectTimeout: 2000,
+        commandTimeout: 1000,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        lazyConnect: true,
+        retryStrategy: (times) => Math.min(times * 250, 5000)
+      });
+      rateLimitRedis.on('error', (err) => {
+        logger.warn('Redis rate-limit store error; failing open to protect availability', { error: err.message });
+      });
+      rateLimitRedis.connect().catch((err) => {
+        logger.warn('Redis rate-limit initial connection failed; retry scheduled', { error: err.message });
+      });
+      app.addHook('onClose', async () => {
+        if (rateLimitRedis) {
+          try {
+            await rateLimitRedis.quit();
+          } catch {
+            rateLimitRedis.disconnect();
+          }
+        }
+      });
+      logger.info('Distributed Redis rate-limit store enabled');
+    } catch (err) {
+      logger.warn('Unable to initialize Redis rate-limit client; falling back to local memory store', {
+        error: err instanceof Error ? err.message : String(err)
+      });
+      rateLimitRedis = undefined;
+    }
+  }
+
   await app.register(rateLimit, {
+    ...(rateLimitRedis ? { redis: rateLimitRedis, nameSpace: 'docsearch:rl:', skipOnError: true } : {}),
     timeWindow: env.RATE_LIMIT_TIME_WINDOW || 60000,
     allowList: (request) =>
       request.url === '/health' ||
@@ -171,19 +222,24 @@ export async function registerSecurityPlugins(app: FastifyInstance): Promise<voi
       request.url === '/api/v1/health' ||
       request.url.startsWith('/api/v1/health') ||
       request.url.startsWith('/api/v1/auth/launch-offer') ||
-      request.url.startsWith('/api/v1/auth/registration-form-config') ||
-      request.url.startsWith('/api/v1/partner/billing/webhooks') ||
-      request.url.startsWith('/api/v1/webhooks/notifications'),
+      request.url.startsWith('/api/v1/auth/registration-form-config'),
     keyGenerator: (request) => {
-      // 1. Only cryptographically verified sessions/JWTs receive user/tenant rate limit keys
+      // 1. Dedicated bucket for signed external provider webhooks
+      if (isWebhookRoute(request.url)) {
+        return `webhook:${request.ip}`;
+      }
+      // 2. Only cryptographically verified sessions/JWTs receive user/tenant rate limit keys
       const verified = resolveVerifiedRateLimitPrincipal(request);
       if (verified) {
         return `auth:${verified.tenantId}:${verified.userId}`;
       }
-      // 2. Strict fallback to client IP for all unauthenticated or unverified traffic
+      // 3. Strict fallback to client IP for all unauthenticated or unverified traffic
       return `ip:${request.ip}`;
     },
     max: (request) => {
+      if (isWebhookRoute(request.url)) {
+        return env.WEBHOOK_RATE_LIMIT_MAX || 600;
+      }
       // 🛡️ High throughput quota strictly reserved for cryptographically verified users
       if (resolveVerifiedRateLimitPrincipal(request)) {
         return 10000;

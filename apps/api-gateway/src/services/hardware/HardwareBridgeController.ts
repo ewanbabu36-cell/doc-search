@@ -26,7 +26,7 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (fastify) => {
     receiptType: z.enum(['OPD_TOKEN', 'PHARMACY_CASH_SLIP', 'LAB_ACCESSION']),
     hospitalName: z.string().default('DocSearch Multispeciality Hospital'),
     paperWidthMm: z.union([z.literal(58), z.literal(80)]).default(80),
-    data: z.record(z.any())
+    data: z.record(z.string(), z.any())
   });
 
   fastify.post('/api/v1/hardware/print/receipt', { preHandler: [authenticate] }, async (request, reply) => {
