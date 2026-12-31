@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { InternalEmployeeDto, EmploymentStatus, EmploymentType } from '@docsearch/api-contracts';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
 import {
   Card,
   Button,
@@ -135,7 +136,7 @@ export const EmployeeDirectoryView: React.FC<EmployeeDirectoryViewProps> = ({
       roleTitle: designationTitle,
       roleCode: rbacRole,
       tempPassword: generatedPass,
-      portalUrl: typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://partner.docsearch.health' : 'http://localhost:5173',
+      portalUrl: getPartnerPortalUrl('/'),
       forceResetFirstLogin,
       mfaEnforced
     });

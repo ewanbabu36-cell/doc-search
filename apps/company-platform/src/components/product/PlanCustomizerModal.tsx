@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Input, Select } from '@docsearch/ui-kit';
 import type { PlanDto, ProductDto, PlanStatus } from '@docsearch/api-contracts';
+import { secureFetch } from '../../services/api-client.js';
 
 interface PlanCustomizerModalProps {
   isOpen: boolean;
@@ -106,7 +107,7 @@ export const PlanCustomizerModal: React.FC<PlanCustomizerModalProps> = ({
       const url = initialPlan ? `/api/v1/company/plans/${initialPlan.id}` : '/api/v1/company/plans';
       const method = initialPlan ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         method,
         headers,
         body: JSON.stringify(payload)

@@ -1,4 +1,5 @@
 import { themes, type ThemeMode } from '@docsearch/ui-kit';
+import { secureFetch } from './api-client.js';
 
 const ALL_THEME_CLASSES = Object.values(themes) as string[];
 
@@ -21,7 +22,7 @@ export async function fetchCloudThemePreference(): Promise<ThemeMode | null> {
   if (!token) return null;
 
   try {
-    const res = await fetch('/api/v1/partner/account/preferences', {
+    const res = await secureFetch('/api/v1/partner/account/preferences', {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -68,7 +69,7 @@ export async function persistCloudThemePreference(newTheme: ThemeMode): Promise<
       }
 
       try {
-        const res = await fetch('/api/v1/partner/account/preferences', {
+        const res = await secureFetch('/api/v1/partner/account/preferences', {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${token}`,

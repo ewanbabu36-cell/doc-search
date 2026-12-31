@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 interface WebhookConnector {
   id: string;
@@ -42,7 +43,7 @@ export const CustomWebhookIngressBuilderView: React.FC = () => {
     setIsDispatching(true);
     setDispatchResult(null);
     try {
-      const res = await fetch('/api/v1/company/integration/webhooks/dispatch-test', {
+      const res = await secureFetch('/api/v1/company/integration/webhooks/dispatch-test', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

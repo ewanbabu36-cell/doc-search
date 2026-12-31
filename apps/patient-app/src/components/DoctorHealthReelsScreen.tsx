@@ -3,6 +3,7 @@ import { type Language } from '../i18n.js';
 import { type DoctorReelDto, type ReelCategory } from '@docsearch/api-contracts';
 import { doctorReelsService, REEL_CATEGORY_CONFIG } from '../services/doctor-reels-data.js';
 import { nativeBridge } from '../services/native-bridge.js';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 interface Props {
   language: Language;
@@ -102,7 +103,7 @@ export const DoctorHealthReelsScreen: React.FC<Props> = ({
 
   const handleReportSubmit = () => {
     void nativeBridge.triggerHaptic(15);
-    void fetch('/api/v1/reels/report', {
+    void secureFetch('/api/v1/reels/report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

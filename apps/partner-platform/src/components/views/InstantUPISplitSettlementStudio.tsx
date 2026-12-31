@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, Button, Badge, Input, Select } from '@docsearch/ui-kit';
 import { getUnifiedPartnerProfile } from '../../utils/roleProfileResolver.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface SplitTransaction {
   id: string;
@@ -83,7 +83,7 @@ export const InstantUPISplitSettlementStudio: React.FC = () => {
     setErrorMessage(null);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/partner/billing/doctor-payouts/settlements/generate', {
+      const res = await secureFetch('/api/v1/partner/billing/doctor-payouts/settlements/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

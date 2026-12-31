@@ -10,6 +10,7 @@
 
 import { encodeHlc, tickHlc, type HybridLogicalClock } from '@docsearch/shared-core';
 import { universalOfflineOutbox } from './universal-offline-outbox.js';
+import { secureFetch } from './api-client.js';
 
 export interface BlackoutTelemetry {
   nodeId: string;
@@ -169,7 +170,7 @@ export class BlackoutCrdtVaultService {
    * Pulls fresh tenant clinical baseline from API Gateway into local IndexedDB before rural blackout
    */
   public async prefetchTenantBaseline(token: string): Promise<{ success: boolean; patientsCached: number }> {
-    const res = await fetch('/api/v1/partner/clinical/sync/snapshot-export', {
+    const res = await secureFetch('/api/v1/partner/clinical/sync/snapshot-export', {
       headers: { Authorization: `Bearer ${token}` }
     });
     const json = await res.json();

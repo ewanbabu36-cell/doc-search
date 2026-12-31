@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Dialog, Button, Input, Select, Alert } from '@docsearch/ui-kit';
 import type { InpatientBedDto, InpatientWardDto } from '@docsearch/api-contracts';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface DirectAdmitBedDialogProps {
   isOpen: boolean;
@@ -50,7 +51,7 @@ export const DirectAdmitBedDialog: React.FC<DirectAdmitBedDialogProps> = ({
     async function loadDocs() {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_auth_token') : null;
-        const res = await fetch('/api/v1/partner/staff/members?staffType=DOCTOR', {
+        const res = await secureFetch('/api/v1/partner/staff/members?staffType=DOCTOR', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

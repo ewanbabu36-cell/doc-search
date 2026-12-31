@@ -10,6 +10,7 @@ import {
   type CanonicalTransactionRecord,
   type CanonicalDocumentRecord
 } from '../../services/partner/Patient360ContinuityService.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 function getSessionOrThrow(request: FastifyRequest) {
   if (!request.session) {
@@ -156,7 +157,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { patientId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const query = (request.query ?? {}) as Record<string, unknown>;
 
       const updated = await patient360ContinuityService.updateCanonicalPatient(session, params.patientId, {
@@ -202,7 +203,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { patientId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const query = (request.query ?? {}) as Record<string, unknown>;
 
       const updated = await patient360ContinuityService.updateCanonicalPatient(session, params.patientId, {
@@ -266,7 +267,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { patientId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const targetStatus = String(body['status'] ?? 'INACTIVE').toUpperCase() as 'ACTIVE' | 'INACTIVE';
       const updated = await patient360ContinuityService.updatePatientStatus(
         session,
@@ -291,7 +292,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { patientId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const targetPatientId = String(body['targetPatientId'] ?? '');
       const result = await patient360ContinuityService.mergeDuplicatePatient(
         session,
@@ -316,7 +317,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const query = (request.query ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
@@ -381,7 +382,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -414,7 +415,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -450,7 +451,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -483,7 +484,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { tokenId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const token = await patient360ContinuityService.transitionTokenQueueStatus(
         session,
@@ -537,7 +538,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const result = await patient360ContinuityService.recordDoctorConsultation(session, {
         patientId: String(body['patientId'] ?? ''),
@@ -567,7 +568,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -604,7 +605,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -654,7 +655,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -693,7 +694,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const doc = await patient360ContinuityService.linkClinicalDocument(session, {
         patientId: String(body['patientId'] ?? ''),
@@ -728,7 +729,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { documentId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const doc = await patient360ContinuityService.renameOrRelocateDocument(
         session,
@@ -754,7 +755,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { encounterId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const enc = await patient360ContinuityService.transitionEncounterStatus(
         session,
@@ -786,7 +787,7 @@ export async function patient360ContinuityRoutes(app: FastifyInstance): Promise<
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { encounterId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const enc = await patient360ContinuityService.exitPatientEncounter(
         session,

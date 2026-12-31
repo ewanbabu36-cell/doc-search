@@ -41,6 +41,7 @@ import {
   getDefaultPermissionsForRole
 } from '../../types/partner-staff-rbac.js';
 import { isDestructiveActionAllowed } from '../../utils/partnerRolePermissions.js';
+import { secureFetch } from '../../services/api-client.js';
 
 const maskPhone = (phone?: string) => {
   if (!phone) return '';
@@ -171,7 +172,7 @@ export const StaffDirectoryView: React.FC<StaffDirectoryViewProps> = ({
   const handleSendActivationLink = async (staff: OperationalStaffDto) => {
     setSendingActivationId(staff.id);
     try {
-      const res = await fetch(`/api/v1/partner/staff/members/${staff.id}/activation-link`, {
+      const res = await secureFetch(`/api/v1/partner/staff/members/${staff.id}/activation-link`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
       });
@@ -279,7 +280,7 @@ export const StaffDirectoryView: React.FC<StaffDirectoryViewProps> = ({
     localStorage.removeItem('docsearch_logged_out');
 
     try {
-      fetch('/api/v1/auth/quick-session', {
+      secureFetch('/api/v1/auth/quick-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface HqLicenseKeyGeneratorModalProps {
   isOpen: boolean;
@@ -47,7 +47,7 @@ export const HqLicenseKeyGeneratorModal: React.FC<HqLicenseKeyGeneratorModalProp
 
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/license/generate', {
+      const res = await secureFetch('/api/v1/company/license/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

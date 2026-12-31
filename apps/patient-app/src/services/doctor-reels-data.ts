@@ -2,6 +2,7 @@ import {
   type DoctorReelDto,
   type ReelCategory
 } from '@docsearch/api-contracts';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export const INITIAL_DOCTOR_REELS: DoctorReelDto[] = [];
 
@@ -55,7 +56,7 @@ class DoctorReelsService {
   public async fetchReels(category?: ReelCategory | 'ALL'): Promise<DoctorReelDto[]> {
     try {
       const qs = category && category !== 'ALL' ? `?category=${encodeURIComponent(category)}` : '';
-      const res = await fetch(`/api/v1/reels${qs}`);
+      const res = await secureFetch(`/api/v1/reels${qs}`);
       if (res.ok) {
         const json = (await res.json()) as { success?: boolean; data?: DoctorReelDto[] };
         if (json.success && Array.isArray(json.data)) {
@@ -92,7 +93,7 @@ class DoctorReelsService {
     this.saveReels();
 
     // Async sync to backend
-    void fetch(`/api/v1/reels/${reelId}/engage`, {
+    void secureFetch(`/api/v1/reels/${reelId}/engage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: reel.isLikedByPatient ? 'LIKE' : 'UNLIKE' })
@@ -108,7 +109,7 @@ class DoctorReelsService {
     reel.isSavedByPatient = !reel.isSavedByPatient;
     this.saveReels();
 
-    void fetch(`/api/v1/reels/${reelId}/engage`, {
+    void secureFetch(`/api/v1/reels/${reelId}/engage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: reel.isSavedByPatient ? 'SAVE' : 'UNSAVE' })
@@ -123,7 +124,7 @@ class DoctorReelsService {
     reel.sharesCount += 1;
     this.saveReels();
 
-    void fetch(`/api/v1/reels/${reelId}/engage`, {
+    void secureFetch(`/api/v1/reels/${reelId}/engage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'SHARE' })
@@ -138,7 +139,7 @@ class DoctorReelsService {
       reel.consultsBookedCount += 1;
       this.saveReels();
 
-      void fetch(`/api/v1/reels/${reelId}/engage`, {
+      void secureFetch(`/api/v1/reels/${reelId}/engage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'BOOK_CONSULT' })

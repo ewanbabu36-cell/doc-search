@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Dialog, Button, Alert } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface DoctorCrossFacilityDelayBroadcastDialogProps {
   isOpen: boolean;
@@ -32,7 +33,7 @@ export const DoctorCrossFacilityDelayBroadcastDialog: React.FC<DoctorCrossFacili
     setResultMessage(null);
 
     try {
-      const response = await fetch('/api/v1/partner/roster/cross-facility-delay-cascade', {
+      const response = await secureFetch('/api/v1/partner/roster/cross-facility-delay-cascade', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 import type {
   RoleDocumentRequirementsResponse,
   RoleDocumentRequirementItem
@@ -50,7 +50,7 @@ export const DynamicRoleDocumentChecklist: React.FC<DynamicRoleDocumentChecklist
         return;
       }
       const tenantQuery = currentUser?.tenantId ? `&tenantId=${encodeURIComponent(currentUser.tenantId)}` : '';
-      const res = await fetch(
+      const res = await secureFetch(
         `/api/v1/compliance/documents/requirements?role=${encodeURIComponent(role)}&facilityType=${encodeURIComponent(facilityType)}${tenantQuery}`,
         {
           headers: { Authorization: `Bearer ${token}` }
@@ -123,7 +123,7 @@ export const DynamicRoleDocumentChecklist: React.FC<DynamicRoleDocumentChecklist
       };
 
       const token = getAuthToken();
-      const res = await fetch('/api/v1/compliance/documents/upload', {
+      const res = await secureFetch('/api/v1/compliance/documents/upload', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

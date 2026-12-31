@@ -3,6 +3,7 @@ import { Button, Badge } from '@docsearch/ui-kit';
 import type { InvestigationOrderDto } from '@docsearch/api-contracts';
 import { hospitalEventBus } from '../../services/hospital-event-bus.js';
 import { getHardwareAgentEndpoint } from '../../services/hardware-printer-service.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface AutoAnalyzerSyncModalProps {
   isOpen: boolean;
@@ -90,7 +91,7 @@ export const AutoAnalyzerSyncModal: React.FC<AutoAnalyzerSyncModalProps> = ({
   const handleSyncFromMachine = async () => {
     setIsReading(true);
     try {
-      await fetch(`${getHardwareAgentEndpoint()}/api/v1/hardware/analyzer/simulate-feed`, {
+      await secureFetch(`${getHardwareAgentEndpoint()}/api/v1/hardware/analyzer/simulate-feed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

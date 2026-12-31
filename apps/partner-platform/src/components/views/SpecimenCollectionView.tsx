@@ -13,7 +13,7 @@ import {
   TableCell
 } from '@docsearch/ui-kit';
 import type { InvestigationOrderDto } from '@docsearch/api-contracts';
-import { apiRequest, getAuthToken } from '../../services/api-client.js';
+import {apiRequest, getAuthToken, secureFetch } from '../../services/api-client.js';
 import {
   useHardwareBarcodeScanner,
   playScannerAudioChime,
@@ -125,7 +125,7 @@ export const SpecimenCollectionView: React.FC<SpecimenCollectionViewProps> = ({
 
   React.useEffect(() => {
     const token = getAuthToken();
-    fetch('/api/v1/laboratory/vacutainer-tubes', {
+    secureFetch('/api/v1/laboratory/vacutainer-tubes', {
       headers: token ? { 'Authorization': `Bearer ${token}` } : {}
     })
       .then((r) => r.json())

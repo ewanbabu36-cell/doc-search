@@ -1,6 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { salesMarketingService } from '../../services/company/SalesMarketingService.js';
 import { authenticate, optionalAuthenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const salesMarketingRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -33,7 +34,7 @@ export const salesMarketingRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [optionalAuthenticate]
     },
     async (request, reply) => {
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const lead = await salesMarketingService.createLead(body, request.session);
       return reply.status(201).send({ success: true, data: lead });
     }
@@ -46,7 +47,7 @@ export const salesMarketingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { status: string; notes?: string };
+      const body = parseSafeBody<any>(request.body) as { status: string; notes?: string };
       const updated = await salesMarketingService.updateLeadStatus(id, body.status, body.notes, request.session);
       return { success: true, data: updated };
     }
@@ -71,7 +72,7 @@ export const salesMarketingRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const result = await salesMarketingService.convertLeadToPartner(id, body, request.session);
       return reply.status(201).send({ success: true, data: result });
     }

@@ -5,6 +5,7 @@ import {
   type ModularFeatureAction,
 } from '../registry/feature-registry.js';
 import { useHapticSoundFeedback } from './useHapticSoundFeedback.js';
+import { secureFetch } from '../../../services/api-client.js';
 
 export interface DockSlotItem {
   id: string;
@@ -64,7 +65,7 @@ export function useWorkspaceLayout() {
   const fetchLayout = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/partner/workspace/layout', {
+      const res = await secureFetch('/api/v1/partner/workspace/layout', {
         headers: { Accept: 'application/json' },
       });
       if (res.ok) {
@@ -149,7 +150,7 @@ export function useWorkspaceLayout() {
             };
           });
 
-          await fetch('/api/v1/partner/workspace/layout', {
+          await secureFetch('/api/v1/partner/workspace/layout', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

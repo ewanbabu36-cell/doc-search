@@ -2,6 +2,7 @@ import { type FastifyPluginAsync } from 'fastify';
 import { hqCommandCenterService, type HqQueryOptions } from '../../services/company/HqCommandCenterService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { circuitBreakerRegistry } from '../../services/reliability/CircuitBreakerService.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const hqCommandCenterRoutes: FastifyPluginAsync = async (fastify) => {
   const hqAdminGuard = [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')];
@@ -114,7 +115,7 @@ export const hqCommandCenterRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post('/api/v1/hq/command-center/circuit-breakers/:name/state', { preHandler: hqAdminGuard }, async (request, reply) => {
     const { name } = request.params as { name: string };
-    const body = (request.body || {}) as { state: 'CLOSED' | 'OPEN' | 'HALF_OPEN'; reason?: string };
+    const body = parseSafeBody<any>(request.body) as { state: 'CLOSED' | 'OPEN' | 'HALF_OPEN'; reason?: string };
     const breaker = circuitBreakerRegistry.get(name);
     if (!breaker) {
       reply.status(404);

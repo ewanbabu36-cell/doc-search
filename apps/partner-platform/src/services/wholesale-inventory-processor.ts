@@ -14,7 +14,7 @@ import {
   processWholesaleRows,
   parseCsvLines
 } from '../workers/wholesale-inventory.worker.js';
-import { getAuthToken } from './api-client.js';
+import {getAuthToken, secureFetch } from './api-client.js';
 
 export interface ProcessWholesaleCsvOptions {
   supplierName?: string;
@@ -169,7 +169,7 @@ export class WholesaleInventoryProcessor {
     };
 
     const token = getAuthToken();
-    const response = await fetch(`${apiBaseUrl}/api/v1/partner/pharmacy/invoices/ingest-wholesale`, {
+    const response = await secureFetch(`${apiBaseUrl}/api/v1/partner/pharmacy/invoices/ingest-wholesale`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

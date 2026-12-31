@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { showConfirm } from '../../utils/feedback.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 import {
   Card,
   Button,
@@ -149,7 +149,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
 
       const token = getAuthToken();
 
-      const res = await fetch(`/api/v1/commercial/hq/pipeline?${params.toString()}`, {
+      const res = await secureFetch(`/api/v1/commercial/hq/pipeline?${params.toString()}`, {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -183,7 +183,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch(`/api/v1/commercial/hq/partner/${partnerId}`, {
+      const res = await secureFetch(`/api/v1/commercial/hq/partner/${partnerId}`, {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -206,7 +206,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
   const fetchCatalogPlans = async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/commercial/plans', {
+      const res = await secureFetch('/api/v1/commercial/plans', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       const json = await res.json();
@@ -228,7 +228,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
   const fetchPartnerTypes = async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/commercial/hq/partner-types', {
+      const res = await secureFetch('/api/v1/commercial/hq/partner-types', {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) }
       });
       const json = await res.json();
@@ -253,7 +253,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch('/api/v1/commercial/hq/extend-grace', {
+      const res = await secureFetch('/api/v1/commercial/hq/extend-grace', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -292,7 +292,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch('/api/v1/commercial/hq/record-offline-payment', {
+      const res = await secureFetch('/api/v1/commercial/hq/record-offline-payment', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -331,7 +331,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch(`/api/v1/commercial/hq/plans/${planId}`, {
+      const res = await secureFetch(`/api/v1/commercial/hq/plans/${planId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -371,7 +371,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch(`/api/v1/commercial/hq/plans/${planId}`, {
+      const res = await secureFetch(`/api/v1/commercial/hq/plans/${planId}`, {
         method: 'DELETE',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -400,7 +400,7 @@ export const CommercialPipelineCockpitView: React.FC = () => {
     try {
       const token = getAuthToken();
 
-      const res = await fetch('/api/v1/commercial/hq/partner-types', {
+      const res = await secureFetch('/api/v1/commercial/hq/partner-types', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

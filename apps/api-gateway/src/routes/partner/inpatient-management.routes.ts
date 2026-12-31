@@ -17,6 +17,7 @@ import {
   type CreateDoctorRoundInput,
   type RecordVitalObservationInput
 } from '../../repositories/partner/InpatientManagementRepository.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('INPATIENT_IPD'));
@@ -44,7 +45,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateWardInput, 'tenantId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<CreateWardInput, 'tenantId'>;
       const data = await inpatientManagementService.createWard(payload, request.session);
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:inpatient:*`);
@@ -117,7 +118,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateBedInput, 'tenantId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<CreateBedInput, 'tenantId'>;
       const data = await inpatientManagementService.createBed(payload, request.session);
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:inpatient:*`);
@@ -135,7 +136,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         activeBedsCount?: number;
         planTier?: string;
       };
@@ -203,7 +204,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateAdmissionInput, 'tenantId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<CreateAdmissionInput, 'tenantId'>;
       const data = await inpatientManagementService.createAdmission(payload, request.session);
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:inpatient:*`);
@@ -221,7 +222,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<TransferBedInput, 'tenantId' | 'transferredBy'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<TransferBedInput, 'tenantId' | 'transferredBy'>;
       const data = await inpatientManagementService.transferBed(payload, request.session);
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:inpatient:*`);
@@ -239,7 +240,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<NursingNoteInput, 'tenantId' | 'nurseId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<NursingNoteInput, 'tenantId' | 'nurseId'>;
       const data = await inpatientManagementService.recordNursingNote(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -266,7 +267,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const payload = request.body as Omit<DischargeInput, 'tenantId' | 'admissionId' | 'dischargingDoctorId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<DischargeInput, 'tenantId' | 'admissionId' | 'dischargingDoctorId'>;
       const data = await inpatientManagementService.dischargePatient(
         {
           ...payload,
@@ -302,7 +303,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<CreateDoctorRoundInput, 'tenantId'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<CreateDoctorRoundInput, 'tenantId'>;
       const data = await inpatientManagementService.createDoctorRound(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -328,7 +329,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as Omit<RecordVitalObservationInput, 'tenantId' | 'recordedBy'>;
+      const payload = parseSafeBody<any>(request.body) as Omit<RecordVitalObservationInput, 'tenantId' | 'recordedBy'>;
       const data = await inpatientManagementService.recordVitalObservation(payload, request.session);
       reply.status(201);
       return { success: true, data };
@@ -405,7 +406,7 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
       preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...IPD_NURSE_DOCTOR_ROLES)]
     },
     async (request, reply) => {
-      const payload = request.body as any;
+      const payload = parseSafeBody<any>(request.body) as any;
       const data = await inpatientManagementService.createHousekeepingTask(payload, request.session);
 
       await horizontalSocketGateway.broadcast(request.session.tenantId, 'BED_SANITIZATION_REQUESTED', data);

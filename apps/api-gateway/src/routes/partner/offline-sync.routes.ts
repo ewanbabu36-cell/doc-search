@@ -3,6 +3,7 @@ import { getDatabase, offlineSyncQueue, and, eq, inArray } from '@docsearch/data
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { offlineSyncService, type OfflineMutationItem } from '../../services/reliability/OfflineSyncService.js';
 import { isValidUuid } from '../../utils/uuid-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const offlineSyncRoutes: FastifyPluginAsync = async (app) => {
   // 1. Replay Offline Queue (PostgreSQL-backed Idempotent Batch Replay)
@@ -16,7 +17,7 @@ export const offlineSyncRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         deviceId?: string;
         deviceCode?: string;
         syncBatchId?: string;

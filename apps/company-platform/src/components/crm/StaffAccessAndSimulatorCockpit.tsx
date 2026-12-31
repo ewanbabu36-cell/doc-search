@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface DecisionTierTrace {
   tierNumber: number;
@@ -59,7 +59,7 @@ export const StaffAccessAndSimulatorCockpit: React.FC<StaffAccessAndSimulatorCoc
     setSimulationResult(null);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/access/simulate', {
+      const res = await secureFetch('/api/v1/company/access/simulate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -91,7 +91,7 @@ export const StaffAccessAndSimulatorCockpit: React.FC<StaffAccessAndSimulatorCoc
     setLiveResult(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(
+      const res = await secureFetch(
         `/api/v1/company/partners/${partnerId}/effective-access?role=${encodeURIComponent(liveRole)}&action=${encodeURIComponent(liveAction)}`,
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
@@ -113,7 +113,7 @@ export const StaffAccessAndSimulatorCockpit: React.FC<StaffAccessAndSimulatorCoc
     if (!emergencyReason.trim()) return;
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/break-glass', {
+      const res = await secureFetch('/api/v1/company/break-glass', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

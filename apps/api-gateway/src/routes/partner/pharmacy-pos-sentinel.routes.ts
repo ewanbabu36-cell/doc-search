@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface BarcodeScanRequest {
   rawBarcodeString: string;
@@ -42,7 +43,7 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
   // 1. GS1 2D DataMatrix & EAN-13 Barcode Parser (<50ms)
   fastify.post('/api/v1/partner/pharmacy-pos/barcode/scan', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as BarcodeScanRequest;
+    const body = parseSafeBody<any>(request.body) as BarcodeScanRequest;
     const rawBarcode = body.rawBarcodeString || '08901234567891';
 
     let gtin = '08901234567891';
@@ -109,7 +110,7 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
   // 2. Strict FEFO (First-Expiry-First-Out) Transaction Lock
   fastify.post('/api/v1/partner/pharmacy-pos/fefo/validate-batch', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as FefoValidateRequest;
+    const body = parseSafeBody<any>(request.body) as FefoValidateRequest;
 
     const itemCode = body.itemCode || 'MED-AUG-625';
     const selectedBatch = body.selectedBatchNumber;
@@ -161,7 +162,7 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
   // 3. Statutory Schedule H1 / Schedule X Narcotics Dual-Signature Register (🛡️ Pharmacist / Admin Role Enforced)
   fastify.post('/api/v1/partner/pharmacy-pos/schedule-h1/dispense', { preHandler: [requireRoles('PHARMACIST', 'DOCTOR', 'SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as ScheduleH1DispenseRequest;
+    const body = parseSafeBody<any>(request.body) as ScheduleH1DispenseRequest;
 
     const entryId = `H1-REG-${Date.now().toString(36).toUpperCase()}`;
     const drugName = body.drugName || 'Fentanyl Citrate Injection 50mcg/ml 2ml';
@@ -241,7 +242,7 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
   // 4. Pharmacy Counter POS Checkout & Thermal Receipt Payload (Atomic Transaction Boundary)
   fastify.post('/api/v1/partner/pharmacy-pos/bill/checkout', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as BillCheckoutRequest;
+    const body = parseSafeBody<any>(request.body) as BillCheckoutRequest;
 
     const invoiceNumber = `PHARM-INV-${Date.now().toString(36).toUpperCase()}`;
     const patientUhId = body.patientUhId || 'UHID-2026-9901';

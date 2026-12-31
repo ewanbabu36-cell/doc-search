@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Badge, Alert } from '@docsearch/ui-kit';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface DigitalTwinData {
   timestamp: string;
@@ -50,7 +50,7 @@ export const GodModeExecutiveDigitalTwinView: React.FC = () => {
     setError(null);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/partner/billing/executive/live-digital-twin', {
+      const res = await secureFetch('/api/v1/partner/billing/executive/live-digital-twin', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       const json = await res.json();
@@ -76,7 +76,7 @@ export const GodModeExecutiveDigitalTwinView: React.FC = () => {
     setClawbackMessage(null);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/partner/billing/doctor-payouts/clawback', {
+      const res = await secureFetch('/api/v1/partner/billing/doctor-payouts/clawback', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -108,7 +108,7 @@ export const GodModeExecutiveDigitalTwinView: React.FC = () => {
     setExportingPnl(true);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/partner/billing/executive/automated-pnl-export', {
+      const res = await secureFetch('/api/v1/partner/billing/executive/automated-pnl-export', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       const json = await res.json();

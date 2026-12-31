@@ -6,7 +6,7 @@ import {
   type PartnerAccountPlanFeaturesData,
   type FeatureEntitlementDto
 } from '../../services/partner-account-service.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 import {
   Card,
   Badge,
@@ -55,7 +55,7 @@ export const PartnerAccountPlanView: React.FC<PartnerAccountPlanViewProps> = ({
 
   useEffect(() => {
     const token = getAuthToken();
-    fetch('/api/v1/license/machine-fingerprint', {
+    secureFetch('/api/v1/license/machine-fingerprint', {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
       .then((r) => r.json())
@@ -111,6 +111,7 @@ export const PartnerAccountPlanView: React.FC<PartnerAccountPlanViewProps> = ({
   const org = data?.organizationProfile;
   const limits = data?.limits;
   const allFeatures = data?.features || [];
+  const isFreeForeverPlan = plan?.code === 'LIFETIME_FREE_SUBSCRIPTIONLESS' || Number(plan?.basePrice) === 0;
 
   // Extract unique categories dynamically from real database features
   const categories = useMemo(() => {
@@ -416,7 +417,7 @@ export const PartnerAccountPlanView: React.FC<PartnerAccountPlanViewProps> = ({
       )}
 
       {/* ── LOCKED Full-Screen Barrier (Locked ≠ Deleted) ────────── */}
-      {(sub?.isLocked || sub?.isExpired || sub?.licenseStatus === 'LOCKED') && (
+      {(sub?.isLocked || (!isFreeForeverPlan && (sub?.isExpired || sub?.licenseStatus === 'LOCKED'))) && (
         <div
           style={{
             position: 'fixed',
@@ -758,14 +759,18 @@ export const PartnerAccountPlanView: React.FC<PartnerAccountPlanViewProps> = ({
                 </span>
                 <div>
                   <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#F8FAFC', display: 'block' }}>
-                    {sub?.isExpired
+                    {isFreeForeverPlan
+                      ? '100% Free Lifetime Access'
+                      : sub?.isExpired
                       ? 'Subscription Expired'
                       : sub?.isInGracePeriod
                       ? 'Subscription In Grace Period'
                       : 'Subscription Validity'}
                   </span>
                   <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>
-                    {sub?.daysRemaining !== null && sub?.daysRemaining !== undefined
+                    {isFreeForeverPlan
+                      ? 'Zero subscription fees • No expiry lockout • Unlimited verified seats'
+                      : sub?.daysRemaining !== null && sub?.daysRemaining !== undefined
                       ? `${sub.daysRemaining} days remaining`
                       : 'Active without fixed expiration'}
                   </span>

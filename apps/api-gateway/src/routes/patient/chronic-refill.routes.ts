@@ -4,6 +4,7 @@ import {
   type ChronicRefillOrderRequest
 } from '../../services/patient/ChronicRefillPredictorService.js';
 import { authenticate } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const chronicRefillRoutes: FastifyPluginAsync = async (fastify) => {
   /**
@@ -75,7 +76,7 @@ export const chronicRefillRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate]
     },
     async (request, reply) => {
-      const body = request.body as ChronicRefillOrderRequest;
+      const body = parseSafeBody<any>(request.body) as ChronicRefillOrderRequest;
       const session = (request as any).session;
       if (session?.roles?.includes('PATIENT')) {
         const callerPatientId = session.patientId || session.userId;

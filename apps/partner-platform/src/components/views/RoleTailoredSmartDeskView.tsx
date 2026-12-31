@@ -3,6 +3,7 @@ import { Card, Button, Badge } from '@docsearch/ui-kit';
 import type { HospitalStaffUser } from '../auth/HospitalStaffLogin.js';
 import type { PartnerModuleKey, RolePerspective } from '../PartnerPlatformShell.js';
 import { isHospitalExecutive } from '../../utils/partnerRolePermissions.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface RoleTailoredSmartDeskViewProps {
   currentRole: RolePerspective;
@@ -61,7 +62,7 @@ export const RoleTailoredSmartDeskView: React.FC<RoleTailoredSmartDeskViewProps>
     async function loadTelemetry() {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_auth_token') : null;
-        const res = await fetch('/api/v1/partner/command-center/overview', {
+        const res = await secureFetch('/api/v1/partner/command-center/overview', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

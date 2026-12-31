@@ -70,6 +70,7 @@ const DynamicReportCustomizerModal = React.lazy(() => import('./dialogs/DynamicR
 const CustomTestLibraryManagerModal = React.lazy(() => import('./dialogs/CustomTestLibraryManagerModal.js').then(m => ({ default: m.CustomTestLibraryManagerModal })));
 
 import { ErrorState, DataPulse, Badge, SkeletonPage, SkeletonTable, playAudioFeedback, Button } from '@docsearch/ui-kit';
+import { secureFetch } from '../services/api-client.js';
 
 export type ActiveInvestigationTab =
   | 'overview'
@@ -353,7 +354,7 @@ export const ClinicalInvestigationDomainManager: React.FC<ClinicalInvestigationD
     );
 
     // 🚨 Persist NABL 15-Minute Critical Panic Verbal Intimation Audit Trail
-    void fetch(`/api/v1/partner/lab/orders/${testOrder.id}/panic-intimation`, {
+    void secureFetch(`/api/v1/partner/lab/orders/${testOrder.id}/panic-intimation`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -8,6 +8,7 @@ import {
   type CampaignCalculatedMetrics
 } from '@docsearch/shared-core';
 import { PartnerCampaignShowcasePanel, DocSearchLogo, DocSearch3DLogoLoader } from '@docsearch/ui-kit';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export type HealthcareFacilityType = 'PATHOLOGY' | 'CLINIC' | 'PHARMACY' | 'HOSPITAL' | 'DIAGNOSTIC_CENTRE' | 'COMPANY_HQ';
 
@@ -528,7 +529,7 @@ export const UnifiedHealthcareLoginModal: React.FC<Props> = ({
     let mounted = true;
     const fetchFormPolicy = async () => {
       try {
-        const res = await fetch('/api/v1/auth/registration-form-config');
+        const res = await secureFetch('/api/v1/auth/registration-form-config');
         if (res.ok) {
           const json = (await res.json()) as any;
           if (json && json.success && json.data && mounted) {
@@ -668,7 +669,7 @@ export const UnifiedHealthcareLoginModal: React.FC<Props> = ({
 
   const fetchFormPolicy = async () => {
     try {
-      const res = await fetch('/api/v1/auth/registration-form-config');
+      const res = await secureFetch('/api/v1/auth/registration-form-config');
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -686,7 +687,7 @@ export const UnifiedHealthcareLoginModal: React.FC<Props> = ({
 
   const fetchServerPartners = async () => {
     try {
-      const res = await fetch('/api/v1/auth/self-registered-partners');
+      const res = await secureFetch('/api/v1/auth/self-registered-partners');
       if (res.ok) {
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
@@ -772,7 +773,7 @@ export const UnifiedHealthcareLoginModal: React.FC<Props> = ({
     setIsSubmitting(true);
 
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await secureFetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1198,7 +1199,7 @@ export const UnifiedHealthcareLoginModal: React.FC<Props> = ({
     } catch {}
 
     // Synchronize immediately to API Gateway so Admin (Port 5174) and Directory receive it across ports
-    fetch('/api/v1/auth/self-register', {
+    secureFetch('/api/v1/auth/self-register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

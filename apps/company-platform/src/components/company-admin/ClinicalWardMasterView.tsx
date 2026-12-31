@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Select, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface WardClassItem {
   id: string;
@@ -40,7 +41,7 @@ export const ClinicalWardMasterView: React.FC = () => {
     setIsLoading(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/company/masters/ward-classes', {
+      const res = await secureFetch('/api/v1/company/masters/ward-classes', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -62,7 +63,7 @@ export const ClinicalWardMasterView: React.FC = () => {
     e.preventDefault();
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/company/masters/ward-classes', {
+      const res = await secureFetch('/api/v1/company/masters/ward-classes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

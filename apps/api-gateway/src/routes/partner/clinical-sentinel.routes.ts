@@ -1,6 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { sepsisDeteriorationSentinelService, type SepsisAssessmentRequest } from '../../services/clinical/SepsisDeteriorationSentinelService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const clinicalSentinelRoutes: FastifyPluginAsync = async (fastify) => {
   /**
@@ -13,7 +14,7 @@ export const clinicalSentinelRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE')]
     },
     async (request) => {
-      const body = request.body as SepsisAssessmentRequest;
+      const body = parseSafeBody<any>(request.body) as SepsisAssessmentRequest;
       const evaluation = sepsisDeteriorationSentinelService.evaluatePatientRisk(body);
       return {
         success: true,

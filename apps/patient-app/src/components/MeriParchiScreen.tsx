@@ -4,6 +4,7 @@ import { patientApiService, type PatientPrescription, type PatientLabReport, typ
 import { speakAdvice } from '../utils/voice-assistant.js';
 import { PaperParchiScannerModal } from './PaperParchiScannerModal.js';
 import { AiJargonFreeReportExplainerCard } from './reports/AiJargonFreeReportExplainerCard.js';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 interface Props {
   language: Language;
@@ -49,7 +50,7 @@ export const MeriParchiScreen: React.FC<Props> = ({ language, onBack }) => {
     showNotification(language === 'hi' ? `${lab.testName} के लिए सत्यापित रिपोर्ट डाउनलोड हो रही है...` : `Downloading verified PDF for ${lab.testName}...`);
     try {
       const headers = patientApiService.getAuthHeaders();
-      const res = await fetch(`/api/v1/patient/lab-reports/${encodeURIComponent(lab.id)}/pdf`, { headers });
+      const res = await secureFetch(`/api/v1/patient/lab-reports/${encodeURIComponent(lab.id)}/pdf`, { headers });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
         showNotification(err?.message || (language === 'hi' ? 'PDF अभी उपलब्ध नहीं है।' : 'Lab PDF could not be generated yet.'));

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Select, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface MedicationMasterItem {
   id: string;
@@ -53,7 +54,7 @@ export const NationalFormularyMasterView: React.FC = () => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
       const url = `/api/v1/company/masters/medications${query ? `?q=${encodeURIComponent(query)}` : '?limit=100'}`;
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -101,7 +102,7 @@ export const NationalFormularyMasterView: React.FC = () => {
         : '/api/v1/company/masters/medications';
       const method = editingId ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -132,7 +133,7 @@ export const NationalFormularyMasterView: React.FC = () => {
     if (!ok) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch(`/api/v1/company/masters/medications/${id}`, {
+      const res = await secureFetch(`/api/v1/company/masters/medications/${id}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

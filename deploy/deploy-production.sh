@@ -51,20 +51,37 @@ if [[ ! -f ".env.production" ]]; then
   if [[ -f ".env.production.example" ]]; then
     echo -e "${YELLOW}[*] Creating .env.production from template...${NC}"
     cp .env.production.example .env.production
-    # Generate random secrets if placeholders exist
+    # Generate random secrets if placeholders exist (fail-closed for external provider/TOTP secrets)
     JWT_SECRET_RAND=$(openssl rand -hex 32)
     ENC_KEY_RAND=$(openssl rand -hex 32)
+    RLS_SECRET_RAND=$(openssl rand -hex 32)
+    FOUNDER_KEY_RAND=$(openssl rand -hex 32)
     PG_PASS_RAND=$(openssl rand -hex 16)
     REDIS_PASS_RAND=$(openssl rand -hex 16)
     BACKUP_KEY_RAND=$(openssl rand -hex 32)
+    WA_TOKEN_RAND=$(openssl rand -hex 24)
+    UPI_SECRET_RAND=$(openssl rand -hex 24)
+    TG_SECRET_RAND=$(openssl rand -hex 24)
+    ABDM_SECRET_RAND=$(openssl rand -hex 24)
+    RZP_WEBHOOK_RAND=$(openssl rand -hex 24)
+    DISP_SECRET_RAND=$(openssl rand -hex 24)
 
     sed -i "s/REPLACE_WITH_HEX_64_CHAR_MASTER_JWT_KEY_MIN_32_BYTES_REQUIRED/${JWT_SECRET_RAND}/g" .env.production
     sed -i "s/REPLACE_WITH_64_CHAR_HEX_AES256_ENCRYPTION_KEY/${ENC_KEY_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_HEX_64_CHAR_RLS_HMAC_SECRET/${RLS_SECRET_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_HEX_64_CHAR_FOUNDER_MASTER_KEY/${FOUNDER_KEY_RAND}/g" .env.production
     sed -i "s/REPLACE_WITH_SECURE_64_CHAR_PASSWORD_A1b2C3d4!/${PG_PASS_RAND}/g" .env.production
     sed -i "s/REPLACE_WITH_SECURE_32_CHAR_REDIS_PASSWORD/${REDIS_PASS_RAND}/g" .env.production
-    sed -i "s/REPLACE_WITH_32_CHAR_BACKUP_ENCRYPTION_SECRET/${BACKUP_KEY_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_64_CHAR_HEX_BACKUP_AES256_KEY/${BACKUP_KEY_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_WHATSAPP_VERIFY_TOKEN/${WA_TOKEN_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_UPI_SOUNDBOX_WEBHOOK_SECRET/${UPI_SECRET_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_TELEGRAM_WEBHOOK_SECRET/${TG_SECRET_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_ABDM_CALLBACK_SECRET/${ABDM_SECRET_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_RAZORPAY_WEBHOOK_SECRET/${RZP_WEBHOOK_RAND}/g" .env.production
+    sed -i "s/REPLACE_WITH_RANDOM_WEBHOOK_DISPATCH_SECRET/${DISP_SECRET_RAND}/g" .env.production
     chmod 600 .env.production
-    echo -e "${GREEN}[✔] Created fresh .env.production with auto-generated cryptographic keys (chmod 600).${NC}"
+    echo -e "${GREEN}[✔] Created .env.production with auto-generated cryptographic keys (chmod 600).${NC}"
+    echo -e "${YELLOW}[!] Complete remaining placeholders (FOUNDER_TOTP_SECRET, BACKUP_DATABASE_URL, real provider creds) before re-running deploy-production.sh.${NC}"
   else
     echo -e "${RED}[✘] Missing .env.production and .env.production.example!${NC}"
     exit 1

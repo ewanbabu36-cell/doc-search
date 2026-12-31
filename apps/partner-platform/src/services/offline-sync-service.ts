@@ -1,3 +1,4 @@
+import { secureFetch } from './api-client.js';
 /**
  * DOCSEARCH OFFLINE-FIRST PWA CACHE & BATCH REPLAY SYNCHRONIZER
  * Epic Systems / District Hospital Standard: Uninterrupted OPD Token & Cashiering
@@ -185,7 +186,7 @@ class OfflineSyncService {
     this.notifyListeners();
 
     try {
-      const response = await fetch('/api/v1/partner/offline-sync/batch-replay', {
+      const response = await secureFetch('/api/v1/partner/offline-sync/batch-replay', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

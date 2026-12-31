@@ -14,6 +14,7 @@ import type {
   StaffLifecycleStatus,
   CredentialLifecycleStatus
 } from '../../services/security/IdentitySecurityFoundationService.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 function getSessionOrThrow(request: FastifyRequest) {
   if (!request.session) {
@@ -66,7 +67,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate, requireRoles(...WORKFLOW_ADMIN_ROLES)] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const codeOrDepartment = String(
         body['codeOrDepartment'] ?? body['departmentKey'] ?? 'OPD'
       );
@@ -100,7 +101,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -174,7 +175,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -215,7 +216,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { taskId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -255,7 +256,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { taskId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -324,7 +325,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { taskId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const priority = String(body['priority'] ?? 'URGENT') as TaskPriorityLevel;
       const reason = String(body['reason'] ?? 'Clinical priority update');
@@ -385,7 +386,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { taskId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const result = await universalHealthcareWorkflowEngineService.evaluateTaskSLAAndEscalate(
         session,
@@ -417,7 +418,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { taskId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const trigger = String(body['trigger'] ?? 'MANUAL_ESCALATION') as EscalationTriggerType;
       const toTier = String(body['toTier'] ?? 'DEPARTMENT_HEAD') as EscalationTier;
@@ -450,7 +451,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate, requireRoles(...CLINICAL_WORKFLOW_STAFF_ROLES)] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
 
       const workflowInstanceId = String(body['workflowInstanceId'] ?? '');
       const type = String(body['type'] ?? 'SAMPLE_REJECTED') as WorkflowExceptionType;
@@ -482,7 +483,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { exceptionId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const resolution = String(body['resolution'] ?? body['resolutionNotes'] ?? 'Exception resolved');
 
       const result = await universalHealthcareWorkflowEngineService.resolveException(
@@ -507,7 +508,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??
@@ -553,7 +554,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       const session = getSessionOrThrow(request);
       const params = request.params as { handoffId: string };
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const action = String(body['action'] ?? body['decision'] ?? 'ACCEPT') as
         | 'ACCEPT'
         | 'REJECT'
@@ -585,7 +586,7 @@ export async function universalWorkflowRoutes(app: FastifyInstance): Promise<voi
     { preHandler: [authenticate] },
     async (request, reply) => {
       const session = getSessionOrThrow(request);
-      const body = (request.body ?? {}) as Record<string, unknown>;
+      const body = (parseSafeBody<any>(request.body) ?? {}) as Record<string, unknown>;
       const headers = request.headers as Record<string, string | undefined>;
       const idempotencyKey =
         (body['idempotencyKey'] ? String(body['idempotencyKey']) : undefined) ??

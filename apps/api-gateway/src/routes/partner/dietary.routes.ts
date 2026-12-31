@@ -4,6 +4,7 @@ import { authenticate, requirePermission, requireRoles } from '../../plugins/aut
 
 const CLINICAL_DIETARY_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE'] as const;
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('DIETARY'));
@@ -49,7 +50,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:kitchen', 'create')]
     },
     async (request, reply) => {
-      const kitchen = await dietaryService.createKitchen((request.body || {}) as Record<string, unknown>, request.session);
+      const kitchen = await dietaryService.createKitchen(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: kitchen });
     }
   );
@@ -71,7 +72,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:diet-type', 'create')]
     },
     async (request, reply) => {
-      const dietType = await dietaryService.createDietType((request.body || {}) as Record<string, unknown>, request.session);
+      const dietType = await dietaryService.createDietType(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: dietType });
     }
   );
@@ -95,7 +96,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:assessment', 'create')]
     },
     async (request, reply) => {
-      const assessment = await dietaryService.createAssessment((request.body || {}) as Record<string, unknown>, request.session);
+      const assessment = await dietaryService.createAssessment(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: assessment });
     }
   );
@@ -143,7 +144,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:order', 'create')]
     },
     async (request, reply) => {
-      const order = await dietaryService.createOrder((request.body || {}) as Record<string, unknown>, request.session);
+      const order = await dietaryService.createOrder(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: order });
     }
   );
@@ -167,7 +168,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:production', 'create')]
     },
     async (request, reply) => {
-      const plan = await dietaryService.createProductionPlan((request.body || {}) as Record<string, unknown>, request.session);
+      const plan = await dietaryService.createProductionPlan(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: plan });
     }
   );
@@ -190,7 +191,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:quality', 'create')]
     },
     async (request, reply) => {
-      const check = await dietaryService.recordQualityCheck((request.body || {}) as Record<string, unknown>, request.session);
+      const check = await dietaryService.recordQualityCheck(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: check });
     }
   );
@@ -202,7 +203,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:tray', 'create')]
     },
     async (request, reply) => {
-      const tray = await dietaryService.createTrayAssembly((request.body || {}) as Record<string, unknown>, request.session);
+      const tray = await dietaryService.createTrayAssembly(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: tray });
     }
   );
@@ -213,7 +214,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:dispatch', 'create')]
     },
     async (request, reply) => {
-      const dispatch = await dietaryService.dispatchMeal((request.body || {}) as Record<string, unknown>, request.session);
+      const dispatch = await dietaryService.dispatchMeal(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: dispatch });
     }
   );
@@ -237,7 +238,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as Record<string, unknown> as { reason?: string };
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown> as { reason?: string };
       const refused = await dietaryService.refuseMeal(id, body?.reason || 'PATIENT_REFUSED', request.session);
       return { success: true, data: refused };
     }
@@ -250,7 +251,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:billing', 'create')]
     },
     async (request, reply) => {
-      const billing = await dietaryService.createBillingReference((request.body || {}) as Record<string, unknown>, request.session);
+      const billing = await dietaryService.createBillingReference(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: billing });
     }
   );
@@ -261,7 +262,7 @@ export const dietaryRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('dietary:procurement', 'create')]
     },
     async (request, reply) => {
-      const procurement = await dietaryService.createProcurementReference((request.body || {}) as Record<string, unknown>, request.session);
+      const procurement = await dietaryService.createProcurementReference(parseSafeBody<any>(request.body) as Record<string, unknown>, request.session);
       return reply.status(201).send({ success: true, data: procurement });
     }
   );

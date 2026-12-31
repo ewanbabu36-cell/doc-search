@@ -12,6 +12,7 @@ import { BookOpdModal } from './components/BookOpdModal.js';
 import { MeritDoctorMarketplaceScreen } from './components/MeritDoctorMarketplaceScreen.js';
 import { DoctorHealthReelsScreen } from './components/DoctorHealthReelsScreen.js';
 import { nativeBridge } from './services/native-bridge.js';
+import { secureFetch } from './utils/secure-fetch.js';
 
 export type PatientScreen = 'HOME' | 'QUEUE' | 'PARCHI' | 'DAWA' | 'VIDEO' | 'BOOK' | 'PROFILE' | 'MARKETPLACE' | 'PLUS' | 'REELS';
 
@@ -89,7 +90,7 @@ export const App: React.FC = () => {
           window.history.replaceState({}, document.title, window.location.pathname);
 
           // Verify with central API gateway
-          const res = await fetch('/api/v1/auth/me', {
+          const res = await secureFetch('/api/v1/auth/me', {
             headers: { 'Authorization': `Bearer ${ssoToken}` }
           });
           const json = await res.json().catch(() => null);

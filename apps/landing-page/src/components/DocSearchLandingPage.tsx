@@ -23,6 +23,7 @@ import {
   type PromotionalCampaignConfig,
   type CampaignCalculatedMetrics
 } from '@docsearch/shared-core';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export const DocSearchLandingPage: React.FC = () => {
   const { theme } = useTheme();
@@ -265,7 +266,7 @@ export const DocSearchLandingPage: React.FC = () => {
 
     // 2. API Gateway sync to Fastify backend
     try {
-      await fetch('/api/v1/auth/demo-request', {
+      await secureFetch('/api/v1/auth/demo-request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(demoPayload)

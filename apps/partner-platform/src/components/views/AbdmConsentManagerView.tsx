@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Card, Badge, Button, Alert } from '@docsearch/ui-kit';
 import type { AbdmConsentArtefactDto } from '@docsearch/api-contracts';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface AbdmConsentManagerViewProps {
   consents?: AbdmConsentArtefactDto[];
@@ -28,7 +29,7 @@ export const AbdmConsentManagerView: React.FC<AbdmConsentManagerViewProps> = ({
     setIsPushing(consent.id);
     setPushStatus(null);
     try {
-      const res = await fetch('/api/v1/partner/abdm/m3/fhir-bundles/generate', {
+      const res = await secureFetch('/api/v1/partner/abdm/m3/fhir-bundles/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

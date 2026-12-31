@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface TemplateBlueprint {
   id: string;
@@ -53,7 +53,7 @@ export const PartnerTemplateManager: React.FC<PartnerTemplateManagerProps> = ({
     setLoading(true);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/templates', {
+      const res = await secureFetch('/api/v1/company/templates', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -74,7 +74,7 @@ export const PartnerTemplateManager: React.FC<PartnerTemplateManagerProps> = ({
   const fetchVersions = async (templateId: string) => {
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/templates/${templateId}/versions`, {
+      const res = await secureFetch(`/api/v1/company/templates/${templateId}/versions`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -102,7 +102,7 @@ export const PartnerTemplateManager: React.FC<PartnerTemplateManagerProps> = ({
     setApplyResult(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/templates/${selectedTemplate.id}/apply/${targetPartnerId.trim()}`, {
+      const res = await secureFetch(`/api/v1/company/templates/${selectedTemplate.id}/apply/${targetPartnerId.trim()}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -132,7 +132,7 @@ export const PartnerTemplateManager: React.FC<PartnerTemplateManagerProps> = ({
     try {
       const latestVer = versions[0];
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/templates/${selectedTemplate.id}/versions`, {
+      const res = await secureFetch(`/api/v1/company/templates/${selectedTemplate.id}/versions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

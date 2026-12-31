@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface VacutainerItem {
   id: string;
@@ -37,7 +38,7 @@ export const VacutainerCatalogMasterView: React.FC = () => {
     setIsLoading(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/company/masters/vacutainer-tubes', {
+      const res = await secureFetch('/api/v1/company/masters/vacutainer-tubes', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -60,7 +61,7 @@ export const VacutainerCatalogMasterView: React.FC = () => {
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
       const tests = formData.testsText.split(',').map((t) => t.trim()).filter(Boolean);
-      const res = await fetch('/api/v1/company/masters/vacutainer-tubes', {
+      const res = await secureFetch('/api/v1/company/masters/vacutainer-tubes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -109,7 +110,7 @@ export const VacutainerCatalogMasterView: React.FC = () => {
     if (!ok) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch(`/api/v1/company/masters/vacutainer-tubes/${id}`, {
+      const res = await secureFetch(`/api/v1/company/masters/vacutainer-tubes/${id}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

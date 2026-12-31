@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { QualityInfectionService } from '../../services/partner/QualityInfectionService.js';
 import { authenticate, requirePermission, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const service = new QualityInfectionService();
 
@@ -45,7 +46,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('quality:incident', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.reportIncident(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -57,7 +58,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { sacScore: string; investigatingOfficer: string; rcaRequired: boolean };
+      const payload = parseSafeBody<any>(request.body) as { sacScore: string; investigatingOfficer: string; rcaRequired: boolean };
       const data = await service.triageIncident(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     }
@@ -90,7 +91,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('quality:rca', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createRca(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -112,7 +113,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('quality:capa', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createCapa(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -124,7 +125,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { verificationNotes: string; isEffective: boolean };
+      const payload = parseSafeBody<any>(request.body) as { verificationNotes: string; isEffective: boolean };
       const data = await service.verifyCapa(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     }
@@ -146,7 +147,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('infection:hai', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.logHaiCase(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -168,7 +169,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('infection:isolation', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.assignIsolation(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -201,7 +202,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requirePermission('infection:hygiene', 'create')] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.recordHandHygieneAudit(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -215,7 +216,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
   };
   const postSwabsHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.recordEnvironmentalSwab(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };
@@ -232,7 +233,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
   };
   const postNeedleStickHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.recordNeedleStickLog(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };
@@ -249,7 +250,7 @@ export const qualityInfectionRoutes: FastifyPluginAsync = async (app) => {
   };
   const postBmwHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.recordBmwLog(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };

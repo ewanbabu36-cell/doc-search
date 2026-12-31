@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import type { CockpitMedItem } from '../views/SoloDoctorOpdCockpitView.js';
 import { pharmacyStockService } from '../../services/pharmacy-stock-service.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface RapidRxPrescriptionPadProps {
   onAddMedication: (med: CockpitMedItem) => void;
@@ -656,10 +656,10 @@ export const RapidRxPrescriptionPad: React.FC<RapidRxPrescriptionPadProps> = ({
       try {
         const token = getAuthToken();
         const [medRes, kitRes] = await Promise.all([
-          fetch('/api/v1/company/masters/medications?limit=300', {
+          secureFetch('/api/v1/company/masters/medications?limit=300', {
             headers: token ? { Authorization: `Bearer ${token}` } : {}
           }),
-          fetch('/api/v1/company/masters/prescription-templates', {
+          secureFetch('/api/v1/company/masters/prescription-templates', {
             headers: token ? { Authorization: `Bearer ${token}` } : {}
           })
         ]);

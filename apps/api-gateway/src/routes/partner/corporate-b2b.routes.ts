@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface BulkEnrollRequest {
   contractCode: string;
@@ -40,7 +41,7 @@ export const corporateB2bRoutes: FastifyPluginAsync = async (fastify) => {
   // 2. Bulk Enroll Corporate Employees & Allocate Family Health Passes (🛡️ Admin Role Enforced)
   fastify.post('/api/v1/partner/corporate-b2b/employees/bulk-enroll', { preHandler: [requireRoles('HOSPITAL_ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'BRANCH_MANAGER')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as BulkEnrollRequest;
+    const body = parseSafeBody<any>(request.body) as BulkEnrollRequest;
     const emps = body.employees || [];
     const contractCode = body.contractCode || 'CORP-TCS-2026';
 
@@ -71,7 +72,7 @@ export const corporateB2bRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 3. Generate Monthly Consolidated Cashless Corporate Invoice (🛡️ Billing / Finance Role Enforced)
   fastify.post('/api/v1/partner/corporate-b2b/invoicing/generate-monthly-ledger', { preHandler: [requireRoles('BILLING_CLERK', 'FINANCE_MANAGER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN')] }, async (request, reply) => {
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       contractCode?: string;
       billingMonth?: string;
     };

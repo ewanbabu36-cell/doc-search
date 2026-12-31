@@ -1,6 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { aiGovernanceService } from '../../services/company/AIGovernanceService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -37,7 +38,7 @@ export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const updated = await aiGovernanceService.updateModel(id, body, request.session);
       return { success: true, data: updated };
     }
@@ -77,7 +78,7 @@ export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { toStatus: string; reason: string };
+      const body = parseSafeBody<any>(request.body) as { toStatus: string; reason: string };
       const updated = await aiGovernanceService.transitionPolicy(id, body.toStatus, body.reason, request.session);
       return { success: true, data: updated };
     }
@@ -128,7 +129,7 @@ export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
       ]
     },
     async (request) => {
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const approved = await aiGovernanceService.approvePromptVersion(body, request.session);
       return { success: true, data: approved };
     }
@@ -188,7 +189,7 @@ export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
       ]
     },
     async (request) => {
-      const body = request.body as { eventId: string; reason: string };
+      const body = parseSafeBody<any>(request.body) as { eventId: string; reason: string };
       const event = await aiGovernanceService.acknowledgeSafetyEvent(body.eventId, body.reason, request.session);
       return { success: true, data: event };
     }
@@ -204,7 +205,7 @@ export const aiGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
       ]
     },
     async (request) => {
-      const body = request.body as { eventId: string; resolutionStatus: string; resolutionNotes: string };
+      const body = parseSafeBody<any>(request.body) as { eventId: string; resolutionStatus: string; resolutionNotes: string };
       const event = await aiGovernanceService.resolveSafetyEvent(body.eventId, body.resolutionStatus, body.resolutionNotes, request.session);
       return { success: true, data: event };
     }

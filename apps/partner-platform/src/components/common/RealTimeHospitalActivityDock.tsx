@@ -3,6 +3,7 @@ import {
   hospitalEventBus,
   type HospitalEventPayload
 } from '../../services/hospital-event-bus.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export const RealTimeHospitalActivityDock: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -44,7 +45,7 @@ export const RealTimeHospitalActivityDock: React.FC = () => {
     const checkGateway = async () => {
       try {
         const start = performance.now();
-        const res = await fetch('/api/v1/health').catch(() => null);
+        const res = await secureFetch('/api/v1/health').catch(() => null);
         const elapsed = Math.round(performance.now() - start);
         if (res && res.ok) {
           setGatewayPing({ status: 'CONNECTED', ms: elapsed });

@@ -1,6 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { communicationService } from '../../services/company/CommunicationService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const communicationRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
@@ -57,7 +58,7 @@ export const communicationRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { toStatus: string; reason: string };
+      const body = parseSafeBody<any>(request.body) as { toStatus: string; reason: string };
       const updated = await communicationService.transitionContentStatus(id, body.toStatus, body.reason, request.session);
       return { success: true, data: updated };
     }
@@ -81,7 +82,7 @@ export const communicationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('communication', 'create'), requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (request) => {
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const dispatch = await communicationService.triggerDispatch(body, request.session);
       return { success: true, data: dispatch };
     }

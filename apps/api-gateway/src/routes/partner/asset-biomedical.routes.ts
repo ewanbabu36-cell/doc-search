@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { AssetBiomedicalService } from '../../services/partner/AssetBiomedicalService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const service = new AssetBiomedicalService();
 
@@ -73,7 +74,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createAsset(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -82,7 +83,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const updateAssetHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.updateAsset(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -106,7 +107,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createWorkOrder(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -115,7 +116,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const assignWorkOrderHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { assignedToEngineerId: string; priority?: string };
+      const payload = parseSafeBody<any>(request.body) as { assignedToEngineerId: string; priority?: string };
       const data = await service.assignWorkOrder(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -125,7 +126,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const completeWorkOrderHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { rootCause: string; correctiveAction: string; downtimeMinutes?: number };
+      const payload = parseSafeBody<any>(request.body) as { rootCause: string; correctiveAction: string; downtimeMinutes?: number };
       const data = await service.completeWorkOrder(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -135,7 +136,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const verifyWorkOrderHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { verifiedBy: string; verificationNotes: string };
+      const payload = parseSafeBody<any>(request.body) as { verifiedBy: string; verificationNotes: string };
       const data = await service.verifyWorkOrder(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -158,7 +159,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createPpmSchedule(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -167,7 +168,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const completePpmHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { checklistResults: Record<string, boolean>; completedBy: string; remarks?: string };
+      const payload = parseSafeBody<any>(request.body) as { checklistResults: Record<string, boolean>; completedBy: string; remarks?: string };
       const data = await service.completePpmTask(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -190,7 +191,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createCalibrationRecord(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -212,7 +213,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createSafetyTestRecord(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -234,7 +235,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createSparePart(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -245,7 +246,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = request.body as { sparePartId: string; workOrderId?: string; quantityUsed: number; usedBy: string };
+        const payload = parseSafeBody<any>(request.body) as { sparePartId: string; workOrderId?: string; quantityUsed: number; usedBy: string };
         const data = await service.consumeSparePart(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -267,7 +268,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       { preHandler: authAdmin },
       async (request, reply) => {
         const { tenantId, branchId, userId } = request.session;
-        const payload = (request.body || {}) as Record<string, unknown>;
+        const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
         const data = await service.createCondemnation(tenantId, branchId || 'branch_default', userId, payload);
         return reply.status(201).send({ success: true, data });
       }
@@ -276,7 +277,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
     const approveCondemnationHandler = async (request: any, reply: any) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const payload = request.body as { approvedBy: string; committeeMeetingDate?: string; disposalMethod?: string };
+      const payload = parseSafeBody<any>(request.body) as { approvedBy: string; committeeMeetingDate?: string; disposalMethod?: string };
       const data = await service.approveCondemnation(tenantId, id, userId, payload);
       return reply.send({ success: true, data });
     };
@@ -306,7 +307,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       `${prefix}/transfers`,
       { preHandler: authAdmin },
       async (request, reply) => {
-        const body = (request.body || {}) as any;
+        const body = parseSafeBody<any>(request.body) as any;
         return reply.status(201).send({ success: true, data: { id: crypto.randomUUID(), ...body, createdAt: new Date().toISOString() } });
       }
     );
@@ -322,7 +323,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       `${prefix}/incidents`,
       { preHandler: authAdmin },
       async (request, reply) => {
-        const body = (request.body || {}) as any;
+        const body = parseSafeBody<any>(request.body) as any;
         return reply.status(201).send({ success: true, data: { id: crypto.randomUUID(), ...body, status: 'OPEN', createdAt: new Date().toISOString() } });
       }
     );
@@ -353,7 +354,7 @@ export const assetBiomedicalRoutes: FastifyPluginAsync = async (app) => {
       `${prefix}/vendor-visits`,
       { preHandler: authAdmin },
       async (request, reply) => {
-        const body = (request.body || {}) as any;
+        const body = parseSafeBody<any>(request.body) as any;
         return reply.status(201).send({ success: true, data: { id: crypto.randomUUID(), ...body, visitDate: new Date().toISOString() } });
       }
     );

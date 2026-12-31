@@ -19,6 +19,7 @@ import {
 import { toDeterministicUuid } from '../../repositories/company/PartnerOnboardingRepository.js';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 /**
  * Enforces strict tenant isolation on `/api/v1/company/partners/:partnerId/*` routes.
@@ -109,7 +110,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         industry: string;
         operatingModel: string;
         activeCapabilities?: string[];
@@ -203,7 +204,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     },
     async (request, reply) => {
       const { templateId } = request.params as { templateId: string };
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const res = await partnerTemplateService.createTemplateVersion(
         templateId,
         body,
@@ -222,7 +223,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { templateId, partnerId } = request.params as { templateId: string; partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const { versionNumber } = (request.body as { versionNumber?: number }) || {};
+      const { versionNumber } = (parseSafeBody<any>(request.body) as { versionNumber?: number }) || {};
       const res = await partnerTemplateService.applyTemplateToPartner(
         partnerId,
         templateId,
@@ -242,7 +243,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = request.body as {
+      const body = parseSafeBody<any>(request.body) as {
         templateName: string;
         templateCode: string;
         category?: 'CLINIC' | 'HOSPITAL' | 'DIAGNOSTICS' | 'PHARMACY' | 'HEALTHCARE_GROUP' | 'SPECIALTY';
@@ -312,7 +313,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = request.body as {
+      const body = parseSafeBody<any>(request.body) as {
         activeCapabilities: string[];
         reason?: string;
       };
@@ -398,7 +399,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = request.body as {
+      const body = parseSafeBody<any>(request.body) as {
         activeCapabilities: string[];
         reason?: string;
       };
@@ -549,7 +550,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = request.body as {
+      const body = parseSafeBody<any>(request.body) as {
         name: string;
         code: string;
         description?: string;
@@ -656,7 +657,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
 
       if (!body.code || !body.name) {
         throw new AppError({ message: 'code and name are required for policy', statusCode: 400 });
@@ -788,7 +789,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
       preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')]
     },
     async (request, reply) => {
-      const body = request.body as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const result = await effectiveAccessEngine.simulateAccess({
         partnerId: body.partnerId,
         role: body.role || 'DOCTOR',
@@ -853,7 +854,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
     async (request, reply) => {
       const { partnerId } = request.params as { partnerId: string };
       assertPartnerTenantScope(request, partnerId);
-      const { targetVersion } = request.body as { targetVersion: number };
+      const { targetVersion } = parseSafeBody<any>(request.body) as { targetVersion: number };
 
       if (!targetVersion) {
         throw new AppError({ message: 'targetVersion is required for rollback', statusCode: 400 });
@@ -873,7 +874,7 @@ export const partnerAccessControlRoutes: FastifyPluginAsync = async (fastify) =>
   // =========================================================================
 
   const handleBreakGlassRequest = async (request: any, reply: any) => {
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       partnerId?: string;
       tenantId?: string;
       reason?: string;

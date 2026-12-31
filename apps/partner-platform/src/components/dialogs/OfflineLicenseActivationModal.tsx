@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@docsearch/ui-kit';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface OfflineLicenseActivationModalProps {
   isOpen: boolean;
@@ -41,7 +41,7 @@ export const OfflineLicenseActivationModal: React.FC<OfflineLicenseActivationMod
     setIsLoading(true);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/license/machine-fingerprint', {
+      const res = await secureFetch('/api/v1/license/machine-fingerprint', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       const json = await res.json();
@@ -94,7 +94,7 @@ export const OfflineLicenseActivationModal: React.FC<OfflineLicenseActivationMod
 
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/license/activate', {
+      const res = await secureFetch('/api/v1/license/activate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -130,7 +130,7 @@ export const OfflineLicenseActivationModal: React.FC<OfflineLicenseActivationMod
 
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/license/import-file', {
+      const res = await secureFetch('/api/v1/license/import-file', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

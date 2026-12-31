@@ -3,6 +3,7 @@ import { Badge, Button, Card, Spinner } from '@docsearch/ui-kit';
 import { generateAndDownloadWelcomeKitPdf, openPrintableSpeedPostDossier, getCategoryMenuBookItems } from '../../utils/partnerWelcomeKitPdf.js';
 import { partnerService } from '../../services/partner-service.js';
 import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export type HealthcareCategoryType =
   | 'PATHOLOGY'
@@ -1218,7 +1219,7 @@ export const UniversalPartnerOnboardingWizard: React.FC<UniversalPartnerOnboardi
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
         const headers: Record<string, string> = token ? { 'Authorization': `Bearer ${token}` } : {};
-        const plansRes = await fetch('/api/v1/company/plans', { headers })
+        const plansRes = await secureFetch('/api/v1/company/plans', { headers })
           .then((r) => r.json())
           .catch(() => ({ success: false, data: [] }));
 
@@ -1377,7 +1378,7 @@ export const UniversalPartnerOnboardingWizard: React.FC<UniversalPartnerOnboardi
         ...(token ? { 'Authorization': `Bearer ${token}` } : {})
       };
 
-      const res = await fetch('/api/v1/company/partners/complete-onboarding-activation', {
+      const res = await secureFetch('/api/v1/company/partners/complete-onboarding-activation', {
         method: 'POST',
         headers,
         body: JSON.stringify({

@@ -695,12 +695,48 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
   app.post('/api/v1/patient/family-members/add', addFamilyMemberHandler);
   app.post('/api/v1/patient/auth/family/add', addFamilyMemberHandler);
 
-  // 2d. Paperless Pre-Arrival Digital Intake Submission
+  // 2d. Paperless Pre-Arrival Digital Intake Submission (Authenticated + Zod Validated)
+  const PatientIntakeSchema = z.object({
+    mobile: z.string().trim().min(10).max(20).optional(),
+    mobileNumber: z.string().trim().min(10).max(20).optional(),
+    phone: z.string().trim().min(10).max(20).optional(),
+    patientName: z.string().trim().min(1).max(200).optional(),
+    insurerName: z.string().trim().max(200).optional(),
+    policyNumber: z.string().trim().max(128).optional(),
+    memberId: z.string().trim().max(128).optional(),
+    abhaId: z.string().trim().max(64).optional(),
+    chiefComplaints: z.string().trim().max(1000).optional(),
+    allergies: z.array(z.string().trim().max(128)).max(50).optional(),
+    chronicConditions: z.array(z.string().trim().max(128)).max(50).optional(),
+    currentMedications: z.union([z.string().max(1000), z.array(z.string().max(200)).max(50)]).optional()
+  });
+
   app.post('/api/v1/patient/intake/submit', async (request, reply) => {
-    const body = (request.body || {}) as any;
+    const parsedIntake = PatientIntakeSchema.safeParse(request.body || {});
+    if (!parsedIntake.success) {
+      throw new AppError({
+        message: 'Invalid pre-arrival intake payload',
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400,
+        details: parsedIntake.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message }))
+      });
+    }
+    const body = parsedIntake.data;
     const phone = body.mobile || body.mobileNumber || body.phone;
     if (!phone) {
       throw new AppError({ message: 'Phone number is required for pre-arrival intake', statusCode: 400 });
+    }
+
+    // 🛡️ IDOR & Flooding Protection: Verify caller owns this phone number via signed patient session
+    const authCheck = verifyPatientSessionToken(request.headers.authorization, phone);
+    if (!authCheck.valid) {
+      const status = authCheck.statusCode || 401;
+      return reply.status(status).send({
+        success: false,
+        statusCode: status,
+        error: status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN',
+        message: authCheck.reason
+      });
     }
     const { withCountry } = normalizePhone(phone);
     const db = getDatabase();

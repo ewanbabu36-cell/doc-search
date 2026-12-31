@@ -8,6 +8,7 @@ import {
 import { aiScribeExtractionService } from '../../services/partner/AiScribeExtractionService.js';
 import type { ActionSafetyCategory } from '../../ai/voice/tts-provider.js';
 import { AppError } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const aiVoiceRoutes: FastifyPluginAsync = async (app) => {
   /**
@@ -17,7 +18,7 @@ export const aiVoiceRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/voice/transcribe',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         audio?: string | undefined;
         mimeType?: string | undefined;
       };
@@ -47,7 +48,7 @@ export const aiVoiceRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/voice/interact',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         audio?: string | undefined;
         mimeType?: string | undefined;
         conversationId?: string | undefined;
@@ -107,7 +108,7 @@ export const aiVoiceRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/voice/synthesize',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         text?: string | undefined;
         voice?: string | undefined;
         safetyCategory?: ActionSafetyCategory | undefined;
@@ -143,7 +144,7 @@ export const aiVoiceRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/voice/extract-soap',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         transcript?: string;
         patientContext?: any;
         doctorSpecialty?: string;

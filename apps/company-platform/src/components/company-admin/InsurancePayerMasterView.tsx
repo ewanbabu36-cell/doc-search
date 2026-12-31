@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Select, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface InsurancePayerMasterItem {
   id: string;
@@ -53,7 +54,7 @@ export const InsurancePayerMasterView: React.FC = () => {
     setIsLoading(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/company/masters/insurance-payers', {
+      const res = await secureFetch('/api/v1/company/masters/insurance-payers', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -95,7 +96,7 @@ export const InsurancePayerMasterView: React.FC = () => {
         : '/api/v1/company/masters/insurance-payers';
       const method = editingId ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -126,7 +127,7 @@ export const InsurancePayerMasterView: React.FC = () => {
     if (!ok) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch(`/api/v1/company/masters/insurance-payers/${id}`, {
+      const res = await secureFetch(`/api/v1/company/masters/insurance-payers/${id}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

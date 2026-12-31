@@ -5,7 +5,7 @@ import { checkPartnerProfileStatus, type MissingProfileField } from '../../utils
 import { hospitalEventBus } from '../../services/hospital-event-bus.js';
 import { hardwarePrinterService, type HardwarePrinterStatus } from '../../services/hardware-printer-service.js';
 import { uniqueIdentifierService } from '../../services/unique-identifier-service.js';
-import { apiRequest, isMockFallbackAllowed } from '../../services/api-client.js';
+import {apiRequest, isMockFallbackAllowed, secureFetch } from '../../services/api-client.js';
 import { doctorRosterService } from '../../services/doctor-roster-service.js';
 import { partnerFoundationService } from '../../services/partner-foundation-service.js';
 import { DynamicIndustryIntakeFields } from './DynamicIndustryIntakeFields.js';
@@ -53,7 +53,7 @@ export const FastOpdRegistrationDrawer: React.FC<FastOpdRegistrationDrawerProps>
     async function loadDoctors() {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_auth_token') : null;
-        const res = await fetch('/api/v1/partner/staff/members?staffType=DOCTOR', {
+        const res = await secureFetch('/api/v1/partner/staff/members?staffType=DOCTOR', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

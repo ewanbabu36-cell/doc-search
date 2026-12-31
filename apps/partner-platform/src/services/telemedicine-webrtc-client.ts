@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from '../utils/portal-urls.js';
+import { secureFetch } from './api-client.js';
 
 /**
  * Partner Platform - WebRTC Telemedicine Client & Cross-Origin Signaling Bridge
@@ -34,7 +35,7 @@ export class TelemedicineWebRtcClient {
 
   public async joinSession(callId: string, doctorName?: string, patientName?: string): Promise<any> {
     try {
-      const res = await fetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/initiate`, {
+      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/initiate`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -55,7 +56,7 @@ export class TelemedicineWebRtcClient {
     payload: any
   ): Promise<boolean> {
     try {
-      const res = await fetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/signal/send`, {
+      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/signal/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ callId, senderRole, type, payload })
@@ -84,7 +85,7 @@ export class TelemedicineWebRtcClient {
         const url = `${this.gatewayBaseUrl}/api/v1/telemedicine/signal/poll/${callId}?role=${myRole}&since=${encodeURIComponent(
           this.lastPolledTime
         )}`;
-        const res = await fetch(url);
+        const res = await secureFetch(url);
         if (res.ok) {
           const data = (await res.json()) as any;
           if (data.latestTimestamp) {
@@ -188,7 +189,7 @@ export class TelemedicineWebRtcClient {
   public async endSession(callId: string, durationSeconds: number, summaryNotes?: string): Promise<any> {
     this.stopSignalPolling();
     try {
-      const res = await fetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/end`, {
+      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/end`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ callId, durationSeconds, summaryNotes })

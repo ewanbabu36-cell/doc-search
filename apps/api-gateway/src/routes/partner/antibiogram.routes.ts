@@ -2,6 +2,7 @@ import { type FastifyPluginAsync } from 'fastify';
 import { antibiogramCdssService, type AntibiogramRxCheckRequest } from '../../services/clinical/AntibiogramCdssService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const ANTIBIOGRAM_CLINICAL_ROLES = [
   'DOCTOR',
@@ -62,7 +63,7 @@ export const antibiogramRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requireRoles(...ANTIBIOGRAM_CLINICAL_ROLES)]
     },
     async (request) => {
-      const body = request.body as AntibiogramRxCheckRequest;
+      const body = parseSafeBody<any>(request.body) as AntibiogramRxCheckRequest;
       const evaluation = antibiogramCdssService.evaluatePrescription(body);
       return {
         success: true,

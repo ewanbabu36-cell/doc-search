@@ -9,7 +9,7 @@ const HospitalQueueTvDisplayView = React.lazy(() =>
 );
 import { type HospitalStaffUser } from './components/auth/HospitalStaffLogin.js';
 import { HospitalPortalLandingPage } from './components/landing/HospitalPortalLandingPage.js';
-import { ensureAuthToken, isTokenExpired } from './services/api-client.js';
+import {ensureAuthToken, isTokenExpired, secureFetch } from './services/api-client.js';
 import { pwaCompanion } from './services/pwa-companion.js';
 import { hospitalEventBus } from './services/hospital-event-bus.js';
 import { offlineTokenCacheService } from './services/offline-token-cache.js';
@@ -85,7 +85,7 @@ const App: React.FC = () => {
 
       // Query Fastify API Gateway for authenticated user profile & roles
       try {
-        const res = await fetch('/api/v1/auth/me', {
+        const res = await secureFetch('/api/v1/auth/me', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
@@ -233,7 +233,7 @@ const App: React.FC = () => {
     try {
       const token = localStorage.getItem('docsearch_auth_token');
       if (token) {
-        await fetch('/api/v1/auth/logout', {
+        await secureFetch('/api/v1/auth/logout', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

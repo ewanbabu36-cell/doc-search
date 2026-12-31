@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { DynamicRoleDocumentChecklist } from './DynamicRoleDocumentChecklist.js';
 import { markPartnerProfileAsUpdated } from '../../utils/partnerProfileGuard.js';
-import { apiRequest } from '../../services/api-client.js';
+import {apiRequest, secureFetch } from '../../services/api-client.js';
 import { isHospitalExecutive } from '../../utils/partnerRolePermissions.js';
 
 export interface UniversalAccountSettingsModalProps {
@@ -1078,7 +1078,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
     // Call API Gateway to update password
     if (currentUser?.email) {
       try {
-        await fetch('/api/v1/auth/change-password', {
+        await secureFetch('/api/v1/auth/change-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4297,7 +4297,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                       type="button"
                       onClick={async () => {
                         try {
-                          const res = await fetch('/api/v1/partner/hardware/printer/test-receipt', {
+                          const res = await secureFetch('/api/v1/partner/hardware/printer/test-receipt', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -4380,7 +4380,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                         const sel = document.getElementById('soundboxLangSelect') as HTMLSelectElement;
                         const lang = sel ? sel.value : 'hi';
                         try {
-                          const res = await fetch('/api/v1/partner/hardware/soundbox/test-chime', {
+                          const res = await secureFetch('/api/v1/partner/hardware/soundbox/test-chime', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
@@ -4466,7 +4466,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                       type="button"
                       onClick={async () => {
                         try {
-                          const res = await fetch('/api/v1/partner/hardware/analyzers/test-ping', {
+                          const res = await secureFetch('/api/v1/partner/hardware/analyzers/test-ping', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({

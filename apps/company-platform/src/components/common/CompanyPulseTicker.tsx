@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { secureFetch } from '../../services/api-client.js';
 
 export const CompanyPulseTicker: React.FC = () => {
   const [pulse, setPulse] = useState({
@@ -18,7 +19,7 @@ export const CompanyPulseTicker: React.FC = () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
         const start = performance.now();
-        const intelRes = await fetch('/api/v1/company/partners/directory-intelligence', {
+        const intelRes = await secureFetch('/api/v1/company/partners/directory-intelligence', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         }).catch(() => null);
         const elapsed = Math.round(performance.now() - start);

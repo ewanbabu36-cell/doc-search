@@ -1,3 +1,4 @@
+import { secureFetch } from './api-client.js';
 /**
  * DOC SEARCH Partner Platform - PWA Companion & Installation Engine
  *
@@ -129,7 +130,7 @@ class PwaCompanion {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000);
-      const res = await fetch('/api/v1/health', {
+      const res = await secureFetch('/api/v1/health', {
         method: 'HEAD',
         signal: controller.signal
       }).catch(() => null);

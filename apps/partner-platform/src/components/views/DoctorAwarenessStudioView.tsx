@@ -6,6 +6,7 @@ import {
   COMMERCIAL_DRUG_BRAND_MAP,
   DEFAULT_NMC_HEALTH_DISCLAIMER
 } from '@docsearch/api-contracts';
+import { secureFetch } from '../../services/api-client.js';
 
 interface Props {
   currentUser?: HospitalStaffUser;
@@ -486,7 +487,7 @@ export const DoctorAwarenessStudioView: React.FC<Props> = ({ currentUser }) => {
 
     // Attempt backend persistence to API Gateway
     try {
-      await fetch('/api/v1/reels/publish', {
+      await secureFetch('/api/v1/reels/publish', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newReel)

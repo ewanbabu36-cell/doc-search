@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { SupplyChainService } from '../../services/partner/SupplyChainService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const service = new SupplyChainService();
 
@@ -36,7 +37,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER', 'PHARMACIST')] },
     async (request, reply) => {
       const { tenantId, branchId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createWarehouse(tenantId, { ...body, branchId });
       return reply.status(201).send({ success: true, data });
     }
@@ -71,7 +72,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId } = request.session;
       const { warehouseId } = request.params as { warehouseId: string };
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createLocation(tenantId, warehouseId, body);
       return reply.status(201).send({ success: true, data });
     }
@@ -93,7 +94,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER', 'PHARMACIST')] },
     async (request, reply) => {
       const { tenantId, branchId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createVendor(tenantId, { ...body, branchId });
       return reply.status(201).send({ success: true, data });
     }
@@ -116,7 +117,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER', 'PHARMACIST')] },
     async (request, reply) => {
       const { tenantId, branchId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createItem(tenantId, { ...body, branchId });
       return reply.status(201).send({ success: true, data });
     }
@@ -149,7 +150,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createRequisition(tenantId, { ...body, branchId });
       return reply.status(201).send({ success: true, data });
     }
@@ -182,7 +183,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createPurchaseOrder(tenantId, { ...body, branchId });
       return reply.status(201).send({ success: true, data });
     }
@@ -215,7 +216,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.createGoodsReceipt(tenantId, {
         ...body,
         receivedBy: body['receivedBy'] || userId,
@@ -276,7 +277,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.recordConsumption(tenantId, {
         ...body,
         consumedBy: body['consumedBy'] || userId,
@@ -303,7 +304,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.requestTransfer(tenantId, {
         ...body,
         requestedBy: body['requestedBy'] || userId,
@@ -362,7 +363,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.initiateBatchRecall(tenantId, {
         ...body,
         initiatedBy: body['initiatedBy'] || userId,
@@ -388,7 +389,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.initiateStockCount(tenantId, {
         ...body,
         initiatedBy: body['initiatedBy'] || userId,
@@ -414,7 +415,7 @@ export const supplyChainRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       const data = await service.recordStockCountResults(tenantId, id, {
         ...body,
         conductedBy: body['conductedBy'] || userId

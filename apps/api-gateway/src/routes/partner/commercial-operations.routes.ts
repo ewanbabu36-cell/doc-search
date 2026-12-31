@@ -32,6 +32,7 @@ import {
 import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const FINANCE_BILLING_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'FINANCE_MANAGER', 'BILLING_CLERK'] as const;
 const PHARMACY_B2B_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'PHARMACIST', 'FINANCE_MANAGER'] as const;
@@ -47,7 +48,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   // Pre-approve Instant 0% Medical EMI (Honest Income + Bureau Consent Pre-Qualification)
   fastify.post('/api/v1/partner/billing/surgery-financing/pre-approve', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       patientName?: string;
       patientPhone?: string;
       procedureName?: string;
@@ -118,7 +119,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Apply for Surgery 0% EMI Loan
   fastify.post('/api/v1/partner/billing/surgery-financing/apply', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       patientName?: string;
       patientPhone?: string;
       procedureName?: string;
@@ -232,7 +233,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
     { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         patientName?: string;
         patientPhone?: string;
         panNumber?: string;
@@ -303,7 +304,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Disburse 0% Medical Loan to Hospital Escrow (Fail-Closed unless live Lender Escrow API configured)
   fastify.post('/api/v1/partner/commercial/surgery-financing/disburse-loan', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       patientUhId?: string;
       patientName?: string;
       patientPhone?: string;
@@ -377,7 +378,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Create or Update Surgery Concierge Lead
   fastify.post('/api/v1/partner/billing/surgery-concierge/leads', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const [lead] = await db.insert(surgeryConciergeLeads).values({
@@ -421,7 +422,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Create or Update Doctor Payout Configuration
   fastify.post('/api/v1/partner/billing/doctor-payouts/configs', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const [cfg] = await db.insert(doctorPayoutConfigurations).values({
@@ -443,7 +444,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Generate Automated EOD Doctor Settlement with Dynamic Statutory TDS & NMC Ethics Declaration
   fastify.post('/api/v1/partner/billing/doctor-payouts/settlements/generate', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const grossBilled = Number(body.grossBilled) || 15000;
@@ -552,7 +553,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   fastify.post('/api/v1/partner/billing/doctor-payouts/settlements/:voucherNumber/confirm-payout', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
     const { voucherNumber } = request.params as { voucherNumber: string };
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const transactionReference = body.transactionReference;
 
     if (!transactionReference || typeof transactionReference !== 'string' || transactionReference.trim().length < 8) {
@@ -645,7 +646,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Subscribe to Care Pass
   fastify.post('/api/v1/partner/billing/care-passes/subscribe', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const isFamily = body.passTier !== 'MONTHLY_CHRONIC';
@@ -693,7 +694,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Topup Health Wallet with Promotional Bonus
   fastify.post('/api/v1/partner/billing/care-passes/wallet-topup', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const amount = Number(body.amount) || 1000;
@@ -763,7 +764,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   // Dispatch WhatsApp Chronic Refill Push
   fastify.post('/api/v1/partner/pharmacy/chronic-refills/dispatch-reminder', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     if (body.radarId) {
@@ -812,7 +813,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Cold Chain Telemetry & Barcode Scanning Update
   fastify.post('/api/v1/partner/diagnostics/home-collections/:id/cold-chain-update', async (request, reply) => {
     const orderId = (request.params as any).id;
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const celsius = Number(body.coldChainCelsius) || 4.0;
@@ -850,7 +851,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // Pre-Auth Claim Scrubber Engine (Pre-scrubs before IRDAI / NHCX 2.0 submission)
   fastify.post('/api/v1/partner/billing/rcm/scrub-claim', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const claimNumber = body.claimNumber || `CLM-${Date.now().toString().slice(-6)}`;
@@ -962,7 +963,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   // --- PILLAR 1: Slot Surge Pricing, Volume Tiers & Doctor Attribution ---
   fastify.post('/api/v1/partner/billing/slots/surge-pricing', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const baseFee = Number(body.baseFee) || 800;
     const waitlist = Number(body.currentWaitlistCount) || 12;
     const isNight = Boolean(body.isEmergencyNightSlot);
@@ -1046,7 +1047,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/billing/care-passes/family-tree', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const [member] = await db.insert(patientFamilyHealthMembers).values({
@@ -1064,7 +1065,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   });
 
   fastify.post('/api/v1/partner/billing/care-passes/wallet-deduct', { preHandler: [requireRoles(...FINANCE_BILLING_ROLES)] }, async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const amount = Number(body.amount) || 500;
     const otp = String(body.otpCode || '').trim();
 
@@ -1090,7 +1091,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   });
 
   fastify.post('/api/v1/partner/billing/care-passes/abandoned-cart-recovery', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const phone = body.patientPhone;
     const isConfigured = Boolean(env.MSG91_AUTH_KEY || env.META_WA_ACCESS_TOKEN);
     return reply.send({
@@ -1103,7 +1104,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   // --- PILLAR 3: Pharmacy B2B POs, GRN Inspector & RTV Debit Notes ---
   fastify.post('/api/v1/partner/pharmacy/b2b/generate-po', { preHandler: [requireRoles(...PHARMACY_B2B_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const poNumber = `PO-B2B-${Date.now().toString().slice(-6)}`;
@@ -1126,7 +1127,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   });
 
   fastify.post('/api/v1/partner/pharmacy/b2b/inspect-grn', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const mrp = Number(body.mrp) || 100;
     const ptr = Number(body.ptr) || 68;
     const marginPct = Number((((mrp - ptr) / mrp) * 100).toFixed(1));
@@ -1149,7 +1150,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/pharmacy/b2b/generate-rtv-debit-note', { preHandler: [requireRoles(...PHARMACY_B2B_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const debitNoteNumber = `RTV-DN-${Date.now().toString().slice(-6)}`;
@@ -1174,7 +1175,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   });
 
   fastify.post('/api/v1/partner/pharmacy/prescriptions/convert-to-cart', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     return reply.send({
       success: true,
       message: 'Prescription converted to POS cart with PMBJP Jan Aushadhi substitution options applied!',
@@ -1197,7 +1198,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/diagnostics/reports/:id/sign-and-dispatch', { preHandler: [requireRoles(...DIAGNOSTIC_SIGN_ROLES)] }, async (request, reply) => {
     const reportId = (request.params as any).id;
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     return reply.send({
       success: true,
       message: `Diagnostic Report #${reportId} signed digitally by ${body.pathologistName || 'Dr. Pathologist, MD'} and dispatched via WhatsApp!`,
@@ -1245,7 +1246,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
   });
 
   fastify.post('/api/v1/partner/billing/tpa/nhcx-payload', async (request, reply) => {
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const claimId = body.claimNumber || `CLM-${Date.now().toString().slice(-6)}`;
     const fhirBundle = {
       resourceType: 'Bundle',
@@ -1322,7 +1323,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/commercial/comm-wallet/recharge', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const amount = Number((request.body as any)?.amount) || 1000;
+    const amount = Number(parseSafeBody<any>(request.body)?.amount) || 1000;
     const db = getDatabase();
 
     const [updated] = await db.insert(saasCommunicationWallets).values({
@@ -1349,7 +1350,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/commercial/addons/toggle', { preHandler: [requireRoles(...ADMIN_CONFIG_ROLES)] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as any;
+    const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
     const [addon] = await db.update(saasMarketplaceAddons)

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { HospitalStaffUser } from '../auth/HospitalStaffLogin.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface HospitalPlanUpgradeModalProps {
   isOpen: boolean;
@@ -164,7 +164,7 @@ export const HospitalPlanUpgradeModal: React.FC<HospitalPlanUpgradeModalProps> =
     const authHeaders = token ? { 'Authorization': `Bearer ${token}` } : {};
 
     // 1. Fetch Plan details
-    fetch('/api/v1/commercial/plans', { headers: authHeaders })
+    secureFetch('/api/v1/commercial/plans', { headers: authHeaders })
       .then((r) => r.json())
       .then((json) => {
         const list: any[] = json?.data || [];
@@ -175,7 +175,7 @@ export const HospitalPlanUpgradeModal: React.FC<HospitalPlanUpgradeModalProps> =
       .catch(() => {});
 
     // 2. Fetch Partner profile
-    fetch('/api/v1/partner/account/plan-and-features', { headers: authHeaders })
+    secureFetch('/api/v1/partner/account/plan-and-features', { headers: authHeaders })
       .then((r) => r.json())
       .then((json) => {
         if (json?.data?.organizationProfile) {
@@ -185,7 +185,7 @@ export const HospitalPlanUpgradeModal: React.FC<HospitalPlanUpgradeModalProps> =
       .catch(() => {});
 
     // 3. Fetch Company HQ Corporate Bank & Business UPI details
-    fetch(`/api/v1/commercial/company-payment-details?amount=${finalPayableAmount}&invoiceRef=${verticalConfig.invoiceRefPrefix}`, { headers: authHeaders })
+    secureFetch(`/api/v1/commercial/company-payment-details?amount=${finalPayableAmount}&invoiceRef=${verticalConfig.invoiceRefPrefix}`, { headers: authHeaders })
       .then((r) => r.json())
       .then((json) => {
         if (json.success && json.data) {
@@ -222,7 +222,7 @@ export const HospitalPlanUpgradeModal: React.FC<HospitalPlanUpgradeModalProps> =
       }
 
       // 1. Submit Payment Proof to Company HQ
-      const submitRes = await fetch('/api/v1/commercial/submit-payment-proof', {
+      const submitRes = await secureFetch('/api/v1/commercial/submit-payment-proof', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -246,7 +246,7 @@ export const HospitalPlanUpgradeModal: React.FC<HospitalPlanUpgradeModalProps> =
 
       // 2. Also register server-side checkout order snapshot
       try {
-        await fetch('/api/v1/commercial/create-checkout-order', {
+        await secureFetch('/api/v1/commercial/create-checkout-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

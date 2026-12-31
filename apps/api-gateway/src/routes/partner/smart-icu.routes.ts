@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface IngestTelemetryRequest {
   bedNumber: string;
@@ -65,7 +66,7 @@ export const smartIcuRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Ingest Continuous Vitals & Calculate Real-Time NEWS2 / Sepsis Risk Score
   fastify.post('/api/v1/partner/smart-icu/telemetry/ingest', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as IngestTelemetryRequest;
+    const body = parseSafeBody<any>(request.body) as IngestTelemetryRequest;
 
     const hr = Number(body.heartRate) || 84;
     const sbp = Number(body.systolicBp) || 120;
@@ -143,7 +144,7 @@ export const smartIcuRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 3. Dispatch Rapid Response Team (RRT) / Code Blue
   fastify.post('/api/v1/partner/smart-icu/rrt/dispatch-code', { preHandler: [requireRoles('DOCTOR', 'NURSE', 'CHIEF_MEDICAL_OFFICER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN')] }, async (request, reply) => {
-    const body = (request.body || {}) as {
+    const body = parseSafeBody<any>(request.body) as {
       bedNumber?: string;
       codeType?: string;
       clinicalReason?: string;

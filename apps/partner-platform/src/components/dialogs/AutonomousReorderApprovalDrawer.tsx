@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, Button, Badge, Alert } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface BreachedStockItem {
   itemCode: string;
@@ -35,7 +36,7 @@ export const AutonomousReorderApprovalDrawer: React.FC<AutonomousReorderApproval
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/partner/procurement/auto-reorder/evaluate-thresholds', {
+      const res = await secureFetch('/api/v1/partner/procurement/auto-reorder/evaluate-thresholds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ forceEvaluation: true })
@@ -64,7 +65,7 @@ export const AutonomousReorderApprovalDrawer: React.FC<AutonomousReorderApproval
     setIsReleasing(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/partner/procurement/auto-reorder/release-po', {
+      const res = await secureFetch('/api/v1/partner/procurement/auto-reorder/release-po', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

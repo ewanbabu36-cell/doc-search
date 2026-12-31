@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { clinicalSweeperService } from '../../services/partner/ClinicalSweeperService.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface DispatchCleaningRequest {
   bedId?: string;
@@ -37,7 +38,7 @@ export const bedTurnaroundRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireRoles(...HOUSEKEEPING_ROLES)] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as DispatchCleaningRequest;
+      const body = parseSafeBody<any>(request.body) as DispatchCleaningRequest;
 
       const bedNumber = body.bedNumber || 'BED-204-DELUXE';
       const wardName = body.wardName || 'Surgical Post-Op Ward A';
@@ -83,7 +84,7 @@ export const bedTurnaroundRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [requireRoles(...HOUSEKEEPING_ROLES)] },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as ScanBedStatusRequest;
+    const body = parseSafeBody<any>(request.body) as ScanBedStatusRequest;
 
     const bedNumber = body.bedNumber || 'BED-204-DELUXE';
     const newStatus = body.newStatus || 'STERILIZED_READY_FOR_ADMIT';

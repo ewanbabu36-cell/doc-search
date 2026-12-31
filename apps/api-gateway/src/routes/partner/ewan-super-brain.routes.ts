@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { searchEwanKnowledge, EWAN_15_DOMAIN_KNOWLEDGE } from '../../services/ewan/ewan-knowledge-engine.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface KnowledgeSearchQuery {
   query?: string;
@@ -215,7 +216,7 @@ export const ewanSuperBrainRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body as AutoHealRequest) || {};
+    const body = (parseSafeBody<any>(request.body) as AutoHealRequest) || {};
     const db = getDatabase();
 
     const resolutionLog: any[] = [];
@@ -447,7 +448,7 @@ export const ewanSuperBrainRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as EscalateBottleneckRequest;
+    const body = parseSafeBody<any>(request.body) as EscalateBottleneckRequest;
     const db = getDatabase();
 
     const escalatedRoles = ['ATTENDING_CLINICIAN', 'WARD_INCHARGE_SISTER', 'MEDICAL_SUPERINTENDENT'];
@@ -500,7 +501,7 @@ export const ewanSuperBrainRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body as BriefingRequest) || {};
+    const body = (parseSafeBody<any>(request.body) as BriefingRequest) || {};
     const db = getDatabase();
 
     const briefingDate = new Date().toISOString().slice(0, 10);
@@ -579,7 +580,7 @@ export const ewanSuperBrainRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body as NabhBinderRequest) || {};
+    const body = (parseSafeBody<any>(request.body) as NabhBinderRequest) || {};
     const db = getDatabase();
 
     const auditCycle = body.auditCycle || 'NABH-5TH-EDITION-Q4-2026';

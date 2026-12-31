@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface VerifyBeneficiaryRequest {
   goldenCardId?: string;
@@ -59,7 +60,7 @@ export const pmjaySchemeRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 2. Beneficiary Verification (TMS Protocol)
   fastify.post('/api/v1/partner/pmjay/beneficiary/verify', async (request, reply) => {
-    const body = (request.body || {}) as VerifyBeneficiaryRequest;
+    const body = parseSafeBody<any>(request.body) as VerifyBeneficiaryRequest;
 
     const goldenCardId = body.goldenCardId || 'PMJAY-DEL-992144';
     const rationCardNumber = body.rationCardNumber || 'NFSA-07-291882';
@@ -84,7 +85,7 @@ export const pmjaySchemeRoutes: FastifyPluginAsync = async (fastify) => {
   // 3. Pre-Auth Initiation with Mandatory Documentation Gate (🛡️ Clinical & Billing Role Enforced)
   fastify.post('/api/v1/partner/pmjay/pre-auth/initiate', { preHandler: [requireRoles('DOCTOR', 'BILLING_CLERK', 'HOSPITAL_ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as InitiatePreauthRequest;
+    const body = parseSafeBody<any>(request.body) as InitiatePreauthRequest;
 
     const beneficiaryName = body.beneficiaryName || 'Chhote Lal';
     const goldenCardId = body.goldenCardId || 'PMJAY-DEL-992144';
@@ -144,7 +145,7 @@ export const pmjaySchemeRoutes: FastifyPluginAsync = async (fastify) => {
   // 4. Zero-Balance Billing Claim Adjudication (🛡️ Billing / Finance Role & Verified Preauth Enforced)
   fastify.post('/api/v1/partner/pmjay/claims/adjudicate-package', { preHandler: [requireRoles('BILLING_CLERK', 'FINANCE_MANAGER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as AdjudicatePackageClaimRequest;
+    const body = parseSafeBody<any>(request.body) as AdjudicatePackageClaimRequest;
 
     const caseRef = body.caseRef || 'PMJAY-CASE-DEMO';
     const packageCode = body.packageCode || 'SU004';

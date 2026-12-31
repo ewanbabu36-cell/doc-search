@@ -1,3 +1,4 @@
+import { secureFetch } from '../utils/secure-fetch.js';
 export interface PatientProfile {
   id: string;
   uhid: string;
@@ -209,7 +210,7 @@ class PatientApiService {
 
   async getPatientProfile(patientId: string): Promise<PatientProfile | null> {
     try {
-      const res = await fetch(`/api/v1/patient/profile/${encodeURIComponent(patientId)}`, {
+      const res = await secureFetch(`/api/v1/patient/profile/${encodeURIComponent(patientId)}`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -227,7 +228,7 @@ class PatientApiService {
 
   async uploadScannedParchi(recordData: Partial<ScannedParchiRecord>): Promise<ScannedParchiRecord | null> {
     try {
-      const res = await fetch('/api/v1/patient/prescriptions/upload', {
+      const res = await secureFetch('/api/v1/patient/prescriptions/upload', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(recordData)
@@ -308,7 +309,7 @@ class PatientApiService {
 
   async requestOtp(phone: string): Promise<OtpRequestResult> {
     try {
-      const res = await fetch('/api/v1/patient/auth/request-otp', {
+      const res = await secureFetch('/api/v1/patient/auth/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobileNumber: phone })
@@ -350,7 +351,7 @@ class PatientApiService {
     options?: { fullName?: string; age?: number; gender?: 'MALE' | 'FEMALE' | 'OTHER'; selectedPatientId?: string }
   ): Promise<VerifyOtpResult> {
     try {
-      const res = await fetch('/api/v1/patient/auth/verify-otp', {
+      const res = await secureFetch('/api/v1/patient/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -408,7 +409,7 @@ class PatientApiService {
     const targetPhone = phone || this.currentPatient?.phone;
     if (!targetPhone) return [];
     try {
-      const res = await fetch(`/api/v1/patient/family-members?phone=${encodeURIComponent(targetPhone)}`, {
+      const res = await secureFetch(`/api/v1/patient/family-members?phone=${encodeURIComponent(targetPhone)}`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -433,7 +434,7 @@ class PatientApiService {
     const member = typeof phoneOrMember === 'string' ? maybeMember! : phoneOrMember;
 
     try {
-      const res = await fetch('/api/v1/patient/family-members/add', {
+      const res = await secureFetch('/api/v1/patient/family-members/add', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
@@ -460,7 +461,7 @@ class PatientApiService {
 
   async submitPreArrivalIntake(intakeData: any): Promise<{ success: boolean; fastPassQrCode?: string; message?: string }> {
     try {
-      const res = await fetch('/api/v1/patient/intake/submit', {
+      const res = await secureFetch('/api/v1/patient/intake/submit', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(intakeData)
@@ -508,7 +509,7 @@ class PatientApiService {
       ? { mobileNumber: paramsOrPhone, departmentName: deptName, chiefComplaint: complaint, doctorName: undefined }
       : paramsOrPhone;
     try {
-      const res = await fetch('/api/v1/patient/appointments/book', {
+      const res = await secureFetch('/api/v1/patient/appointments/book', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
@@ -533,7 +534,7 @@ class PatientApiService {
     if (!targetPhone) return this.currentPatient?.activeToken || null;
 
     try {
-      const res = await fetch(`/api/v1/patient/queue/active?phone=${encodeURIComponent(targetPhone)}`, {
+      const res = await secureFetch(`/api/v1/patient/queue/active?phone=${encodeURIComponent(targetPhone)}`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -563,7 +564,7 @@ class PatientApiService {
       const url = isUuid
         ? `/api/v1/patient-mobile/prescriptions/${encodeURIComponent(target)}`
         : `/api/v1/patient/prescriptions?phone=${encodeURIComponent(target)}`;
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -586,7 +587,7 @@ class PatientApiService {
       const url = isUuid
         ? `/api/v1/patient-mobile/lab-reports/${encodeURIComponent(target)}`
         : `/api/v1/patient/lab-reports?phone=${encodeURIComponent(target)}`;
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -603,7 +604,7 @@ class PatientApiService {
 
   async sendDelayAlert(phone: string, delayMinutes: number = 5): Promise<boolean> {
     try {
-      const res = await fetch('/api/v1/patient/queue/delay-alert', {
+      const res = await secureFetch('/api/v1/patient/queue/delay-alert', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ mobileNumber: phone, delayMinutes })
@@ -634,7 +635,7 @@ class PatientApiService {
     if (!targetPhone) return emptyResponse;
 
     try {
-      const res = await fetch(`/api/v1/patient/medications/schedule?phone=${encodeURIComponent(targetPhone)}`, {
+      const res = await secureFetch(`/api/v1/patient/medications/schedule?phone=${encodeURIComponent(targetPhone)}`, {
         headers: this.getAuthHeaders()
       });
       if (res.ok) {
@@ -657,7 +658,7 @@ class PatientApiService {
   ): Promise<boolean> {
     const targetPhone = phone || this.currentPatient?.phone || '9876543210';
     try {
-      const res = await fetch('/api/v1/patient/medications/log-dose', {
+      const res = await secureFetch('/api/v1/patient/medications/log-dose', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
@@ -679,7 +680,7 @@ class PatientApiService {
   ): Promise<{ success: boolean; message: string }> {
     const targetPhone = phone || this.currentPatient?.phone || '9876543210';
     try {
-      const res = await fetch('/api/v1/patient/medications/refill-request', {
+      const res = await secureFetch('/api/v1/patient/medications/refill-request', {
         method: 'POST',
         headers: this.getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({

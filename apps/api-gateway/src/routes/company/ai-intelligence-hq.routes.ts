@@ -5,6 +5,7 @@ import { aiIncidentAndCapaService } from '../../services/ai/AiIncidentAndCapaSer
 import { aiGatewayService } from '../../services/ai/AiGatewayService.js';
 import { permissionFirewall } from '../../ai/permission-firewall.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const hqAiIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
   const requireHqAdmin = (request: any) => {
@@ -34,7 +35,7 @@ export const hqAiIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
   // 2. Set Tenant AI Budget Ceiling
   fastify.post('/api/v1/hq/ai/budget/set-limit', { preHandler: [authenticate] }, async (request, reply) => {
     requireHqAdmin(request);
-    const body = (request.body as any) || {};
+    const body = parseSafeBody<any>(request.body) || {};
     const { tenantId, monthlyTokenLimit, monthlyBudgetInr, dailyTokenLimit, hardStopThresholdPercent, warningThresholdPercent } = body;
 
     if (!tenantId) {
@@ -94,7 +95,7 @@ export const hqAiIntelligenceRoutes: FastifyPluginAsync = async (fastify) => {
   // 6. Set Global AI Kill-Switch State (HQ Super Admin Only)
   fastify.post('/api/v1/hq/ai/kill-switch', { preHandler: [authenticate] }, async (request, reply) => {
     requireHqAdmin(request);
-    const body = (request.body as any) || {};
+    const body = parseSafeBody<any>(request.body) || {};
     const { mode, reason } = body;
 
     if (!mode || !['AI_ENABLED', 'AI_RESTRICTED', 'AI_DISABLED'].includes(mode)) {

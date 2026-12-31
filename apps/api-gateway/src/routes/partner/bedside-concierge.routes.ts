@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface TriggerBellRequest {
   bedNumber?: string;
@@ -38,7 +39,7 @@ export const bedsideConciergeRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Trigger Nurse Call Bell
   fastify.post('/api/v1/partner/bedside/call-bell/trigger', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = (request.body || {}) as TriggerBellRequest;
+    const body = parseSafeBody<any>(request.body) as TriggerBellRequest;
 
     const eventId = `BELL-${Date.now().toString(36).toUpperCase()}`;
     const bedNumber = body.bedNumber || 'BED-304';
@@ -86,7 +87,7 @@ export const bedsideConciergeRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const session = (request as any).session;
       const tenantId = requireTenantId(request);
-      const body = request.body as AcknowledgeBellRequest;
+      const body = parseSafeBody<any>(request.body) as AcknowledgeBellRequest;
 
       const eventId = body.eventId;
       // Enforce authenticated staff identity rather than user-supplied client spoofing
@@ -168,7 +169,7 @@ export const bedsideConciergeRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireRoles('NURSE', 'DOCTOR', 'HOSPITAL_ADMIN', 'SUPER_ADMIN', 'CHIEF_MEDICAL_OFFICER')] },
     async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as IvTelemetryRequest;
+    const body = parseSafeBody<any>(request.body) as IvTelemetryRequest;
 
     const bedNumber = body.bedNumber || 'BED-304';
     const ivBottleType = body.ivBottleType || '0.9% Normal Saline 500ml';
@@ -211,7 +212,7 @@ export const bedsideConciergeRoutes: FastifyPluginAsync = async (fastify) => {
   // 5. Inpatient Bedside Dietary Ordering
   fastify.post('/api/v1/partner/bedside/dietary/order', async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as DietaryOrderRequest;
+    const body = parseSafeBody<any>(request.body) as DietaryOrderRequest;
 
     const orderId = `DIET-${Date.now().toString(36).toUpperCase()}`;
     const bedNumber = body.bedNumber || 'BED-304';

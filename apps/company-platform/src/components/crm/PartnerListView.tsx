@@ -44,6 +44,7 @@ import {
   type DirectoryIntelligenceSummary
 } from '../../services/partner-service.js';
 import { generateAndDownloadWelcomeKitPdf, openPrintableSpeedPostDossier } from '../../utils/partnerWelcomeKitPdf.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface PartnerListViewProps {
   onSelectPartner: (partnerId: string) => void;
@@ -1032,7 +1033,7 @@ export const PartnerListView: React.FC<PartnerListViewProps> = ({ onSelectPartne
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
       let approvalSuccess = false;
       try {
-        const approveRes = await fetch('/api/v1/auth/verification-queue/approve', {
+        const approveRes = await secureFetch('/api/v1/auth/verification-queue/approve', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

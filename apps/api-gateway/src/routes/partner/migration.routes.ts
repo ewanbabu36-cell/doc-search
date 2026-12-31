@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { legacyDataMigrationService, type LegacySourceSystem } from '../../services/partner/LegacyDataMigrationService.js';
 import { authenticate } from '../../plugins/auth-guard.js';
 import { AppError } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const migrationRoutes: FastifyPluginAsync = async (app) => {
   // Detect file format & column signatures
@@ -9,7 +10,7 @@ export const migrationRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/migration/detect-format',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as { headers?: string[] };
+      const body = parseSafeBody<any>(request.body) as { headers?: string[] };
       if (!body.headers || !Array.isArray(body.headers)) {
         throw new AppError({ message: 'Headers array is required for format detection', statusCode: 400 });
       }
@@ -32,7 +33,7 @@ export const migrationRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/migration/dry-run',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as { csvContent?: string; forcedSystem?: LegacySourceSystem };
+      const body = parseSafeBody<any>(request.body) as { csvContent?: string; forcedSystem?: LegacySourceSystem };
       if (!body.csvContent || typeof body.csvContent !== 'string') {
         throw new AppError({ message: 'csvContent string is required', statusCode: 400 });
       }
@@ -51,7 +52,7 @@ export const migrationRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const body = (request.body || {}) as { csvContent?: string; system?: LegacySourceSystem };
+      const body = parseSafeBody<any>(request.body) as { csvContent?: string; system?: LegacySourceSystem };
 
       if (!body.csvContent || !body.system) {
         throw new AppError({ message: 'csvContent and system parameters are required', statusCode: 400 });

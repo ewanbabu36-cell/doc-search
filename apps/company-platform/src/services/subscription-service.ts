@@ -7,7 +7,7 @@ import type {
   PaymentRecordDto,
   TransitionSubscriptionRequest
 } from '@docsearch/api-contracts';
-import { apiCall, isMockFallbackAllowed, getAuthToken } from './api-client.js';
+import {apiCall, isMockFallbackAllowed, getAuthToken, secureFetch } from './api-client.js';
 
 export interface SubscriptionFilters {
   partnerId?: string | undefined;
@@ -100,7 +100,7 @@ export class SubscriptionService implements ISubscriptionService {
         ? `${this.apiUrl}/api/v1/company/billing-accounts?partnerId=${partnerId}`
         : `${this.apiUrl}/api/v1/company/billing-accounts`;
       const token = getAuthToken();
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Failed to fetch billing accounts: ${res.statusText}`);
@@ -120,7 +120,7 @@ export class SubscriptionService implements ISubscriptionService {
       if (filters?.subscriptionId) params.set('subscriptionId', filters.subscriptionId);
       if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status);
       const token = getAuthToken();
-      const res = await fetch(`${this.apiUrl}/api/v1/company/invoices?${params.toString()}`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/invoices?${params.toString()}`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Failed to fetch invoices: ${res.statusText}`);
@@ -143,7 +143,7 @@ export class SubscriptionService implements ISubscriptionService {
   async getInvoiceById(id: string): Promise<InvoiceDto | null> {
     if (this.apiUrl) {
       const token = getAuthToken();
-      const res = await fetch(`${this.apiUrl}/api/v1/company/invoices/${id}`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/invoices/${id}`, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (res.status === 404) return null;
@@ -160,7 +160,7 @@ export class SubscriptionService implements ISubscriptionService {
         ? `${this.apiUrl}/api/v1/company/payments?invoiceId=${invoiceId}`
         : `${this.apiUrl}/api/v1/company/payments`;
       const token = getAuthToken();
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Failed to fetch payment records: ${res.statusText}`);
@@ -179,7 +179,7 @@ export class SubscriptionService implements ISubscriptionService {
     _actorEmail = 'executive.lead@docsearch.internal'
   ): Promise<SubscriptionDto> {
     if (this.apiUrl) {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/subscriptions/${id}/transition`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/subscriptions/${id}/transition`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req)

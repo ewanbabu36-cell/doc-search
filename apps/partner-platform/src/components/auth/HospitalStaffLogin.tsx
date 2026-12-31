@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { DocSearchLogo, DocSearch3DLogoLoader } from '@docsearch/ui-kit';
 import { getUrlForModule } from '../../utils/urlRouter.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 import {
   normalizeFacilityProfile
 } from '@docsearch/shared-core';
@@ -443,7 +443,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
     let mounted = true;
     const fetchFormPolicy = async () => {
       try {
-        const res = await fetch('/api/v1/auth/registration-form-config');
+        const res = await secureFetch('/api/v1/auth/registration-form-config');
         if (res.ok) {
           const json = (await res.json()) as any;
           if (json && json.success && json.data && mounted) {
@@ -556,7 +556,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
         } catch {}
 
         try {
-          const policyRes = await fetch('/api/v1/auth/registration-form-config');
+          const policyRes = await secureFetch('/api/v1/auth/registration-form-config');
           if (policyRes.ok) {
             const policyJson = await policyRes.json();
             if (policyJson.success && policyJson.data) {
@@ -574,7 +574,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
         let apiPartners: any[] = [];
         try {
           const token = getAuthToken();
-          const res = await fetch('/api/v1/auth/live-partners', {
+          const res = await secureFetch('/api/v1/auth/live-partners', {
             headers: token ? { Authorization: `Bearer ${token}` } : {}
           });
           if (res.ok) {
@@ -664,7 +664,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
       setAuthError(null);
       try {
         const isTotp = /^\d{6}$/.test(code);
-        const res = await fetch('/api/v1/auth/mfa/verify-login', {
+        const res = await secureFetch('/api/v1/auth/mfa/verify-login', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -741,7 +741,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
     // Route all authentication authoritatively through backend cryptographic credential verification
 
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await secureFetch('/api/v1/auth/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -1045,7 +1045,7 @@ export const HospitalStaffLogin: React.FC<Props> = ({ onLoginSuccess, initialMod
       };
 
       // Single authoritative submission to API Gateway
-      const res = await fetch('/api/v1/auth/self-register', {
+      const res = await secureFetch('/api/v1/auth/self-register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ partner: newPartner, verificationItem })

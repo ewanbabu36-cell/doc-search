@@ -5,6 +5,7 @@ import { authenticate } from '../../plugins/auth-guard.js';
 import { requireFeatureEntitlement } from '../../plugins/commercial-guard.js';
 import { RBACEvaluator } from '@docsearch/auth';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const service = new AiClinicalCopilotService();
 
@@ -77,7 +78,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai-copilot/ambient-scribe/soap',
     { preHandler: [...copilotGuard, requireClinicianOrPermission('ai_copilot:soap:generate')] },
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.generateSoapNoteFromTranscript(request.session, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -107,7 +108,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai-copilot/sepsis/evaluate',
     { preHandler: copilotGuard },
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.evaluateSepsisRisk(request.session, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -127,7 +128,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [...copilotGuard, requireClinicianOrPermission('ai_copilot:sepsis:ack')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.acknowledgeSepsisAlert(request.session, id, payload);
       return reply.send({ success: true, data });
     }
@@ -138,7 +139,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai-copilot/ddi/evaluate',
     { preHandler: copilotGuard },
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const meds: Array<{ medicationName: string; dosage?: string; frequency?: string; strength?: string }> = Array.isArray(payload['medications'])
         ? (payload['medications'] as any[])
         : payload['newMedicationToPrescribe']
@@ -176,7 +177,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/clinical-safety/evaluate',
     { preHandler: copilotGuard },
     async (request, reply) => {
-      const payload = (request.body || {}) as any;
+      const payload = parseSafeBody<any>(request.body) as any;
       const data = await clinicalSafetyService.evaluatePrescriptionSafety(request.session, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -186,7 +187,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/clinical-safety/override',
     { preHandler: [...copilotGuard, requireClinicianOrPermission('ai_copilot:ddi:override')] },
     async (request, reply) => {
-      const payload = (request.body || {}) as any;
+      const payload = parseSafeBody<any>(request.body) as any;
       const data = await clinicalSafetyService.recordDoctorOverride(request.session, payload);
       return reply.status(200).send({ success: true, data });
     }
@@ -205,7 +206,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai-copilot/ddi/override',
     { preHandler: [...copilotGuard, requireClinicianOrPermission('ai_copilot:ddi:override')] },
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const interactionId = String(payload['interactionId'] || '');
       const data = await service.overrideDdiWarning(request.session, interactionId, payload);
       return reply.status(200).send({ success: true, data });
@@ -217,7 +218,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai-copilot/panic-values',
     { preHandler: copilotGuard },
     async (request, reply) => {
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.reportPanicValue(request.session, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -237,7 +238,7 @@ export const aiClinicalCopilotRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [...copilotGuard, requireClinicianOrPermission('ai_copilot:panic:ack')] },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.acknowledgePanicValue(request.session, id, payload);
       return reply.send({ success: true, data });
     }

@@ -7,6 +7,7 @@ import {
   type PromotionalCampaignConfig,
   type CampaignCalculatedMetrics
 } from '@docsearch/shared-core';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export type HealthcareFacilityType = 'PATHOLOGY' | 'CLINIC' | 'PHARMACY' | 'HOSPITAL' | 'DIAGNOSTIC_CENTRE';
 
@@ -300,7 +301,7 @@ export const FullPageRegistrationView: React.FC<FullPageRegistrationViewProps> =
       } catch {}
 
       try {
-        const res = await fetch('/api/v1/auth/registration-form-config');
+        const res = await secureFetch('/api/v1/auth/registration-form-config');
         if (res.ok) {
           const json = await res.json();
           if (mounted && json.success && json.data) {
@@ -580,7 +581,7 @@ export const FullPageRegistrationView: React.FC<FullPageRegistrationViewProps> =
 
         const apiBase = ((import.meta as any)?.env?.VITE_API_URL as string) || '';
         const regEndpoint = `${apiBase}/api/v1/auth/self-register`;
-        const res = await fetch(regEndpoint, {
+        const res = await secureFetch(regEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

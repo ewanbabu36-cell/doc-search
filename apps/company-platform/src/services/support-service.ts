@@ -9,7 +9,7 @@ import type {
   TransitionTicketRequest,
   CreateTicketCommentRequest
 } from '@docsearch/api-contracts';
-import { apiCall, isMockFallbackAllowed, getAuthToken } from './api-client.js';
+import {apiCall, isMockFallbackAllowed, getAuthToken, secureFetch } from './api-client.js';
 
 export interface TicketFilters {
   status?: TicketStatus | 'ALL' | undefined;
@@ -101,7 +101,7 @@ export class SupportService implements ISupportService {
 
   async getTicketComments(ticketId: string): Promise<TicketCommentDto[]> {
     if (this.apiUrl) {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/support/tickets/${ticketId}/comments`);
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/support/tickets/${ticketId}/comments`);
       if (!res.ok) throw new Error(`Failed to fetch ticket comments: ${res.statusText}`);
       return (await res.json()) as TicketCommentDto[];
     }
@@ -114,7 +114,7 @@ export class SupportService implements ISupportService {
     authorName = 'Customer Success Lead'
   ): Promise<TicketCommentDto> {
     if (this.apiUrl) {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/support/tickets/${req.ticketId}/comments`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/support/tickets/${req.ticketId}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req)
@@ -142,7 +142,7 @@ export class SupportService implements ISupportService {
     _actorEmail = 'csm.lead@docsearch.internal'
   ): Promise<SupportTicketDto> {
     if (this.apiUrl) {
-      const res = await fetch(`${this.apiUrl}/api/v1/company/support/tickets/${id}/transition`, {
+      const res = await secureFetch(`${this.apiUrl}/api/v1/company/support/tickets/${id}/transition`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req)
@@ -188,7 +188,7 @@ export class SupportService implements ISupportService {
         ? `${this.apiUrl}/api/v1/company/support/checkins?partnerId=${partnerId}`
         : `${this.apiUrl}/api/v1/company/support/checkins`;
       const token = getAuthToken();
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!res.ok) throw new Error(`Failed to fetch success checkins: ${res.statusText}`);

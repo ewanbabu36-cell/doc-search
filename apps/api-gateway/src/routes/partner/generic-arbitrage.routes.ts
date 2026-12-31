@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface SubstituteRequest {
   items: Array<{
@@ -45,7 +46,7 @@ export const genericArbitrageRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 2. Compute Generic Arbitrage & Thermal Receipt Savings Calculation
   fastify.post('/api/v1/partner/generic-arbitrage/substitute', { preHandler: [requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'PHARMACIST', 'DOCTOR')] }, async (request, reply) => {
-    const body = (request.body || {}) as SubstituteRequest;
+    const body = parseSafeBody<any>(request.body) as SubstituteRequest;
     const items = body.items || [];
     const db = getDatabase();
 

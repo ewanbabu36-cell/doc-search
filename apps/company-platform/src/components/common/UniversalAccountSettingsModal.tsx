@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { DynamicRoleDocumentChecklist } from './DynamicRoleDocumentChecklist.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface UniversalAccountSettingsModalProps {
   isOpen: boolean;
@@ -189,7 +190,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
 
       if (isCompanyAdmin || roleCategory === 'COMPANY_HQ') {
         const token = localStorage.getItem('docsearch_company_token');
-        fetch('/api/v1/company/financial-settings', {
+        secureFetch('/api/v1/company/financial-settings', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
           .then((r) => r.json())
@@ -262,7 +263,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
 
     if (isCompanyAdmin || roleCategory === 'COMPANY_HQ') {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      fetch('/api/v1/company/financial-settings', {
+      secureFetch('/api/v1/company/financial-settings', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

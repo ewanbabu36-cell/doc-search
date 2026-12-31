@@ -105,10 +105,29 @@ export async function apiRequest<T>(
   }
 }
 
+function isInternalApiUrl(input: RequestInfo | URL): boolean {
+  const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  if (raw.startsWith('/')) return true;
+  if (API_BASE_URL && raw.startsWith(API_BASE_URL)) return true;
+  try {
+    if (typeof window !== 'undefined') {
+      const target = new URL(raw, window.location.origin);
+      if (target.origin === window.location.origin) return true;
+      if (target.hostname === window.location.hostname && target.port === '4000') return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export async function secureFetch(
   input: RequestInfo | URL,
   init: RequestInit = {}
 ): Promise<Response> {
+  if (!isInternalApiUrl(input)) {
+    return fetch(input, init);
+  }
   const method = String(init.method || 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   if (!headers.has('Authorization')) {

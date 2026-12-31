@@ -57,6 +57,7 @@ import { CompanyPulseTicker } from './common/CompanyPulseTicker.js';
 import { SlideOverPartnerDrawer } from './crm/SlideOverPartnerDrawer.js';
 import { partnerService } from '../services/partner-service.js';
 import type { PartnerProfileDto } from '@docsearch/api-contracts';
+import { secureFetch } from '../services/api-client.js';
 
 export interface CompanyShellProps {
   currentUser?: { name: string; email: string; role: string; roleTitle: string } | undefined;
@@ -384,7 +385,7 @@ const CompanyShellInner: React.FC<CompanyShellProps> = ({ currentUser, onLogout 
     const fetchPendingQueue = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-        const res = await fetch('/api/v1/auth/verification-queue', {
+        const res = await secureFetch('/api/v1/auth/verification-queue', {
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
         if (res.ok) {

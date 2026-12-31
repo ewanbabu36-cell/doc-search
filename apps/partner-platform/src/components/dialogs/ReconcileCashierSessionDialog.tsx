@@ -10,6 +10,7 @@ import type {
   ReconcileCashierSessionRequest,
   BillingCashierSessionDto
 } from '@docsearch/api-contracts';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface ReconcileCashierSessionDialogProps {
   isOpen: boolean;
@@ -87,7 +88,7 @@ export const ReconcileCashierSessionDialog: React.FC<ReconcileCashierSessionDial
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/v1/partner/billing/cashier-sessions/blind-drop-reconcile', {
+      const response = await secureFetch('/api/v1/partner/billing/cashier-sessions/blind-drop-reconcile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

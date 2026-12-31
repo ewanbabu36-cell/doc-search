@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getDatabase, sql } from '@docsearch/database';
 import { env } from '../../config/env.js';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface NhcxPreAuthRequest {
   patientUhId: string;
@@ -54,7 +55,7 @@ export const nhcxInsuranceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as NhcxPreAuthRequest;
+      const body = parseSafeBody<any>(request.body) as NhcxPreAuthRequest;
       const db = getDatabase();
 
       const estAmount = Number(body.estimatedAmount) || 65000;
@@ -122,7 +123,7 @@ export const nhcxInsuranceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as NhcxDischargeClaimRequest;
+      const body = parseSafeBody<any>(request.body) as NhcxDischargeClaimRequest;
       const db = getDatabase();
 
       // Verify that the referenced pre-authorization transaction belongs to this tenant if provided

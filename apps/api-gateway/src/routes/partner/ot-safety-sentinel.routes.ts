@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface PacSignRequest {
   caseId?: string;
@@ -40,7 +41,7 @@ export const otSafetySentinelRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. Anaesthesia Pre-Op Clearance (PAC) Hard-Gate (🛡️ Doctor / Anesthetist Role Enforced)
   fastify.post('/api/v1/partner/ot-safety/pac/sign-clearance', { preHandler: [requireRoles('DOCTOR', 'CHIEF_MEDICAL_OFFICER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as PacSignRequest;
+    const body = parseSafeBody<any>(request.body) as PacSignRequest;
 
     const caseId = body.caseId || `OT-CASE-${Date.now().toString(36).toUpperCase()}`;
     const patientUhId = body.patientUhId || 'UHID-2026-7701';
@@ -120,7 +121,7 @@ export const otSafetySentinelRoutes: FastifyPluginAsync = async (fastify) => {
   // 2. Digital WHO 3-Phase Safe Surgery Checklist (🛡️ Clinical Staff Role Enforced)
   fastify.post('/api/v1/partner/ot-safety/checklist/phase', { preHandler: [requireRoles('DOCTOR', 'NURSE', 'CHIEF_MEDICAL_OFFICER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as ChecklistPhaseRequest;
+    const body = parseSafeBody<any>(request.body) as ChecklistPhaseRequest;
 
     const caseId = body.caseId;
     const phase = body.phase;
@@ -169,7 +170,7 @@ export const otSafetySentinelRoutes: FastifyPluginAsync = async (fastify) => {
   // 3. Dual-Nurse Surgical Count Reconciliation (🛡️ Clinical Staff Role Enforced)
   fastify.post('/api/v1/partner/ot-safety/reconciliation/count-tray', { preHandler: [requireRoles('DOCTOR', 'NURSE', 'CHIEF_MEDICAL_OFFICER', 'HOSPITAL_ADMIN', 'SUPER_ADMIN')] }, async (request, reply) => {
     const tenantId = requireTenantId(request);
-    const body = request.body as CountTrayRequest;
+    const body = parseSafeBody<any>(request.body) as CountTrayRequest;
 
     const caseId = body.caseId;
     const itemType = body.itemType || 'LAPAROTOMY_SPONGES';

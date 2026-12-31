@@ -5,6 +5,7 @@ import { CompanyShell } from './components/CompanyShell.js';
 import { FounderLogin, type FounderAuthUser } from './components/auth/FounderLogin.js';
 import '../../../packages/ui-kit/src/styles/themes.css';
 import '../../../packages/ui-kit/src/styles/base.css';
+import { secureFetch } from './services/api-client.js';
 
 const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<FounderAuthUser | null>(() => {
@@ -39,7 +40,7 @@ const App: React.FC = () => {
 
     const verifySession = (token: string) => {
       if (!token || !token.includes('.')) return;
-      fetch('/api/v1/auth/me', {
+      secureFetch('/api/v1/auth/me', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
         .then((res) => res.json())
@@ -120,7 +121,7 @@ const App: React.FC = () => {
     try {
       const token = localStorage.getItem('docsearch_company_token');
       if (token) {
-        await fetch('/api/v1/auth/logout', {
+        await secureFetch('/api/v1/auth/logout', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

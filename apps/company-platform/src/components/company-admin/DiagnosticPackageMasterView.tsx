@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface DiagnosticPackageItem {
   id: string;
@@ -33,7 +34,7 @@ export const DiagnosticPackageMasterView: React.FC = () => {
     setIsLoading(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch('/api/v1/company/masters/diagnostic-packages', {
+      const res = await secureFetch('/api/v1/company/masters/diagnostic-packages', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -58,7 +59,7 @@ export const DiagnosticPackageMasterView: React.FC = () => {
       const tests = formData.bundledTestsText.split(',').map((t) => t.trim()).filter(Boolean);
       const vials = formData.vialsText.split(',').map((v) => v.trim()).filter(Boolean);
 
-      const res = await fetch('/api/v1/company/masters/diagnostic-packages', {
+      const res = await secureFetch('/api/v1/company/masters/diagnostic-packages', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -102,7 +103,7 @@ export const DiagnosticPackageMasterView: React.FC = () => {
     if (!confirmed) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch(`/api/v1/company/masters/diagnostic-packages/${id}`, {
+      const res = await secureFetch(`/api/v1/company/masters/diagnostic-packages/${id}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

@@ -15,6 +15,7 @@ import { firebaseIntegrationService } from '../../services/communication/Firebas
 import { telegramBotService } from '../../services/communication/TelegramBotService.js';
 import { createLogger } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const logger = createLogger('omnichannel-integrations-routes');
 const OMNICHANNEL_DISPATCH_ROLES = [
@@ -64,7 +65,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-test', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_ADMIN_ROLES)] }, async (request: any, reply) => {
-    const { toEmail } = request.body || {};
+    const { toEmail } = parseSafeBody<any>(request.body) || {};
     const targetEmail = toEmail || process.env['GMAIL_USER'] || 'test@example.com';
     const result = await gmailMailerService.send({
       to: targetEmail,
@@ -84,7 +85,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-otp', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { toEmail, otp, expiresMinutes } = request.body || {};
+    const { toEmail, otp, expiresMinutes } = parseSafeBody<any>(request.body) || {};
     if (!toEmail || !otp) {
       return reply.status(400).send({ success: false, error: 'toEmail and otp are required' });
     }
@@ -94,7 +95,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-appointment', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { toEmail, patientName, doctorName, hospitalName, tokenNumber, slotTime, date, trackUrl } = request.body || {};
+    const { toEmail, patientName, doctorName, hospitalName, tokenNumber, slotTime, date, trackUrl } = parseSafeBody<any>(request.body) || {};
     if (!toEmail || !patientName || !doctorName || !tokenNumber) {
       return reply.status(400).send({ success: false, error: 'Missing required appointment confirmation details' });
     }
@@ -112,7 +113,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-lab-report', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { toEmail, patientName, testName, labName, reportId, downloadUrl } = request.body || {};
+    const { toEmail, patientName, testName, labName, reportId, downloadUrl } = parseSafeBody<any>(request.body) || {};
     if (!toEmail || !patientName || !testName || !reportId) {
       return reply.status(400).send({ success: false, error: 'Missing required lab report details' });
     }
@@ -128,7 +129,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-critical-alert', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { doctorEmail, patientName, patientUhId, parameterName, observedValue, normalRange, technicianName, urgentActionUrl } = request.body || {};
+    const { doctorEmail, patientName, patientUhId, parameterName, observedValue, normalRange, technicianName, urgentActionUrl } = parseSafeBody<any>(request.body) || {};
     if (!doctorEmail || !patientName || !parameterName || !observedValue) {
       return reply.status(400).send({ success: false, error: 'Missing required critical panic alert parameters' });
     }
@@ -146,7 +147,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/gmail/send-custom', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { to, subject, html, text, category } = request.body || {};
+    const { to, subject, html, text, category } = parseSafeBody<any>(request.body) || {};
     if (!to || !subject || !html) {
       return reply.status(400).send({ success: false, error: 'to, subject, and html are required' });
     }
@@ -171,7 +172,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/register-device', { preHandler: [authenticate] }, async (request: any, reply) => {
-    const { userId, token, platform, tenantId, role } = request.body || {};
+    const { userId, token, platform, tenantId, role } = parseSafeBody<any>(request.body) || {};
     if (!userId || !token || !platform) {
       return reply.status(400).send({ success: false, error: 'userId, token, and platform are required' });
     }
@@ -187,7 +188,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/send-push', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { targetToken, topic, notification, tenantId, userId } = request.body || {};
+    const { targetToken, topic, notification, tenantId, userId } = parseSafeBody<any>(request.body) || {};
     if ((!targetToken && !topic) || !notification?.title || !notification?.body) {
       return reply.status(400).send({ success: false, error: 'targetToken or topic, and notification {title, body} are required' });
     }
@@ -203,7 +204,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/send-queue-turn', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { deviceToken, tokenNumber, patientName, doctorName, cabinNumber } = request.body || {};
+    const { deviceToken, tokenNumber, patientName, doctorName, cabinNumber } = parseSafeBody<any>(request.body) || {};
     if (!deviceToken || !tokenNumber || !patientName || !doctorName) {
       return reply.status(400).send({ success: false, error: 'deviceToken, tokenNumber, patientName, doctorName are required' });
     }
@@ -218,7 +219,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/send-critical-lab-alert', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { doctorDeviceToken, patientName, uhid, testName, panicValue } = request.body || {};
+    const { doctorDeviceToken, patientName, uhid, testName, panicValue } = parseSafeBody<any>(request.body) || {};
     if (!doctorDeviceToken || !patientName || !testName || !panicValue) {
       return reply.status(400).send({ success: false, error: 'doctorDeviceToken, patientName, testName, panicValue are required' });
     }
@@ -233,7 +234,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/broadcast-code-blue', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { roomNumber, wing, floor } = request.body || {};
+    const { roomNumber, wing, floor } = parseSafeBody<any>(request.body) || {};
     if (!roomNumber) {
       return reply.status(400).send({ success: false, error: 'roomNumber is required' });
     }
@@ -247,7 +248,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/firebase/verify-token', { preHandler: [authenticate] }, async (request: any, reply) => {
-    const { idToken } = request.body || {};
+    const { idToken } = parseSafeBody<any>(request.body) || {};
     if (!idToken) {
       return reply.status(400).send({ success: false, error: 'idToken is required' });
     }
@@ -291,7 +292,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
         return reply.status(401).send({ success: false, error: 'Invalid Telegram webhook secret token' });
       }
     }
-    const update = request.body;
+    const update = parseSafeBody<any>(request.body);
     logger.info('[TELEGRAM_WEBHOOK] Inbound update received', { updateId: update?.update_id });
 
     const botReply = telegramBotService.processWebhookUpdate(update);
@@ -315,7 +316,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/telegram/send-message', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { chatId, text, parseMode, replyMarkup } = request.body || {};
+    const { chatId, text, parseMode, replyMarkup } = parseSafeBody<any>(request.body) || {};
     if (!chatId || !text) {
       return reply.status(400).send({ success: false, error: 'chatId and text are required' });
     }
@@ -325,7 +326,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/telegram/send-panic-alert', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { chatId, patientName, uhid, parameterName, observedValue, normalRange, technicianName } = request.body || {};
+    const { chatId, patientName, uhid, parameterName, observedValue, normalRange, technicianName } = parseSafeBody<any>(request.body) || {};
     if (!chatId || !patientName || !parameterName || !observedValue) {
       return reply.status(400).send({ success: false, error: 'chatId, patientName, parameterName, observedValue are required' });
     }
@@ -342,7 +343,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/telegram/send-queue-alert', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { chatId, tokenNumber, patientName, doctorName, cabinNumber, hospitalName } = request.body || {};
+    const { chatId, tokenNumber, patientName, doctorName, cabinNumber, hospitalName } = parseSafeBody<any>(request.body) || {};
     if (!chatId || !tokenNumber || !patientName || !doctorName) {
       return reply.status(400).send({ success: false, error: 'chatId, tokenNumber, patientName, doctorName are required' });
     }
@@ -358,7 +359,7 @@ export const omnichannelIntegrationsRoutes: FastifyPluginAsync = async (fastify)
   });
 
   fastify.post('/api/v1/integrations/telegram/send-onboarding-alert', { preHandler: [authenticate, requireRoles(...OMNICHANNEL_DISPATCH_ROLES)] }, async (request: any, reply) => {
-    const { chatId, legalName, vertical, city, tenantId, autoApproved } = request.body || {};
+    const { chatId, legalName, vertical, city, tenantId, autoApproved } = parseSafeBody<any>(request.body) || {};
     if (!legalName || !vertical || !tenantId) {
       return reply.status(400).send({ success: false, error: 'legalName, vertical, tenantId are required' });
     }

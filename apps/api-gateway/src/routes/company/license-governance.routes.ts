@@ -243,7 +243,9 @@ export async function licenseGovernanceRoutes(fastify: FastifyInstance): Promise
    * POST /api/v1/license/import-file
    * Activates a license from an uploaded/dropped air-gapped .lic file envelope
    */
-  fastify.post('/api/v1/license/import-file', async (req: FastifyRequest, reply: FastifyReply) => {
+  fastify.post('/api/v1/license/import-file', {
+    config: { rateLimit: { max: 15, timeWindow: '1 minute' } }
+  }, async (req: FastifyRequest, reply: FastifyReply) => {
     const parsed = ImportFileSchema.safeParse(req.body || {});
     if (!parsed.success) {
       throw AppError.badRequest('Invalid license import payload');

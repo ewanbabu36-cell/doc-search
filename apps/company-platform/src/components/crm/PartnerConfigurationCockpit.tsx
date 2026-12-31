@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { showConfirm } from '../../utils/feedback';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface CapabilityItem {
   code: string;
@@ -55,9 +55,9 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
         const token = getAuthToken();
         const authH = token ? { Authorization: `Bearer ${token}` } : {};
         const [capRes, tplRes, histRes] = await Promise.all([
-          fetch('/api/v1/company/capabilities', { headers: authH }),
-          fetch('/api/v1/company/templates', { headers: authH }),
-          fetch(`/api/v1/company/partners/${partnerId}/configuration/history`, { headers: authH })
+          secureFetch('/api/v1/company/capabilities', { headers: authH }),
+          secureFetch('/api/v1/company/templates', { headers: authH }),
+          secureFetch(`/api/v1/company/partners/${partnerId}/configuration/history`, { headers: authH })
         ]);
 
         if (capRes.ok) {
@@ -111,7 +111,7 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
     setStatusMsg(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/capabilities`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/capabilities`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -140,7 +140,7 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
     setStatusMsg(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/templates/${selectedBlueprintId}/apply/${partnerId}`, {
+      const res = await secureFetch(`/api/v1/company/templates/${selectedBlueprintId}/apply/${partnerId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -166,7 +166,7 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
     setStatusMsg(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/save-as-template`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/save-as-template`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -194,7 +194,7 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
   const handleComputeDiff = async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/configuration/diff?v1=${v1}&v2=${v2}`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/configuration/diff?v1=${v1}&v2=${v2}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -215,7 +215,7 @@ export const PartnerConfigurationCockpit: React.FC<PartnerConfigurationCockpitPr
     setStatusMsg(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/configuration/rollback`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/configuration/rollback`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

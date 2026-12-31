@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export type CurrencyCode = 'INR' | 'USD' | 'EUR' | 'GBP' | 'AED' | 'SGD' | 'SAR';
 export type LocaleCode = 'en' | 'hi' | 'mr' | 'bn' | 'ta' | 'te' | 'es' | 'fr' | 'de' | 'ar';
@@ -349,7 +349,7 @@ export const GlobalCurrencyLocaleProvider: React.FC<{ children: React.ReactNode 
   const refreshLiveFxRates = useCallback(async () => {
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/treasury/fx-rates', {
+      const res = await secureFetch('/api/v1/company/treasury/fx-rates', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {

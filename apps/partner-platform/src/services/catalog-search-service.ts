@@ -16,6 +16,7 @@ import {
   type MedicationSearchItem,
   type InvestigationSearchItem
 } from '../workers/catalog-search.worker.js';
+import { secureFetch } from './api-client.js';
 
 export interface SearchLatencyStats {
   totalSearches: number;
@@ -196,7 +197,7 @@ export class CatalogSearchService {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const versionParam = localMeta?.datasetVersion ? `?version=${localMeta.datasetVersion}` : '';
-      const res = await fetch(`${apiBaseUrl}/api/v1/partner/catalog/sync${versionParam}`, {
+      const res = await secureFetch(`${apiBaseUrl}/api/v1/partner/catalog/sync${versionParam}`, {
         method: 'GET',
         headers
       });

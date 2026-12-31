@@ -40,12 +40,16 @@ describe('Docker & CI/CD Deployment Architecture Integrity Test Suite', () => {
 
   it('TEST 04: docker/nginx/default.conf includes strict security headers & SPA routing fallback', () => {
     const defaultConfPath = path.join(rootDir, 'docker/nginx/default.conf');
+    const headersConfPath = path.join(rootDir, 'docker/nginx/security-headers.conf');
     assert.ok(fs.existsSync(defaultConfPath), 'default.conf must exist');
+    assert.ok(fs.existsSync(headersConfPath), 'security-headers.conf must exist');
 
     const content = fs.readFileSync(defaultConfPath, 'utf8');
+    const headersContent = fs.readFileSync(headersConfPath, 'utf8');
     assert.ok(content.includes('try_files $uri $uri/ /index.html;'), 'Must have SPA routing fallback');
-    assert.ok(content.includes('X-Frame-Options "DENY"'), 'Must set anti-clickjacking frame deny header');
-    assert.ok(content.includes('X-Content-Type-Options "nosniff"'), 'Must set nosniff header');
+    assert.ok(content.includes('include /etc/nginx/conf.d/security-headers.inc;'), 'Must include shared security headers');
+    assert.ok(headersContent.includes('X-Frame-Options "DENY"'), 'Must set anti-clickjacking frame deny header');
+    assert.ok(headersContent.includes('X-Content-Type-Options "nosniff"'), 'Must set nosniff header');
     assert.ok(content.includes('location = /health'), 'Must include dedicated /health endpoint');
   });
 

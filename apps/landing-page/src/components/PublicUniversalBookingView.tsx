@@ -6,6 +6,7 @@ import {
   type IndustryPresetConfig,
   type IntakeFieldDefinition
 } from '@docsearch/shared-core';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export interface PublicUniversalBookingViewProps {
   onBackToHome: () => void;
@@ -147,7 +148,7 @@ export const PublicUniversalBookingView: React.FC<PublicUniversalBookingViewProp
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(`/api/v1/public/booking/${encodeURIComponent(effectiveSlug)}/confirm`, {
+      const response = await secureFetch(`/api/v1/public/booking/${encodeURIComponent(effectiveSlug)}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

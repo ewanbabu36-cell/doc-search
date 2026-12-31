@@ -282,7 +282,10 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
    * 3. POST /api/v1/public/booking/:portalSlug/confirm
    * Validates, creates/links patient, records encounter in PostgreSQL, reserves slot, and triggers notifications
    */
-  app.post('/api/v1/public/booking/:portalSlug/confirm', async (request: FastifyRequest, reply: FastifyReply) => {
+  app.post(
+    '/api/v1/public/booking/:portalSlug/confirm',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request: FastifyRequest, reply: FastifyReply) => {
     const { portalSlug } = request.params as { portalSlug: string };
     const resolved = await resolveTenantAndVertical(portalSlug);
 
@@ -306,7 +309,7 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
 
     const db = getDatabase();
     const bookingDate = date || new Date().toISOString().split('T')[0];
-    const tokenSeq = Math.floor(1000 + Math.random() * 9000);
+    const tokenSeq = crypto.randomInt(1000, 10000);
     const tokenNumber = `${resolved.preset.vertical.slice(0, 3)}-${tokenSeq}`;
 
     let resolvedPatientId: string = crypto.randomUUID();

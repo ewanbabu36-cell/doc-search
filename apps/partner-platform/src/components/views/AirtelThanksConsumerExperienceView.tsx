@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, Badge, Button } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 interface FamilyMember {
   id: string;
@@ -30,7 +31,7 @@ const EmbeddedConsumerApp: React.FC<ConsumerPreviewProps> = ({ isDarkMode }) => 
   const handleTriggerSos = async () => {
     setIsSosDispatching(true);
     try {
-      const res = await fetch('/api/v1/emergency/code-blue', {
+      const res = await secureFetch('/api/v1/emergency/code-blue', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

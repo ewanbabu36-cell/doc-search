@@ -1,6 +1,7 @@
 import { env } from '../../config/env.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 import {
   getDatabase,
   patients,
@@ -160,8 +161,11 @@ export const publicKioskRoutes: FastifyPluginAsync = async (app) => {
   });
 
   // 2. Hospital Entrance Self-Check-in QR Kiosk Mode (70% Reception Line Elimination)
-  app.post('/api/v1/public/kiosk/check-in', async (request, reply) => {
-    const payload = PublicKioskCheckInSchema.parse(request.body);
+  app.post(
+    '/api/v1/public/kiosk/check-in',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+    const payload = parseWithSchema<z.infer<typeof PublicKioskCheckInSchema>>(PublicKioskCheckInSchema, request.body, 'kiosk check-in payload');
     const db = getDatabase();
 
     // 1. Resolve tenant & partner

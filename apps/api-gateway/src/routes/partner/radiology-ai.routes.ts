@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { getDatabase, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface AnalyzeScanRequest {
   studyUid?: string;
@@ -40,7 +41,7 @@ export const radiologyAiRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requireRoles(...CLINICAL_DIAGNOSTIC_ROLES)] },
     async (request, reply) => {
       const tenantId = requireTenantId(request);
-      const body = (request.body || {}) as AnalyzeScanRequest;
+      const body = parseSafeBody<any>(request.body) as AnalyzeScanRequest;
       const modality = body.modality || 'CR';
       const studyUid = body.studyUid || `STUDY-${Date.now().toString().slice(-8)}`;
       const patientUhId = body.patientUhId || 'UHID-2026-9901';

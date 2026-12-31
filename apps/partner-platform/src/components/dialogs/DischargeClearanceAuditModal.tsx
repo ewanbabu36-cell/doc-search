@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, Button, Badge, Alert } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface UnbilledItem {
   id: string;
@@ -62,7 +63,7 @@ export const DischargeClearanceAuditModal: React.FC<DischargeClearanceAuditModal
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/v1/partner/billing/ipd/discharge-clearance-audit', {
+      const response = await secureFetch('/api/v1/partner/billing/ipd/discharge-clearance-audit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -105,7 +106,7 @@ export const DischargeClearanceAuditModal: React.FC<DischargeClearanceAuditModal
     setIsSubmittingOverride(true);
     setError(null);
     try {
-      const response = await fetch('/api/v1/partner/billing/ipd/discharge-clearance-override', {
+      const response = await secureFetch('/api/v1/partner/billing/ipd/discharge-clearance-override', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

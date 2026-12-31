@@ -15,6 +15,7 @@
 
 import { pwaCompanion } from './pwa-companion.js';
 import { multiTabSyncCoordinator } from './multi-tab-sync-coordinator.js';
+import { secureFetch } from './api-client.js';
 
 export interface OutboxItem {
   id: string; // Client UUID
@@ -202,7 +203,7 @@ class UniversalOfflineOutbox {
             headers['Authorization'] = `Bearer ${token}`;
           }
 
-          const response = await fetch(item.endpoint, {
+          const response = await secureFetch(item.endpoint, {
             method: item.method,
             headers,
             body: JSON.stringify(item.payload)

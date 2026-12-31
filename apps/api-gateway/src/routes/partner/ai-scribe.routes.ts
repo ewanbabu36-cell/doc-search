@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 interface AudioTranscriptionRequest {
   encounterId?: string;
@@ -26,7 +27,7 @@ export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 1. Stream Audio / Speech Transcription Chunk (Multilingual Hinglish/English/Hindi)
   fastify.post('/api/v1/partner/ai-scribe/stream-transcription', async (request, reply) => {
-    const body = (request.body || {}) as AudioTranscriptionRequest;
+    const body = parseSafeBody<any>(request.body) as AudioTranscriptionRequest;
     const language = body.language || 'hi-IN-en';
     const rawChunk = body.rawTranscriptChunk || 'Doctor sahab do din se bukhar aur gale me dard hai';
 
@@ -56,7 +57,7 @@ export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 2. Synthesize Structured SOAP Draft from Clinical Transcript (Never fabricates unrelated diseases/Rx)
   fastify.post('/api/v1/partner/ai-scribe/synthesize-soap', async (request, reply) => {
-    const body = (request.body || {}) as SoapSynthesisRequest;
+    const body = parseSafeBody<any>(request.body) as SoapSynthesisRequest;
     const transcript = (body.fullTranscript || '').trim();
     if (!transcript) {
       return reply.status(400).send({
@@ -156,7 +157,7 @@ export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
 
   // 3. Package Structured SOAP into ABDM FHIR R4 Encounter & MedicationRequest Bundle
   fastify.post('/api/v1/partner/ai-scribe/package-fhir-bundle', async (request, reply) => {
-    const body = (request.body || {}) as Record<string, any>;
+    const body = parseSafeBody<any>(request.body) as Record<string, any>;
     const fhirBundleId = `FHIR-SCRIBE-${Date.now().toString().slice(-8)}`;
     const bundleHash = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
 

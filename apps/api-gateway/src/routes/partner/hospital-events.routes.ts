@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { createLogger, AppError, ErrorCode } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const logger = createLogger('hospital-events-hub');
 
@@ -146,7 +147,7 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
     const session = request.session;
-    const body = (request.body as HospitalEventPayload) || {};
+    const body = (parseSafeBody<any>(request.body) as HospitalEventPayload) || {};
     if (!body.type || !body.sourceModule) {
       return reply.status(400).send({
         error: { code: 'INVALID_EVENT', message: 'Event type and sourceModule are required' }
@@ -198,7 +199,7 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
     const session = request.session;
-    const body = (request.body as HospitalEventPayload) || {};
+    const body = (parseSafeBody<any>(request.body) as HospitalEventPayload) || {};
     if (!body.type || !body.sourceModule) {
       return reply.status(400).send({
         error: { code: 'INVALID_EVENT', message: 'Event type and sourceModule are required' }

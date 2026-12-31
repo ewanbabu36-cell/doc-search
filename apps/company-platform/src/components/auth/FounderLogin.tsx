@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { HealthcareNetworkCore3D, ParticleNetwork, DocSearchLogo, DocSearch3DLogoLoader } from '@docsearch/ui-kit';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface FounderAuthUser {
   name: string;
@@ -99,7 +101,7 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
       setAuthError(null);
       try {
         const isTotp = /^\d{6}$/.test(code);
-        const res = await fetch('/api/v1/auth/mfa/verify-login', {
+        const res = await secureFetch('/api/v1/auth/mfa/verify-login', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -130,7 +132,7 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
     const normEmail = email.trim().toLowerCase();
 
     try {
-      const res = await fetch('/api/v1/auth/login', {
+      const res = await secureFetch('/api/v1/auth/login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -500,7 +502,7 @@ export const FounderLogin: React.FC<FounderLoginProps> = ({ onLoginSuccess }) =>
         >
           <span>Looking for Hospital Platform?</span>
           <a
-            href={typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://partner.docsearch.health' : 'http://localhost:5173'}
+            href={getPartnerPortalUrl('/')}
             target="_blank"
             rel="noopener noreferrer"
             style={{ color: '#38BDF8', textDecoration: 'none', fontWeight: 600 }}

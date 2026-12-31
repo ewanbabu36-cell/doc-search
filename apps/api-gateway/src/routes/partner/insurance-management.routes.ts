@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { insuranceManagementService } from '../../services/partner/InsuranceManagementService.js';
 import { authenticate } from '../../plugins/auth-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
   // 1. Overview & Metrics
@@ -30,7 +31,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.createPayer(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -53,7 +54,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.createPlan(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -76,7 +77,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.registerPatientPolicy(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -99,7 +100,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.createAuthorization(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -122,7 +123,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as { approvedAmount?: number; remarks?: string };
+      const body = parseSafeBody<any>(request.body) as { approvedAmount?: number; remarks?: string };
       const data = await insuranceManagementService.updateAuthorizationStatus(tenantId, id, userId, 'APPROVED', body.approvedAmount, body.remarks);
       return reply.send({ success: true, data });
     }
@@ -134,7 +135,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as { remarks?: string };
+      const body = parseSafeBody<any>(request.body) as { remarks?: string };
       const data = await insuranceManagementService.updateAuthorizationStatus(tenantId, id, userId, 'DENIED', 0, body.remarks);
       return reply.send({ success: true, data });
     }
@@ -171,7 +172,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.createClaim(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -194,7 +195,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as { approvedAmount: number; deniedAmount: number; patientResponsibility: number; status?: string; remarks?: string };
+      const body = parseSafeBody<any>(request.body) as { approvedAmount: number; deniedAmount: number; patientResponsibility: number; status?: string; remarks?: string };
       const data = await insuranceManagementService.adjudicateClaim(tenantId, id, body, userId);
       return reply.send({ success: true, data });
     }
@@ -216,7 +217,7 @@ export const insuranceManagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await insuranceManagementService.recordSettlement(tenantId, userId, payload);
       return reply.status(201).send({ success: true, data });
     }

@@ -10,6 +10,7 @@ import {
   type InboundWebhookMessageDto
 } from '../../services/partner/WhatsAppEngagementService.js';
 import { AppError } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const WHATSAPP_STAFF_ROLES = ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST'] as const;
 
@@ -71,7 +72,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
       const { conversationId } = request.params as { conversationId: string };
-      const body = (request.body || {}) as Record<string, unknown>;
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown>;
 
       const payload: SendWhatsAppMessageDto = {
         conversationId,
@@ -93,7 +94,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireRoles(...WHATSAPP_STAFF_ROLES)] },
     async (request, reply) => {
       const { tenantId } = request.session;
-      const _body = (request.body || {}) as { walletBalance?: number; recipientPhone?: string; messageType?: string; };
+      const _body = parseSafeBody<any>(request.body) as { walletBalance?: number; recipientPhone?: string; messageType?: string; };
       void _body;
       
       let balance = 8500.00;
@@ -141,7 +142,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const { conversationId } = request.params as { conversationId: string };
-      const body = (request.body || {}) as Record<string, unknown>;
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const botActive = Boolean(body['botActive']);
       const agentName = body['agentName'] as string | undefined;
 
@@ -166,7 +167,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireRoles(...WHATSAPP_STAFF_ROLES)] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as Record<string, unknown>;
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown>;
 
       const payload: DispatchHealthDocumentDto = {
         patientMrn: String(body['patientMrn'] || ''),
@@ -214,7 +215,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { tenantId } = request.session;
       const { tokenId } = request.params as { tokenId: string };
-      const body = (request.body || {}) as Record<string, unknown>;
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.updateQueueToken(tenantId, tokenId, body);
       return reply.send({ success: true, data });
     }
@@ -226,7 +227,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const body = (request.body || {}) as Record<string, unknown>;
+      const body = parseSafeBody<any>(request.body) as Record<string, unknown>;
 
       const payload: SendMedicationReminderDto = {
         patientMrn: String(body['patientMrn'] || ''),
@@ -271,7 +272,7 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/whatsapp/webhook',
     async (request, reply) => {
       const signature = request.headers['x-hub-signature-256'] as string | undefined;
-      const rawPayload = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(request.body || {}));
+      const rawPayload = (request as any).rawBody || (typeof request.body === 'string' ? request.body : JSON.stringify(parseSafeBody<any>(request.body)));
       const configuredSecret = process.env['META_WA_APP_SECRET'] || '';
       const isProd = process.env['NODE_ENV'] === 'production';
 
@@ -294,7 +295,9 @@ export const whatsappEngagementRoutes: FastifyPluginAsync = async (app) => {
       if (!tenantId) {
         throw new AppError({ message: 'Missing tenant identifier for webhook processing', statusCode: 400 });
       }
-      const body = (typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawPayload)) as Record<string, unknown>;
+      const body = parseSafeBody<Record<string, unknown>>(
+        typeof request.body === 'object' && request.body !== null ? request.body : JSON.parse(rawPayload)
+      );
 
       // Standard Meta WhatsApp Webhook Payload Parsing
       let messageDto: InboundWebhookMessageDto;

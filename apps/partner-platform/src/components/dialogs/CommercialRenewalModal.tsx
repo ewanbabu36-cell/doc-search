@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Button, Spinner } from '@docsearch/ui-kit';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface CommercialRenewalModalProps {
   isOpen: boolean;
@@ -94,7 +94,7 @@ export const CommercialRenewalModal: React.FC<CommercialRenewalModalProps> = ({
     if (!isOpen) return;
     const amt = calculation?.finalAmountInr || 20000;
     const token = getAuthToken();
-    fetch(`/api/v1/commercial/company-payment-details?amount=${amt}&invoiceRef=RENEWAL`, {
+    secureFetch(`/api/v1/commercial/company-payment-details?amount=${amt}&invoiceRef=RENEWAL`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
       .then((r) => r.json())
@@ -114,7 +114,7 @@ export const CommercialRenewalModal: React.FC<CommercialRenewalModalProps> = ({
       setErrorMessage(null);
       try {
         const token = getAuthToken();
-        const res = await fetch('/api/v1/commercial/calculate-order', {
+        const res = await secureFetch('/api/v1/commercial/calculate-order', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -191,7 +191,7 @@ export const CommercialRenewalModal: React.FC<CommercialRenewalModalProps> = ({
 
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/commercial/create-checkout-order', {
+      const res = await secureFetch('/api/v1/commercial/create-checkout-order', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -240,7 +240,7 @@ export const CommercialRenewalModal: React.FC<CommercialRenewalModalProps> = ({
 
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/commercial/submit-payment-proof', {
+      const res = await secureFetch('/api/v1/commercial/submit-payment-proof', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

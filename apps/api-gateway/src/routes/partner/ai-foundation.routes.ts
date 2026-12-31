@@ -3,6 +3,7 @@ import { authenticate } from '../../plugins/auth-guard.js';
 import { requireActiveCommercialAccess } from '../../plugins/commercial-guard.js';
 import { aiCore, capabilityRegistry, toolRegistry, resolveRoleContext } from '../../ai/index.js';
 import { AppError } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const aiFoundationRoutes: FastifyPluginAsync = async (app) => {
   /**
@@ -82,7 +83,7 @@ export const aiFoundationRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/execute',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         capabilityId?: string;
         toolId?: string;
         toolInput?: unknown;

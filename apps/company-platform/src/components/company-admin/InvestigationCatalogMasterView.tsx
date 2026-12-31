@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Input, Select, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface InvestigationMasterItem {
   id: string;
@@ -57,7 +58,7 @@ export const InvestigationCatalogMasterView: React.FC = () => {
       if (searchTerm) url += `&q=${encodeURIComponent(searchTerm)}`;
       if (selectedDept !== 'ALL') url += `&department=${encodeURIComponent(selectedDept)}`;
 
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (res.ok) {
@@ -105,7 +106,7 @@ export const InvestigationCatalogMasterView: React.FC = () => {
         : '/api/v1/company/masters/investigations';
       const method = editingId ? 'PATCH' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await secureFetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ export const InvestigationCatalogMasterView: React.FC = () => {
     if (!ok) return;
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-      const res = await fetch(`/api/v1/company/masters/investigations/${id}`, {
+      const res = await secureFetch(`/api/v1/company/masters/investigations/${id}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });

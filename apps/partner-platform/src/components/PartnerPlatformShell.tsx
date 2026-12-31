@@ -12,7 +12,7 @@ import {
 } from '@docsearch/shared-core';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { encounterService } from '../services/encounter-service.js';
-import { getAuthToken, getCsrfTokenFromCookie } from '../services/api-client.js';
+import {getAuthToken, getCsrfTokenFromCookie, secureFetch } from '../services/api-client.js';
 import { getApiBaseUrl, getCompanyPortalUrl } from '../utils/portal-urls.js';
 import { usePartnerI18n } from '../i18n/PartnerI18nContext.js';
 
@@ -769,7 +769,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
 
   useEffect(() => {
     const token = getAuthToken();
-    fetch('/api/v1/partner/account/plan-and-features', {
+    secureFetch('/api/v1/partner/account/plan-and-features', {
       headers: token ? { 'Authorization': `Bearer ${token}` } : {}
     })
       .then((r) => r.json())
@@ -801,7 +801,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
           : null;
 
         const effectiveTenantId = currentUser?.tenantId || '11111111-1111-4111-8111-111111111111';
-        const res = await fetch('/api/v1/license/heartbeat', {
+        const res = await secureFetch('/api/v1/license/heartbeat', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -946,12 +946,12 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
     isLabOrPathology ? 'PATHOLOGY' : isPharmacyVertical ? 'PHARMACY' : isClinicVertical ? 'CLINIC' : 'HOSPITAL';
 
   const drawerUpgradeSuiteTitle = isLabOrPathology
-    ? '⭐ Upgrade Pathology LIMS Pro (₹10,000/yr)'
+    ? '✅ Pathology LIMS Suite (100% Free Forever)'
     : isPharmacyVertical
-    ? '⭐ Upgrade Pharmacy Enterprise (₹10,000/yr)'
+    ? '✅ Pharmacy POS & Wholesale Suite (100% Free Forever)'
     : isClinicVertical
-    ? '⭐ Upgrade Polyclinic Pro (₹20,000/yr)'
-    : '⭐ Upgrade Hospital Enterprise (₹30,000/yr)';
+    ? '✅ Polyclinic & OPD Suite (100% Free Forever)'
+    : '✅ Hospital Enterprise Suite (100% Free Forever)';
 
   const drawerUpgradeTargetFeature = isLabOrPathology
     ? 'Pathology & LIMS Diagnostic Enterprise Suite'
@@ -1025,7 +1025,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
       const email = encodeURIComponent(currentUser.email);
       const facilityName = encodeURIComponent(currentUser.tenantName || '');
       const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_auth_token') : null;
-      const res = await fetch(`/api/v1/auth/partner-status?email=${email}&facilityName=${facilityName}`, {
+      const res = await secureFetch(`/api/v1/auth/partner-status?email=${email}&facilityName=${facilityName}`, {
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -2507,7 +2507,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
                 const returnToken = parsed?.founderToken || parsed?.originToken || '';
                 if (sessionId) {
                   const csrf = getCsrfTokenFromCookie();
-                  await fetch(`${getApiBaseUrl()}/api/v1/company/godmode/impersonate/end`, {
+                  await secureFetch(`${getApiBaseUrl()}/api/v1/company/godmode/impersonate/end`, {
                     method: 'POST',
                     credentials: 'include',
                     headers: {
@@ -5920,7 +5920,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
                 currentUser.planTier = newPlanTier;
               }
               const token = getAuthToken();
-              fetch('/api/v1/partner/account/plan-and-features', {
+              secureFetch('/api/v1/partner/account/plan-and-features', {
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {}
               })
                 .then((r) => r.json())

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface PermissionPackDto {
   code: string;
@@ -71,8 +71,8 @@ export const PartnerRolePolicyBuilder: React.FC<PartnerRolePolicyBuilderProps> =
       const token = getAuthToken();
       const authH = token ? { Authorization: `Bearer ${token}` } : {};
       const [packRes, polRes] = await Promise.all([
-        fetch('/api/v1/company/permission-packs', { headers: authH }),
-        fetch(`/api/v1/company/partners/${partnerId}/policies`, { headers: authH })
+        secureFetch('/api/v1/company/permission-packs', { headers: authH }),
+        secureFetch(`/api/v1/company/partners/${partnerId}/policies`, { headers: authH })
       ]);
 
       if (packRes.ok) {
@@ -101,7 +101,7 @@ export const PartnerRolePolicyBuilder: React.FC<PartnerRolePolicyBuilderProps> =
     setStatusMsg(null);
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/roles`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/roles`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -164,7 +164,7 @@ export const PartnerRolePolicyBuilder: React.FC<PartnerRolePolicyBuilderProps> =
 
     try {
       const token = getAuthToken();
-      const res = await fetch(`/api/v1/company/partners/${partnerId}/policies`, {
+      const res = await secureFetch(`/api/v1/company/partners/${partnerId}/policies`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

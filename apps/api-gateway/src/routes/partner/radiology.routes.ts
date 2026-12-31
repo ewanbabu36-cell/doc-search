@@ -4,6 +4,7 @@ import { radiologyService } from '../../services/partner/RadiologyService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import type { RadiologyInputRecord } from '../../services/partner/RadiologyService.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('RADIOLOGY_PACS'));
@@ -49,7 +50,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const dept = await radiologyService.createDepartment(request.body as RadiologyInputRecord, request.session);
+      const dept = await radiologyService.createDepartment(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: dept, ...dept });
     }
   );
@@ -71,7 +72,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const modality = await radiologyService.createModality(request.body as RadiologyInputRecord, request.session);
+      const modality = await radiologyService.createModality(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: modality, ...modality });
     }
   );
@@ -93,7 +94,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const proc = await radiologyService.createProcedure(request.body as RadiologyInputRecord, request.session);
+      const proc = await radiologyService.createProcedure(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: proc, ...proc });
     }
   );
@@ -129,7 +130,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const order = await radiologyService.createOrder(request.body as RadiologyInputRecord, request.session);
+      const order = await radiologyService.createOrder(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: order, ...order });
     }
   );
@@ -141,7 +142,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const body = (request.body || {}) as Record<string, any>;
+      const body = parseSafeBody<any>(request.body) as Record<string, any>;
       const fromStatus = String(body['fromStatus'] || '');
       const toStatus = String(body['toStatus'] || body['status'] || '');
       if (toStatus === 'DRAFT' || !toStatus) {
@@ -171,7 +172,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const app = await radiologyService.scheduleAppointment(request.body as RadiologyInputRecord, request.session);
+      const app = await radiologyService.scheduleAppointment(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: app, ...app });
     }
   );
@@ -183,7 +184,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const app = await radiologyService.rescheduleAppointment(id, request.body as RadiologyInputRecord, request.session);
+      const app = await radiologyService.rescheduleAppointment(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: app, ...app });
     }
   );
@@ -195,7 +196,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const app = await radiologyService.cancelAppointment(id, request.body as RadiologyInputRecord, request.session);
+      const app = await radiologyService.cancelAppointment(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: app, ...app });
     }
   );
@@ -218,7 +219,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const prep = await radiologyService.recordPreparation(request.body as RadiologyInputRecord, request.session);
+      const prep = await radiologyService.recordPreparation(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: prep, ...prep });
     }
   );
@@ -253,7 +254,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const study = await radiologyService.completeStudyAcquisition(request.body as RadiologyInputRecord, request.session);
+      const study = await radiologyService.completeStudyAcquisition(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: study, ...study });
     }
   );
@@ -277,7 +278,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const series = await radiologyService.createSeries(request.body as RadiologyInputRecord, request.session);
+      const series = await radiologyService.createSeries(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: series, ...series });
     }
   );
@@ -301,7 +302,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const instance = await radiologyService.createInstance(request.body as RadiologyInputRecord, request.session);
+      const instance = await radiologyService.createInstance(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: instance, ...instance });
     }
   );
@@ -349,7 +350,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const report = await radiologyService.createReportDraft(request.body as RadiologyInputRecord, request.session);
+      const report = await radiologyService.createReportDraft(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: report, ...report });
     }
   );
@@ -365,7 +366,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const report = await radiologyService.finalizeReport(id, request.body as RadiologyInputRecord, request.session);
+      const report = await radiologyService.finalizeReport(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: report, ...report });
     }
   );
@@ -381,7 +382,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const report = await radiologyService.amendReport(id, request.body as RadiologyInputRecord, request.session);
+      const report = await radiologyService.amendReport(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: report, ...report });
     }
   );
@@ -397,7 +398,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const report = await radiologyService.reviewReport(id, (request.body || {}) as RadiologyInputRecord, request.session);
+      const report = await radiologyService.reviewReport(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: report, ...report });
     }
   );
@@ -414,7 +415,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const billing = await radiologyService.billRadiologyOrder(id, (request.body || {}) as RadiologyInputRecord, request.session);
+      const billing = await radiologyService.billRadiologyOrder(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: billing, ...billing });
     }
   );
@@ -449,7 +450,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const finding = await radiologyService.recordCriticalFinding(request.body as RadiologyInputRecord, request.session);
+      const finding = await radiologyService.recordCriticalFinding(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: finding, ...finding });
     }
   );
@@ -461,7 +462,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const finding = await radiologyService.acknowledgeCriticalFinding(id, request.body as RadiologyInputRecord, request.session);
+      const finding = await radiologyService.acknowledgeCriticalFinding(id, parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.send({ success: true, data: finding, ...finding });
     }
   );
@@ -484,7 +485,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:radiology', 'create')]
     },
     async (request, reply) => {
-      const event = await radiologyService.recordQualityEvent(request.body as RadiologyInputRecord, request.session);
+      const event = await radiologyService.recordQualityEvent(parseSafeBody<any>(request.body) as RadiologyInputRecord, request.session);
       return reply.status(201).send({ success: true, data: event, ...event });
     }
   );

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card, Badge, Button } from '@docsearch/ui-kit';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export type DepartmentKey = 'ALL' | 'HEMATOLOGY' | 'BIOCHEMISTRY' | 'MICROBIOLOGY' | 'HISTOPATHOLOGY';
 export type WorklistFilterKey = 'CRITICAL_FIRST' | 'ABNORMAL' | 'BIOPSY' | 'ROUTINE' | 'ALL';
@@ -149,7 +149,7 @@ export const PathologistTargetCockpitView: React.FC<PathologistTargetCockpitView
       setLiveSpecimens(specimens);
     } else {
       const token = getAuthToken();
-      fetch('/api/v1/laboratory/specimens/cockpit', {
+      secureFetch('/api/v1/laboratory/specimens/cockpit', {
         headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       })
         .then((r) => r.json())

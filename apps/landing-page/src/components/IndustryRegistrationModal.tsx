@@ -3,6 +3,7 @@ import {
   resolveIndustryPreset,
   type IndustryVertical
 } from '@docsearch/shared-core';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export interface IndustryRegistrationModalProps {
   isOpen: boolean;
@@ -51,7 +52,7 @@ export const IndustryRegistrationModal: React.FC<IndustryRegistrationModalProps>
 
     setIsSubmitting(true);
     try {
-      const response = await fetch('/api/v1/auth/register-industry-partner', {
+      const response = await secureFetch('/api/v1/auth/register-industry-partner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

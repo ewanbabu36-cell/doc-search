@@ -5,6 +5,7 @@ import { ProfileUpdateRequiredAlertModal } from '../common/ProfileUpdateRequired
 import { checkPartnerProfileStatus, type MissingProfileField } from '../../utils/partnerProfileGuard.js';
 import { getUnifiedPartnerProfile } from '../../utils/roleProfileResolver.js';
 import { billingManagementService } from '../../services/billing-management-service.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export const DynamicUpiInvoiceView: React.FC = () => {
   const partnerProfile = getUnifiedPartnerProfile();
@@ -133,7 +134,7 @@ export const DynamicUpiInvoiceView: React.FC = () => {
   const handleSendWhatsApp = async () => {
     setWhatsAppSent(true);
     try {
-      await fetch('/api/v1/communication/whatsapp/send-parchi', {
+      await secureFetch('/api/v1/communication/whatsapp/send-parchi', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,3 +1,4 @@
+import { secureFetch } from './api-client.js';
 /**
  * DOC SEARCH — Client-Side Offline Write-Ahead Token Engine (IndexedDB)
  * 
@@ -269,7 +270,7 @@ class OfflineTokenCacheService {
         record.syncAttempts++;
 
         try {
-          const res = await fetch('/api/v1/partner/clinical-workflow/encounters', {
+          const res = await secureFetch('/api/v1/partner/clinical-workflow/encounters', {
             method: 'POST',
             headers,
             body: JSON.stringify({

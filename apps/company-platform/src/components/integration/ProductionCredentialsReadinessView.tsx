@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, Button, Badge, Alert } from '@docsearch/ui-kit';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 interface ChannelReport {
   id: string;
@@ -27,7 +27,7 @@ export const ProductionCredentialsReadinessView: React.FC = () => {
     setIsLoading(true);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/integrations/production-readiness', {
+      const res = await secureFetch('/api/v1/company/integrations/production-readiness', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       const json = await res.json();
@@ -49,7 +49,7 @@ export const ProductionCredentialsReadinessView: React.FC = () => {
     setTestingChannel(channelId);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/integrations/production-readiness/test-channel', {
+      const res = await secureFetch('/api/v1/company/integrations/production-readiness/test-channel', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -92,7 +92,7 @@ export const ProductionCredentialsReadinessView: React.FC = () => {
     setIsSaving(true);
     try {
       const token = getAuthToken();
-      const res = await fetch('/api/v1/company/integrations/production-readiness/configure', {
+      const res = await secureFetch('/api/v1/company/integrations/production-readiness/configure', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

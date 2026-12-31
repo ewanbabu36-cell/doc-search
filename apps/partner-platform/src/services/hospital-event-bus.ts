@@ -1,3 +1,4 @@
+import { secureFetch } from './api-client.js';
 /**
  * DocSearch Dynamic Hospital Real-Time Event Bus
  * Enables reactive cross-module synchronization, cross-tab BroadcastChannel,
@@ -480,7 +481,7 @@ class HospitalEventBus {
           '';
       } catch {}
 
-      fetch(`${baseUrl}/api/v1/partner/events/publish`, {
+      secureFetch(`${baseUrl}/api/v1/partner/events/publish`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

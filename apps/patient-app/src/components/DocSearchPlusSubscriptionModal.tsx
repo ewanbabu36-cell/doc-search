@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { type Language } from '../i18n.js';
 import { type PatientProfile, patientApiService } from '../services/patient-api.js';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 interface Props {
   language: Language;
@@ -110,7 +111,7 @@ export const DocSearchPlusSubscriptionModal: React.FC<Props> = ({
   const handleActivate = async () => {
     setIsProcessing(true);
     try {
-      await fetch('/api/v1/partner/billing/care-passes/subscribe', {
+      await secureFetch('/api/v1/partner/billing/care-passes/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

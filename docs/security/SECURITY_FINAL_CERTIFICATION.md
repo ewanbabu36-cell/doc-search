@@ -11,8 +11,8 @@
 | Metric | Measured Result |
 |---|---|
 | **Total Security Controls Assessed** | **20** |
-| **PASS** | **17** (#2, #3, #4, #5, #6, #8, #9, #10, #11, #12, #13, #15, #16, #17, #18, #19, #20) |
-| **PARTIAL** | **3** (#1, #7, #14) |
+| **PASS** | **18** (#1, #2, #3, #4, #5, #6, #8, #9, #10, #11, #12, #13, #15, #16, #17, #18, #19, #20) |
+| **PARTIAL** | **2** (#7, #14) |
 | **FAIL** | **0** |
 | **NOT VERIFIED** | **0** |
 | **NOT APPLICABLE** | **0** |
@@ -39,7 +39,7 @@ Operators MUST provision these secrets in Secret Manager / Kubernetes before sta
 
 ### **VERDICT: `CONDITIONAL GO`**
 
-All **17** directly remediable controls (including **#20 Dependency & Supply Chain** with `0` prod CVEs) pass independent verification (`FAIL = 0`, `CRITICAL open = 0`, `NOT VERIFIED = 0`). The remaining **3 `PARTIAL` items** (`#1` incremental Zod schema rollout across `55` remaining legacy mutation route files, `#7` live HA Redis provisioning in cloud prod, `#14` progressive `localStorage` retirement to cookie-only BFF) are explicitly documented with compensating controls in [SECURITY_REMAINING_RISKS.md](file:///D:/DOC%20SEARCH/docs/security/SECURITY_REMAINING_RISKS.md).
+All **18** directly remediable controls (including **#1 Input Validation** with `0` mutation route files missing Zod and **#20 Dependency & Supply Chain** with `0` prod CVEs) pass independent verification (`FAIL = 0`, `CRITICAL open = 0`, `NOT VERIFIED = 0`). The remaining **2 `PARTIAL` items** (`#7` live HA Redis provisioning in cloud prod, `#14` legacy `localStorage` mirror retirement to cookie-only BFF) and external ops gates are documented in [SECURITY_REMAINING_RISKS.md](file:///D:/DOC%20SEARCH/docs/security/SECURITY_REMAINING_RISKS.md) and [PRODUCTION_READINESS_FINAL_AUDIT.md](file:///D:/DOC%20SEARCH/docs/certification/PRODUCTION_READINESS_FINAL_AUDIT.md).
 
 ---
 

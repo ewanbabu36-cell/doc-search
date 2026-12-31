@@ -356,12 +356,16 @@ export const doctorReelsRoutes: FastifyPluginAsync = async (fastify) => {
    * POST /api/v1/reels/report
    * Patient safety mechanism to report medical misinformation or policy violations.
    */
-  fastify.post('/api/v1/reels/report', async (request) => {
-    const body = parseWithSchema<z.infer<typeof ReelReportSchema>>(ReelReportSchema, request.body, 'reel report payload');
-    logger.warn('Patient reported medical awareness reel', body);
-    return {
-      success: true,
-      message: 'Report received. Our Clinical Governance Committee will audit the video within 2 hours.'
-    };
-  });
+  fastify.post(
+    '/api/v1/reels/report',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (request) => {
+      const body = parseWithSchema<z.infer<typeof ReelReportSchema>>(ReelReportSchema, request.body, 'reel report payload');
+      logger.warn('Patient reported medical awareness reel', { reelId: body.reelId, reason: body.reason });
+      return {
+        success: true,
+        message: 'Report received. Our Clinical Governance Committee will audit the video within 2 hours.'
+      };
+    }
+  );
 };

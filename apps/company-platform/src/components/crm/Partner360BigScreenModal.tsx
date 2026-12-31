@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { PartnerProfileDto } from '@docsearch/api-contracts';
+import { getPartnerPortalUrl } from '../../utils/portal-urls.js';
 
 export interface Partner360BigScreenModalProps {
   partner: PartnerProfileDto | null;
@@ -956,12 +957,12 @@ export const Partner360BigScreenModal: React.FC<Partner360BigScreenModalProps> =
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span style={{ color: '#94A3B8' }}>Login URL:</span>
                     <a
-                      href={meta.credentials?.loginUrl || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://partner.docsearch.health/login' : 'http://localhost:5173/login')}
+                      href={meta.credentials?.loginUrl || getPartnerPortalUrl('/login')}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       style={{ color: '#38BDF8', textDecoration: 'none' }}
                     >
-                      {(meta.credentials?.loginUrl || (typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? 'https://partner.docsearch.health/login' : 'http://localhost:5173/login'))} ↗
+                      {(meta.credentials?.loginUrl || getPartnerPortalUrl('/login'))} ↗
                     </a>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>

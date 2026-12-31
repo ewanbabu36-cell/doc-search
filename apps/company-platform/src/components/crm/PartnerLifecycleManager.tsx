@@ -27,6 +27,7 @@ import { CommercialPipelineCockpitView } from './CommercialPipelineCockpitView.j
 import { NmcPhysicianRegistryHubView } from './NmcPhysicianRegistryHubView.js';
 
 import { Spinner, ErrorState, Badge } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export type ActiveCrmTab =
   | 'ONBOARD_PATHOLOGY'
@@ -155,7 +156,7 @@ export const PartnerLifecycleManager: React.FC = () => {
     const fetchPendingCount = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('docsearch_company_token') : null;
-        const res = await fetch('/api/v1/auth/verification-queue', {
+        const res = await secureFetch('/api/v1/auth/verification-queue', {
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
         if (res.ok) {

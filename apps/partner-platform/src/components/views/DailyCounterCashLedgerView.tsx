@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, Badge, Button, TableContainer, Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@docsearch/ui-kit';
 import { hospitalEventBus } from '../../services/hospital-event-bus.js';
 import { isHospitalExecutive } from '../../utils/partnerRolePermissions.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface DenominationCount {
   denomination: number;
@@ -170,7 +171,7 @@ export const DailyCounterCashLedgerView: React.FC<DailyCounterCashLedgerViewProp
   const handleExecuteDualSignoff = async () => {
     setIsHandoverSubmitting(true);
     try {
-      const res = await fetch('/api/v1/partner/billing/shifts/SHIFT-CURRENT/handover-verify', {
+      const res = await secureFetch('/api/v1/partner/billing/shifts/SHIFT-CURRENT/handover-verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -221,7 +222,7 @@ export const DailyCounterCashLedgerView: React.FC<DailyCounterCashLedgerViewProp
   const handleTieredRefundAction = async (refundId: string, role: string, approverName: string, action: 'APPROVE' | 'REJECT') => {
     setApprovingRefundId(refundId);
     try {
-      await fetch('/api/v1/partner/billing/refunds/tiered-approve', {
+      await secureFetch('/api/v1/partner/billing/refunds/tiered-approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

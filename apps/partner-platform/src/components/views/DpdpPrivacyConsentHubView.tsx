@@ -6,7 +6,7 @@ import {
   generateSaltedHash
 } from '@docsearch/shared-core';
 import { isDestructiveActionAllowed } from '../../utils/partnerRolePermissions.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface ConsentDirectiveItem {
   id: string;
@@ -225,7 +225,7 @@ export const DpdpPrivacyConsentHubView: React.FC = () => {
     async function loadServerAuditLogs() {
       try {
         const token = getAuthToken();
-        const res = await fetch('/api/v1/partner/reliability/audit/export?limit=50', {
+        const res = await secureFetch('/api/v1/partner/reliability/audit/export?limit=50', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

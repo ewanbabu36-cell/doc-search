@@ -39,6 +39,7 @@ RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
 
 # Copy custom NGINX configurations
 COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
+COPY docker/nginx/security-headers.conf /etc/nginx/conf.d/security-headers.inc
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 
 # Copy compiled SPA bundle from builder

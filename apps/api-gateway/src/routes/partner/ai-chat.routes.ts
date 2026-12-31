@@ -3,6 +3,7 @@ import { authenticate } from '../../plugins/auth-guard.js';
 import { requireActiveCommercialAccess } from '../../plugins/commercial-guard.js';
 import { aiChatService, type SendChatMessageInput } from '../../services/partner/AiChatService.js';
 import { AppError } from '@docsearch/shared-core';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 export const aiChatRoutes: FastifyPluginAsync = async (app) => {
   /**
@@ -12,7 +13,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/ai/chat/conversations',
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         title?: string | undefined;
         branchId?: string | undefined;
         metadata?: Record<string, unknown> | undefined;
@@ -82,7 +83,7 @@ export const aiChatRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate, requireActiveCommercialAccess] },
     async (request, reply) => {
       const { conversationId } = request.params as { conversationId: string };
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         message?: string | undefined;
         content?: string | undefined;
         capabilityId?: string | undefined;

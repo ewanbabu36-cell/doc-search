@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Badge, Button, Card } from '@docsearch/ui-kit';
 import { showConfirm } from '../../utils/feedback';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 import { getLandingPortalUrl } from '../../utils/portal-urls.js';
 import {
   type PromotionalCampaignConfig,
@@ -80,7 +80,7 @@ export const LaunchOfferManagerView: React.FC = () => {
   // Sync registration form policy from backend API /api/v1/auth/registration-form-config
   const fetchFormPolicy = async () => {
     try {
-      const res = await fetch('/api/v1/auth/registration-form-config');
+      const res = await secureFetch('/api/v1/auth/registration-form-config');
       if (res.ok) {
         const json = (await res.json()) as any;
         if (json && json.success && json.data) {
@@ -150,7 +150,7 @@ export const LaunchOfferManagerView: React.FC = () => {
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
       }
-      const res = await fetch('/api/v1/auth/registration-form-config', {
+      const res = await secureFetch('/api/v1/auth/registration-form-config', {
         method: 'PUT',
         headers,
         body: JSON.stringify(targetPolicy)

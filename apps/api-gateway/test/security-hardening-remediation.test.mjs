@@ -1047,8 +1047,10 @@ describe('Post-Remediation Security Hardening Verification Suite', () => {
     assert.equal(welcomePdfSrc.includes('onclick="window.print()"'), false, 'Welcome Kit PDF must not emit inline onclick handler');
 
     const defaultNginx = fs.readFileSync(path.join(REPO_ROOT, 'docker/nginx/default.conf'), 'utf8');
+    const sharedNginxHeaders = fs.readFileSync(path.join(REPO_ROOT, 'docker/nginx/security-headers.conf'), 'utf8');
     assert.equal(defaultNginx.includes("script-src 'self' 'unsafe-inline'"), false, 'NGINX default.conf must not allow script-src unsafe-inline');
-    assert.ok(defaultNginx.includes('X-XSS-Protection "0"'), 'NGINX default.conf must set modern X-XSS-Protection 0');
+    assert.equal(sharedNginxHeaders.includes("script-src 'self' 'unsafe-inline'"), false, 'NGINX security-headers.conf must not allow script-src unsafe-inline');
+    assert.ok(sharedNginxHeaders.includes('X-XSS-Protection "0"'), 'NGINX security-headers.conf must set modern X-XSS-Protection 0');
 
     const origEnv = process.env['NODE_ENV'];
     try {
@@ -1437,5 +1439,65 @@ describe('Post-Remediation Security Hardening Verification Suite', () => {
       if (prevFreeEnv === undefined) delete process.env['FREE_PLATFORM_MODE'];
       else process.env['FREE_PLATFORM_MODE'] = prevFreeEnv;
     }
+  });
+
+  test('22. [ROUND-3] SafeObjectBodySchema blocks prototype pollution/depth abuse, intake/submit requires auth, NGINX & K8s headers hardened', async () => {
+    const { parseSafeBody } = await import('../dist/plugins/request-validation.js');
+
+    // Non-object rejected
+    assert.throws(() => parseSafeBody(['bad']), /Invalid request body/);
+    assert.throws(() => parseSafeBody('string'), /Invalid request body/);
+
+    // Prototype-pollution key rejected
+    const protoPayload = JSON.parse('{"__proto__":{"isAdmin":true}}');
+    assert.throws(() => parseSafeBody(protoPayload), /Invalid request body/);
+    assert.throws(() => parseSafeBody({ constructor: { prototype: {} } }), /Invalid request body/);
+
+    // Excessive nesting depth (>12) rejected
+    let deep = { ok: true };
+    for (let i = 0; i < 15; i++) deep = { nested: deep };
+    assert.throws(() => parseSafeBody(deep), /Invalid request body/);
+
+    // Excessive breadth (>250 keys) rejected
+    const wide = {};
+    for (let i = 0; i < 260; i++) wide[`k${i}`] = i;
+    assert.throws(() => parseSafeBody(wide), /Invalid request body/);
+
+    // Valid object accepted
+    const clean = parseSafeBody({ patientName: 'Test', age: 30 });
+    assert.equal(clean.patientName, 'Test');
+
+    // Unauthenticated pre-arrival intake must fail closed (401)
+    const intakeRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/patient/intake/submit',
+      headers: { 'content-type': 'application/json' },
+      payload: { phone: '9876543210', patientName: 'Unauth Attempt' }
+    });
+    assert.equal(intakeRes.statusCode, 401, 'Unauthenticated /patient/intake/submit must return 401');
+
+    // NGINX shared security headers include invariant
+    const nginxDefault = fs.readFileSync(path.join(REPO_ROOT, 'docker/nginx/default.conf'), 'utf8');
+    const nginxHeaders = fs.readFileSync(path.join(REPO_ROOT, 'docker/nginx/security-headers.conf'), 'utf8');
+    assert.ok(nginxHeaders.includes('Content-Security-Policy'), 'Shared NGINX headers must include CSP');
+    assert.ok(nginxHeaders.includes('X-XSS-Protection "0"'), 'Shared NGINX headers must set modern X-XSS-Protection 0');
+    const includeMatches = (nginxDefault.match(/include \/etc\/nginx\/conf\.d\/security-headers\.inc;/g) || []).length;
+    assert.ok(includeMatches >= 3, `NGINX default.conf must include security-headers.inc in server + static + SPA locations (found ${includeMatches})`);
+
+    // Kubernetes ConfigMap, Secrets & Ingress invariants
+    const k8sCm = fs.readFileSync(path.join(REPO_ROOT, 'k8s/03-configmaps.yaml'), 'utf8');
+    const k8sSec = fs.readFileSync(path.join(REPO_ROOT, 'k8s/04-secrets.yaml'), 'utf8');
+    const k8sIng = fs.readFileSync(path.join(REPO_ROOT, 'k8s/20-ingress.yaml'), 'utf8');
+    assert.ok(k8sCm.includes('FREE_PLATFORM_MODE: "true"'), 'K8s ConfigMap must enable FREE_PLATFORM_MODE');
+    assert.ok(k8sCm.includes('REQUIRE_REDIS_IN_PROD: "true"'), 'K8s ConfigMap must enable REQUIRE_REDIS_IN_PROD');
+    assert.ok(k8sSec.includes('DATABASE_CONTEXT_SECRET'), 'K8s Secret must declare DATABASE_CONTEXT_SECRET');
+    assert.ok(k8sSec.includes('BACKUP_ENCRYPTION_KEY'), 'K8s Secret must declare BACKUP_ENCRYPTION_KEY');
+    assert.ok(k8sIng.includes('X-XSS-Protection: 0'), 'K8s Ingress must set X-XSS-Protection: 0');
+    assert.ok(k8sIng.includes('X-Frame-Options: DENY'), 'K8s Ingress must set X-Frame-Options: DENY');
+    assert.ok(k8sIng.includes('Content-Security-Policy:'), 'K8s Ingress must set Content-Security-Policy');
+
+    // Root README & SECURITY policy present
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, 'README.md')), 'Root README.md must exist');
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, 'SECURITY.md')), 'Root SECURITY.md must exist');
   });
 });

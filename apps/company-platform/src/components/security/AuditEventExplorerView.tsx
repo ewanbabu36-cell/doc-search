@@ -13,6 +13,7 @@ import {
   TableCell,
   Alert
 } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface AuditEventItem {
   id: string;
@@ -38,7 +39,7 @@ export const AuditEventExplorerView: React.FC = () => {
     const fetchAuditTraces = async () => {
       try {
         const token = localStorage.getItem('docsearch_company_token');
-        const res = await fetch('/api/v1/company/admin/audit-traces', {
+        const res = await secureFetch('/api/v1/company/admin/audit-traces', {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

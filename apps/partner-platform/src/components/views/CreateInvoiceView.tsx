@@ -19,6 +19,7 @@ import type {
   BillingServiceCatalogDto
 } from '@docsearch/api-contracts';
 import { getUnifiedPartnerProfile } from '../../utils/roleProfileResolver.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface FullPageLineItem {
   id: string;
@@ -103,7 +104,7 @@ export const CreateInvoiceView: React.FC<CreateInvoiceViewProps> = ({
         const url = patientId
           ? `/api/v1/partner/billing/unbilled-charges?patientId=${encodeURIComponent(patientId)}`
           : '/api/v1/partner/billing/unbilled-charges';
-        const res = await fetch(url, {
+        const res = await secureFetch(url, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (res.ok) {

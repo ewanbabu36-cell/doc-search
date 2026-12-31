@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { type Language } from '../i18n.js';
 import { type PatientProfile, patientApi } from '../services/patient-api.js';
 import { qrSvgPath } from '../utils/qrSvg.js';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export interface Tata1mgQuickOrderModalProps {
   isOpen: boolean;
@@ -77,7 +78,7 @@ export const Tata1mgQuickOrderModal: React.FC<Tata1mgQuickOrderModalProps> = ({
 
     // Load dynamic lab packages from live database API
     setIsLoadingPackages(true);
-    fetch('/api/v1/patient/diagnostic-packages', { headers: patientApi.getAuthHeaders() })
+    secureFetch('/api/v1/patient/diagnostic-packages', { headers: patientApi.getAuthHeaders() })
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.packages) && data.packages.length > 0) {
@@ -90,7 +91,7 @@ export const Tata1mgQuickOrderModal: React.FC<Tata1mgQuickOrderModalProps> = ({
 
     // Load patient's prescribed medicines from their active medical records (never dump generic search items into cart)
     if (patient.phone) {
-      fetch(`/api/v1/patient/prescriptions?phone=${encodeURIComponent(patient.phone)}`, { headers: patientApi.getAuthHeaders() })
+      secureFetch(`/api/v1/patient/prescriptions?phone=${encodeURIComponent(patient.phone)}`, { headers: patientApi.getAuthHeaders() })
         .then(res => res.json())
         .then(data => {
           if (data.success && Array.isArray(data.prescriptions) && data.prescriptions.length > 0) {
@@ -109,7 +110,7 @@ export const Tata1mgQuickOrderModal: React.FC<Tata1mgQuickOrderModalProps> = ({
     }
 
     // Load ABHA linked records
-    fetch('/api/v1/patient/abha/records', { headers: patientApi.getAuthHeaders() })
+    secureFetch('/api/v1/patient/abha/records', { headers: patientApi.getAuthHeaders() })
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.records)) {
@@ -126,7 +127,7 @@ export const Tata1mgQuickOrderModal: React.FC<Tata1mgQuickOrderModalProps> = ({
       setSearchResults([]);
       return;
     }
-    fetch(`/api/v1/patient/medicines/search?q=${encodeURIComponent(q)}`, { headers: patientApi.getAuthHeaders() })
+    secureFetch(`/api/v1/patient/medicines/search?q=${encodeURIComponent(q)}`, { headers: patientApi.getAuthHeaders() })
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.medicines)) {

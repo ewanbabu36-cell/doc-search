@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Card, Button, Input, Select, Badge } from '@docsearch/ui-kit';
 import type { InpatientBedDto, InpatientWardDto, InpatientAdmissionRequestDto } from '@docsearch/api-contracts';
 import { PrintableBedsideQrCardModal } from '../dialogs/PrintableBedsideQrCardModal.js';
-import { getAuthToken } from '../../services/api-client.js';
+import {getAuthToken, secureFetch } from '../../services/api-client.js';
 
 export interface BedManagementViewProps {
   beds: InpatientBedDto[];
@@ -77,7 +77,7 @@ export const BedManagementView: React.FC<BedManagementViewProps> = ({
       })));
     } else {
       const token = getAuthToken();
-      fetch('/api/v1/partner/inpatient/wards', {
+      secureFetch('/api/v1/partner/inpatient/wards', {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
         .then((r) => r.json())

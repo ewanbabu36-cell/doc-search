@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { ProcurementService } from '../../services/partner/ProcurementService.js';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
+import { parseSafeBody } from '../../plugins/request-validation.js';
 
 const service = new ProcurementService();
 
@@ -61,7 +62,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createVendor(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -83,7 +84,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createItem(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -105,7 +106,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createRequisition(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -133,7 +134,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
   };
   const postOrdersHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.createPurchaseOrder(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };
@@ -184,7 +185,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
 
   const emergencyOrderHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.createEmergencyPurchase(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };
@@ -204,7 +205,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/procurement/contracts',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as any;
+      const body = parseSafeBody<any>(request.body) as any;
       return reply.status(201).send({ success: true, data: { id: crypto.randomUUID(), ...body, createdAt: new Date().toISOString() } });
     }
   );
@@ -248,7 +249,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createGoodsReceipt(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -270,7 +271,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createInspection(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -292,7 +293,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createInvoice(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -306,7 +307,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
   };
   const postInvoiceMatchHandler = async (request: any, reply: any) => {
     const { tenantId, branchId, userId } = request.session;
-    const payload = (request.body || {}) as Record<string, unknown>;
+    const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
     const data = await service.matchPurchaseInvoice(tenantId, branchId || 'branch_default', userId, payload);
     return reply.status(201).send({ success: true, data });
   };
@@ -332,7 +333,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     { preHandler: [authenticate] },
     async (request, reply) => {
       const { tenantId, branchId, userId } = request.session;
-      const payload = (request.body || {}) as Record<string, unknown>;
+      const payload = parseSafeBody<any>(request.body) as Record<string, unknown>;
       const data = await service.createVendorReturn(tenantId, branchId || 'branch_default', userId, payload);
       return reply.status(201).send({ success: true, data });
     }
@@ -396,7 +397,7 @@ export const procurementRoutes: FastifyPluginAsync = async (app) => {
     '/api/v1/partner/procurement/auto-reorder/release-po',
     { preHandler: [authenticate] },
     async (request, reply) => {
-      const body = (request.body || {}) as {
+      const body = parseSafeBody<any>(request.body) as {
         itemCodes?: string[];
         supplierName?: string;
         authorizedBy?: string;
