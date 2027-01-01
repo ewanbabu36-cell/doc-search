@@ -274,17 +274,20 @@ export class ClinicalOrderSetPublisherService {
     };
   }
 
-  public broadcastToTenants(id: string): { success: boolean; message: string; broadcastCount: number } {
+  public broadcastToTenants(id: string, targetTenantCount?: number): { success: boolean; message: string; broadcastCount: number } {
     const item = this.orderSets.find((s) => s.id === id);
     if (!item) {
       return { success: false, message: `Order Set ${id} not found`, broadcastCount: 0 };
     }
 
-    item.subscribedHospitalCount += 6; // Simulate expansion to 6 newly onboarded hospital tenants
+    const activeCount = typeof targetTenantCount === 'number' && targetTenantCount >= 0
+      ? targetTenantCount
+      : item.subscribedHospitalCount;
+    item.subscribedHospitalCount = activeCount;
     return {
       success: true,
-      message: `Broadcasted ${item.title} to all ${item.subscribedHospitalCount} network hospital EMR tenant nodes. Synchronized with zero clinician disruption.`,
-      broadcastCount: item.subscribedHospitalCount
+      message: `Broadcasted ${item.title} to ${activeCount} subscribed hospital EMR tenant node(s).`,
+      broadcastCount: activeCount
     };
   }
 }

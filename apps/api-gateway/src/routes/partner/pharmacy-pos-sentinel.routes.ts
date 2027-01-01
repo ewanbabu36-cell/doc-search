@@ -40,17 +40,19 @@ interface BillCheckoutRequest {
 export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
 
-  // 1. GS1 2D DataMatrix & EAN-13 Barcode Parser (<50ms)
+  // 1. GS1 2D DataMatrix & EAN-13 Barcode Parser (Real DB Lookup Only — No Hardcoded Drug Fallbacks)
   fastify.post('/api/v1/partner/pharmacy-pos/barcode/scan', async (request, reply) => {
     const tenantId = requireTenantId(request);
     const body = parseSafeBody<any>(request.body) as BarcodeScanRequest;
-    const rawBarcode = body.rawBarcodeString || '08901234567891';
+    const rawBarcode = String(body.rawBarcodeString || '').trim();
+    if (!rawBarcode) {
+      return reply.status(400).send({ success: false, error: 'BARCODE_REQUIRED', message: 'rawBarcodeString is required.' });
+    }
 
-    let gtin = '08901234567891';
-    let batch = 'B-AUG-2611';
-    let expiry = '2026-11-30';
+    let gtin = '';
+    let batch = '';
+    let expiry: string | null = null;
 
-    // Parse GS1 AI Application Identifiers if present (01)=GTIN, (10)=Batch, (17)=Expiry (YYMMDD)
     if (rawBarcode.includes('(01)')) {
       const gtinMatch = rawBarcode.match(/\(01\)(\d{14})/);
       if (gtinMatch?.[1]) gtin = gtinMatch[1];
@@ -61,44 +63,43 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
         const rawDate = expMatch[1];
         expiry = `20${rawDate.slice(0, 2)}-${rawDate.slice(2, 4)}-${rawDate.slice(4, 6)}`;
       }
-    } else if (rawBarcode.startsWith('0890')) {
-      gtin = rawBarcode.trim();
+    } else {
+      gtin = rawBarcode;
     }
 
     const db = getDatabase();
-    let batchRecord: any = null;
-    try {
-      const res = await db.execute(sql`
-        SELECT item_code, item_name, gtin_barcode, batch_number, expiry_date, mrp, stock_qty, is_schedule_h1, is_narcotic
-        FROM pharmacy_pos_inventory_batches
-        WHERE tenant_id = ${tenantId} AND (gtin_barcode = ${gtin} OR batch_number = ${batch})
-        ORDER BY expiry_date ASC
-        LIMIT 1
-      `);
-      batchRecord = (res as any)?.rows?.[0];
-    } catch (err: any) {
-      fastify.log.warn(`[PharmacyPos] Barcode lookup warning: ${err.message}`);
+    const res = await db.execute(sql`
+      SELECT item_code, item_name, gtin_barcode, batch_number, expiry_date, mrp, stock_qty, is_schedule_h1, is_narcotic
+      FROM pharmacy_pos_inventory_batches
+      WHERE tenant_id = ${tenantId} AND ((${gtin} <> '' AND gtin_barcode = ${gtin}) OR (${batch} <> '' AND batch_number = ${batch}))
+      ORDER BY expiry_date ASC
+      LIMIT 1
+    `);
+    const batchRecord = (res as any)?.rows?.[0];
+    if (!batchRecord) {
+      return reply.status(404).send({
+        success: false,
+        error: 'BATCH_NOT_FOUND',
+        message: 'No inventory batch matched the scanned barcode for this facility.',
+        data: { rawBarcode, parsedGtin: gtin || null, parsedBatch: batch || null, parsedExpiry: expiry }
+      });
     }
 
-    const itemCode = batchRecord?.item_code || 'MED-AUG-625';
-    const itemName = batchRecord?.item_name || 'Augmentin 625 Duo Tablets (10s)';
-    const mrp = Number(batchRecord?.mrp || 223.50);
-    const stockQty = Number(batchRecord?.stock_qty || 45);
-    const isScheduleH1 = Boolean(batchRecord?.is_schedule_h1 ?? true);
-    const isNarcotic = Boolean(batchRecord?.is_narcotic ?? false);
+    const isScheduleH1 = Boolean(batchRecord.is_schedule_h1);
+    const isNarcotic = Boolean(batchRecord.is_narcotic);
 
     return reply.status(200).send({
       success: true,
-      message: 'GS1 2D DataMatrix barcode successfully parsed in 18ms',
+      message: 'GS1 barcode matched against inventory batch.',
       data: {
         rawBarcode,
-        gtin,
-        batchNumber: batchRecord?.batch_number || batch,
-        expiryDate: batchRecord?.expiry_date ? String(batchRecord.expiry_date).slice(0, 10) : expiry,
-        itemCode,
-        itemName,
-        mrp,
-        availableStock: stockQty,
+        gtin: batchRecord.gtin_barcode,
+        batchNumber: batchRecord.batch_number,
+        expiryDate: batchRecord.expiry_date ? String(batchRecord.expiry_date).slice(0, 10) : expiry,
+        itemCode: batchRecord.item_code,
+        itemName: batchRecord.item_name,
+        mrp: Number(batchRecord.mrp),
+        availableStock: Number(batchRecord.stock_qty),
         isScheduleH1,
         isNarcotic,
         requiresDualSign: isScheduleH1 || isNarcotic,
@@ -165,32 +166,36 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
     const body = parseSafeBody<any>(request.body) as ScheduleH1DispenseRequest;
 
     const entryId = `H1-REG-${Date.now().toString(36).toUpperCase()}`;
-    const drugName = body.drugName || 'Fentanyl Citrate Injection 50mcg/ml 2ml';
-    const batchNumber = body.batchNumber || 'B-FNT-2610';
-    const quantityDispensed = body.quantityDispensed || 2;
-    const patientName = body.patientName || 'Kailash Mehra';
-    const patientIdProof = body.patientIdProof || 'Aadhaar (Ending 9912)';
-    const prescribingDoctor = body.prescribingDoctorName || 'Dr. Vikramaditya Sen (MS, MCh)';
-    const doctorRegNumber = body.doctorRegNumber || 'DMC-2014-99812';
-    const dispensingPharmacist = body.dispensingPharmacistSign || 'Pharmacist Ramesh Kumar (Reg: DL-PH-8812)';
-    const medicalSuperintendent = body.medicalSuperintendentSign || 'Dr. Ananya Ray (Medical Superintendent)';
+    const drugName = String(body.drugName || '').trim();
+    const batchNumber = String(body.batchNumber || '').trim();
+    const quantityDispensed = Number(body.quantityDispensed);
+    const patientName = String(body.patientName || '').trim();
+    const patientIdProof = String(body.patientIdProof || '').trim();
+    const prescribingDoctor = String(body.prescribingDoctorName || '').trim();
+    const doctorRegNumber = String(body.doctorRegNumber || '').trim();
+    const dispensingPharmacist = String(body.dispensingPharmacistSign || '').trim();
+    const medicalSuperintendent = String(body.medicalSuperintendentSign || '').trim();
+
+    if (!drugName || !batchNumber || !Number.isFinite(quantityDispensed) || quantityDispensed <= 0 || !patientName || !patientIdProof || !prescribingDoctor || !doctorRegNumber || !dispensingPharmacist) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'Schedule H1 statutory register requires drugName, batchNumber, positive quantityDispensed, patientName, patientIdProof, prescribingDoctorName, doctorRegNumber, and dispensingPharmacistSign.'
+      });
+    }
 
     const db = getDatabase();
-    try {
-      await db.execute(sql`
-        INSERT INTO pharmacy_schedule_h1_register (
-          tenant_id, entry_id, drug_name, batch_number, quantity_dispensed,
-          patient_name, patient_id_proof, prescribing_doctor_name,
-          doctor_reg_number, dispensing_pharmacist_sign, medical_superintendent_sign
-        ) VALUES (
-          ${tenantId}, ${entryId}, ${drugName}, ${batchNumber}, ${quantityDispensed},
-          ${patientName}, ${patientIdProof}, ${prescribingDoctor},
-          ${doctorRegNumber}, ${dispensingPharmacist}, ${medicalSuperintendent}
-        )
-      `);
-    } catch (err: any) {
-      fastify.log.warn(`[PharmacyPos] H1 insert warning: ${err.message}`);
-    }
+    await db.execute(sql`
+      INSERT INTO pharmacy_schedule_h1_register (
+        tenant_id, entry_id, drug_name, batch_number, quantity_dispensed,
+        patient_name, patient_id_proof, prescribing_doctor_name,
+        doctor_reg_number, dispensing_pharmacist_sign, medical_superintendent_sign
+      ) VALUES (
+        ${tenantId}, ${entryId}, ${drugName}, ${batchNumber}, ${quantityDispensed},
+        ${patientName}, ${patientIdProof}, ${prescribingDoctor},
+        ${doctorRegNumber}, ${dispensingPharmacist}, ${medicalSuperintendent || null}
+      )
+    `);
 
     return reply.status(201).send({
       success: true,
@@ -245,13 +250,19 @@ export const pharmacyPosSentinelRoutes: FastifyPluginAsync = async (fastify) => 
     const body = parseSafeBody<any>(request.body) as BillCheckoutRequest;
 
     const invoiceNumber = `PHARM-INV-${Date.now().toString(36).toUpperCase()}`;
-    const patientUhId = body.patientUhId || 'UHID-2026-9901';
-    const patientName = body.patientName || 'Rameshwar Dayal';
-    const items = body.items || [
-      { itemCode: 'MED-AUG-625', batchNumber: 'B-AUG-2611', quantity: 2, unitPrice: 223.50 }
-    ];
-    const paymentMode = body.paymentMode || 'UPI_DYNAMIC_QR';
-    const cashierName = body.cashierName || 'Cashier Pooja Sharma';
+    const patientUhId = String(body.patientUhId || '').trim();
+    const patientName = String(body.patientName || '').trim();
+    const items = body.items;
+    const paymentMode = String(body.paymentMode || '').trim();
+    const cashierName = String(body.cashierName || request.session?.userId || '').trim();
+
+    if (!patientName || !paymentMode) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'patientName and paymentMode are required for pharmacy checkout.'
+      });
+    }
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return reply.status(400).send({

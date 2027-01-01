@@ -1,7 +1,7 @@
 import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { threeWayPoMatchingService } from '../../services/supply-chain/ThreeWayPoMatchingService.js';
-import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 
 const SUPPLY_CHAIN_FINANCE_ROLES = [
   'FINANCE_MANAGER',
@@ -11,58 +11,70 @@ const SUPPLY_CHAIN_FINANCE_ROLES = [
 ] as const;
 
 export const poMatchingRoutes: FastifyPluginAsync = async (fastify) => {
-  // 1. List 3-Way PO Matching Discrepancies
-  fastify.get('/api/v1/supply-chain/matching/discrepancies', { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] }, async (request) => {
-    const query = (request.query as Record<string, string>) || {};
-    const discrepancies = threeWayPoMatchingService.getDiscrepancies(query['status'] || query['exceptionType']);
-    return {
-      success: true,
-      data: discrepancies
-    };
-  });
+  fastify.get(
+    '/api/v1/supply-chain/matching/discrepancies',
+    { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] },
+    async (request) => {
+      const tenantId = requireTenantId(request);
+      const query = (request.query as Record<string, string>) || {};
+      const discrepancies = await threeWayPoMatchingService.getDiscrepancies(
+        tenantId,
+        query['status'] || query['exceptionType']
+      );
+      return { success: true, data: discrepancies };
+    }
+  );
 
-  // 2. List Automated Reorder Point (ROP) Alerts
-  fastify.get('/api/v1/supply-chain/rop/alerts', { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] }, async () => {
-    const alerts = threeWayPoMatchingService.getRopAlerts();
-    return {
-      success: true,
-      data: alerts
-    };
-  });
+  fastify.get(
+    '/api/v1/supply-chain/rop/alerts',
+    { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] },
+    async (request) => {
+      const tenantId = requireTenantId(request);
+      const alerts = await threeWayPoMatchingService.getRopAlerts(tenantId);
+      return { success: true, data: alerts };
+    }
+  );
 
-  // 3. Reconcile Discrepancy
   const ReconcileSchema = z.object({
-    discrepancyId: z.string(),
+    discrepancyId: z.string().min(1),
     action: z.enum(['APPROVE_UNDER_TOLERANCE', 'REJECT_RAISE_CDN']),
     notes: z.string().optional()
   });
 
-  // 🛡️ Guarded: Only authorized Finance Managers and Admins can reconcile invoice discrepancies
-  fastify.post('/api/v1/supply-chain/matching/reconcile', { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] }, async (request) => {
-    const parsed = ReconcileSchema.parse(request.body || {});
-    const result = threeWayPoMatchingService.reconcileDiscrepancy({
-      discrepancyId: parsed.discrepancyId,
-      action: parsed.action,
-      notes: parsed.notes
-    });
-    return {
-      success: result.success,
-      data: result
-    };
-  });
+  fastify.post(
+    '/api/v1/supply-chain/matching/reconcile',
+    { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const parsed = ReconcileSchema.parse(request.body || {});
+      const result = await threeWayPoMatchingService.reconcileDiscrepancy({
+        tenantId,
+        discrepancyId: parsed.discrepancyId,
+        action: parsed.action,
+        notes: parsed.notes
+      });
+      if (!result.success) {
+        return reply.status(404).send({ success: false, data: result });
+      }
+      return { success: true, data: result };
+    }
+  );
 
-  // 4. Trigger Auto-PO from ROP Alert
   const AutoPoSchema = z.object({
-    sku: z.string()
+    sku: z.string().min(1)
   });
 
-  // 🛡️ Guarded: Triggering automated purchase orders requires Finance/Admin role authority
-  fastify.post('/api/v1/supply-chain/rop/auto-po', { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] }, async (request) => {
-    const parsed = AutoPoSchema.parse(request.body || {});
-    const result = threeWayPoMatchingService.triggerAutoPurchaseOrder(parsed.sku);
-    return {
-      success: result.success,
-      data: result
-    };
-  });
+  fastify.post(
+    '/api/v1/supply-chain/rop/auto-po',
+    { preHandler: [authenticate, requireRoles(...SUPPLY_CHAIN_FINANCE_ROLES)] },
+    async (request, reply) => {
+      const tenantId = requireTenantId(request);
+      const parsed = AutoPoSchema.parse(request.body || {});
+      const result = await threeWayPoMatchingService.triggerAutoPurchaseOrder(tenantId, parsed.sku);
+      if (!result.success) {
+        return reply.status(404).send({ success: false, data: result });
+      }
+      return { success: true, data: result };
+    }
+  );
 };

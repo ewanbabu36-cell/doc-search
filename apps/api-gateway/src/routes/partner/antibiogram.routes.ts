@@ -1,8 +1,9 @@
 import { type FastifyPluginAsync } from 'fastify';
-import { antibiogramCdssService, type AntibiogramRxCheckRequest } from '../../services/clinical/AntibiogramCdssService.js';
-import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
+import { z } from 'zod';
+import { antibiogramCdssService } from '../../services/clinical/AntibiogramCdssService.js';
+import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
-import { parseSafeBody } from '../../plugins/request-validation.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
 
 const ANTIBIOGRAM_CLINICAL_ROLES = [
   'DOCTOR',
@@ -15,60 +16,60 @@ const ANTIBIOGRAM_CLINICAL_ROLES = [
   'COMPANY_ADMIN'
 ] as const;
 
+const EvaluateRxSchema = z.object({
+  facilityId: z.string().trim().min(1).max(128),
+  prescribedDrugName: z.string().trim().min(1).max(200),
+  presumedPathogen: z.string().trim().max(200).optional(),
+  infectionSite: z.string().trim().max(128).optional()
+});
+
 export const antibiogramRoutes: FastifyPluginAsync = async (fastify) => {
-  /**
-   * GET /api/v1/partner/clinical/antibiogram/:facilityId
-   * 🛡️ Multi-Tenant Guarded: Retrieves the institutional antibiogram matrix scoped to the caller's authorized facility.
-   */
   fastify.get(
     '/api/v1/partner/clinical/antibiogram/:facilityId',
-    {
-      preHandler: [authenticate, requireRoles(...ANTIBIOGRAM_CLINICAL_ROLES)]
-    },
-    async (request) => {
+    { preHandler: [authenticate, requireRoles(...ANTIBIOGRAM_CLINICAL_ROLES)] },
+    async (request, reply) => {
       const { facilityId } = request.params as { facilityId: string };
       const session = request.session;
+      const tenantId = requireTenantId(request);
 
-      // Verify facility tenancy boundaries
       const isAuthorizedFacility = Boolean(
         session.isSuperAdmin ||
         session.tenantId === facilityId ||
-        session.branchId === facilityId ||
-        facilityId === 'hosp-delhi-apex-01' // default benchmark facility reference
+        session.branchId === facilityId
       );
 
       if (!isAuthorizedFacility) {
         throw new AppError({
           code: ErrorCode.FORBIDDEN,
-          message: `Access Denied: You do not have permission to view institutional antimicrobial resistance profiles for facility '${facilityId}'.`,
+          message: `Access Denied: You do not have permission to view antimicrobial resistance profiles for facility '${facilityId}'.`,
           statusCode: 403
         });
       }
 
-      const data = antibiogramCdssService.getFacilityAntibiogram(facilityId);
-      return {
-        success: true,
-        data
-      };
+      const data = await antibiogramCdssService.getFacilityAntibiogram(tenantId, facilityId);
+      if (!data) {
+        return reply.status(200).send({
+          success: true,
+          data: null,
+          message: 'No institutional antibiogram isolates recorded yet for this facility.'
+        });
+      }
+
+      return { success: true, data };
     }
   );
 
-  /**
-   * POST /api/v1/partner/clinical/antibiogram/evaluate-rx
-   * 🛡️ Guarded: Evaluates a prescribed antimicrobial agent against local institutional resistance profiles.
-   */
   fastify.post(
     '/api/v1/partner/clinical/antibiogram/evaluate-rx',
-    {
-      preHandler: [authenticate, requireRoles(...ANTIBIOGRAM_CLINICAL_ROLES)]
-    },
+    { preHandler: [authenticate, requireRoles(...ANTIBIOGRAM_CLINICAL_ROLES)] },
     async (request) => {
-      const body = parseSafeBody<any>(request.body) as AntibiogramRxCheckRequest;
-      const evaluation = antibiogramCdssService.evaluatePrescription(body);
-      return {
-        success: true,
-        data: evaluation
-      };
+      const tenantId = requireTenantId(request);
+      const body = parseWithSchema<z.infer<typeof EvaluateRxSchema>>(EvaluateRxSchema, request.body, 'antibiogram Rx evaluation');
+      const evaluation = await antibiogramCdssService.evaluatePrescription({
+        tenantId,
+        ...body
+      });
+      return { success: true, data: evaluation };
     }
   );
 };

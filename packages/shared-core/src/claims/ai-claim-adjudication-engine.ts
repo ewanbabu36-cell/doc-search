@@ -1,6 +1,6 @@
 /**
- * AI-Powered Pre-Submission Claim Denial Prevention & Adjudication Engine
- * Conforms to IRDAI Master Circular on Health Insurance, GIPSA PPN Guidelines, and NHA NHCX FHIR Specifications.
+ * Deterministic Pre-Submission Claim Denial Prevention & Rule Adjudication Engine
+ * (Rule-based checks — NOT an ML/LLM model. Conforms to IRDAI Master Circular, GIPSA PPN, and NHA NHCX specs.)
  */
 
 export type ClaimAuditCategory =

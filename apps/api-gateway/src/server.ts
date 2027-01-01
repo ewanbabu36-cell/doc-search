@@ -2,11 +2,13 @@ import { buildApp } from './app.js';
 import { env } from './config/env.js';
 import { createLogger } from '@docsearch/shared-core';
 import { closeDatabase, ensureDatabaseReady, getDatabaseStatus } from '@docsearch/database';
+import { initObservability, shutdownObservability, captureSafeException } from './observability/telemetry.js';
 
 const logger = createLogger('api-gateway-server');
 
 async function start(): Promise<void> {
   try {
+    initObservability();
     logger.info('Initializing live PostgreSQL database engine...');
     await ensureDatabaseReady();
     const dbStatus = getDatabaseStatus();
@@ -49,9 +51,11 @@ async function start(): Promise<void> {
           clinicalSweeperService.stop();
           await app.close();
           await closeDatabase();
+          await shutdownObservability();
           clearTimeout(forceExitTimer);
           process.exit(0);
         } catch (shutdownErr) {
+          captureSafeException(shutdownErr, { phase: 'graceful_shutdown' });
           logger.error('Error during graceful shutdown', shutdownErr);
           clearTimeout(forceExitTimer);
           process.exit(1);

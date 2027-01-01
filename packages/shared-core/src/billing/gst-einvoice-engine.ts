@@ -44,9 +44,13 @@ export interface GstInvoiceDetails {
 }
 
 export interface GstEInvoiceResult {
-  irn: string; // Exactly 64 uppercase hex characters
-  ackNumber: string;
-  ackDate: string;
+  /** Deterministic SHA-256 draft IRN candidate computed locally per NIC formula. NOT a government-signed IRN until IRP returns ACK. */
+  draftIrnHash: string;
+  /** @deprecated Alias kept for backward compatibility; equals draftIrnHash when irpStatus === 'DRAFT_LOCAL_PENDING_IRP'. */
+  irn: string;
+  irpStatus: 'DRAFT_LOCAL_PENDING_IRP' | 'GOVT_IRP_ACKNOWLEDGED';
+  ackNumber: string | null;
+  ackDate: string | null;
   financialYear: string;
   taxBreakdown: {
     subtotal: number;
@@ -58,6 +62,7 @@ export interface GstEInvoiceResult {
     totalTax: number;
     grandTotal: number;
   };
+  draftQrPayload: string;
   signedQrCodeData: string;
   dynamicUpiPaymentUri: string;
 }
@@ -136,20 +141,14 @@ export function generateGstEInvoice(invoice: GstInvoiceDetails): GstEInvoiceResu
   const totalTax = Math.round((totalCgst + totalSgst) * 100) / 100;
   const grandTotal = Math.round((taxableAmount + totalTax) * 100) / 100;
 
-  // NIC Mock Acknowledgment Number (15-digit deterministic sequence)
-  const ackSeed = parseInt(irn.slice(0, 8), 16) % 900000000000000;
-  const ackNumber = String(100000000000000 + Math.abs(ackSeed));
-  const ackDate = new Date().toISOString().replace('T', ' ').substring(0, 19);
-
-  // Formulate standard GSTN QR Code plain representation:
-  // Format: SellerGSTIN|BuyerGSTIN|DocNo|DocTyp|DocDt|TotInvVal|ItemCnt|MainHsnCode|Irn
+  // No fabricated NIC acknowledgment number — real ACK comes only from live GSP/IRP submission.
   const buyerGstin = invoice.recipientGstin || 'URP';
   const mainHsn = invoice.items[0]?.hsnCode || '999312';
   const docDateFormatted = invoice.docDate.includes('-')
     ? invoice.docDate.split('-').reverse().join('/')
     : invoice.docDate;
 
-  const signedQrCodeData = [
+  const draftQrPayload = [
     invoice.supplierGstin,
     buyerGstin,
     invoice.docNumber,
@@ -162,14 +161,18 @@ export function generateGstEInvoice(invoice: GstInvoiceDetails): GstEInvoiceResu
   ].join('|');
 
   // Dynamic B2C UPI Payment URI
-  const vpa = invoice.upiVpa || 'docsearch.billing@icici';
+  const vpa = invoice.upiVpa || '';
   const payee = encodeURIComponent(invoice.supplierLegalName);
-  const dynamicUpiPaymentUri = `upi://pay?pa=${vpa}&pn=${payee}&am=${grandTotal.toFixed(2)}&tr=${invoice.docNumber}&tn=GST+Inv+${invoice.docNumber}&cu=INR`;
+  const dynamicUpiPaymentUri = vpa
+    ? `upi://pay?pa=${vpa}&pn=${payee}&am=${grandTotal.toFixed(2)}&tr=${invoice.docNumber}&tn=GST+Inv+${invoice.docNumber}&cu=INR`
+    : '';
 
   return {
+    draftIrnHash: irn,
     irn,
-    ackNumber,
-    ackDate,
+    irpStatus: 'DRAFT_LOCAL_PENDING_IRP',
+    ackNumber: null,
+    ackDate: null,
     financialYear: finYear,
     taxBreakdown: {
       subtotal: Math.round(subtotal * 100) / 100,
@@ -181,7 +184,8 @@ export function generateGstEInvoice(invoice: GstInvoiceDetails): GstEInvoiceResu
       totalTax,
       grandTotal
     },
-    signedQrCodeData,
+    draftQrPayload,
+    signedQrCodeData: draftQrPayload,
     dynamicUpiPaymentUri
   };
 }

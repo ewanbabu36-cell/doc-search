@@ -1,5 +1,5 @@
 /**
- * EWAN AI Auto-KYC & Document Verification Screener
+ * Deterministic KYC & Document Integrity Screener (NOT ML/OCR document extraction)
  *
  * Algorithmic & Heuristic Document Integrity Pipeline:
  * 1. Statutory Indian GSTIN Luhn Mod-36 Checksum Engine

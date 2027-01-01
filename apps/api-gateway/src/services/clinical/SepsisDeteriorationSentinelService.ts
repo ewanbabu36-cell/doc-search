@@ -1,3 +1,5 @@
+import { getDatabase, sql, withSecurityContext } from '@docsearch/database';
+
 export interface VitalSignSnapshot {
   systolicBp: number;
   diastolicBp: number;
@@ -238,31 +240,62 @@ export class SepsisDeteriorationSentinelService {
   }
 
   /**
-   * Retrieves active deterioration radar telemetry for an inpatient / OPD encounter
+   * Persists evaluated qSOFA / PEWS risk assessment into PostgreSQL 18 (clinical.sepsis_assessments).
    */
-  public getPatientDeteriorationRadar(patientId: string, uhid: string = 'UHID-2026-102'): SepsisDeteriorationResult {
-    // Generate synthetic baseline with current timestamp
-    return this.evaluatePatientRisk({
-      patientId,
-      uhid,
-      ageYears: 54,
-      isPediatric: false,
-      bedId: 'ICU-BED-04',
-      wardName: 'Medical Intensive Care Unit',
-      vitals: {
-        systolicBp: 96,
-        diastolicBp: 58,
-        respiratoryRate: 24,
-        pulseBpm: 108,
-        oxygenSaturationPercent: 93,
-        temperatureCelsius: 38.9,
-        alteredMentation: true,
-        gcsScore: 14,
-        capillaryRefillSeconds: 3,
-        recordedAt: new Date().toISOString()
-      },
-      lactateMmolL: 2.8,
-      presumedInfectionSource: 'Community-Acquired Severe Pneumonia'
+  public async evaluateAndPersist(tenantId: string, request: SepsisAssessmentRequest): Promise<SepsisDeteriorationResult & { id: string }> {
+    const result = this.evaluatePatientRisk(request);
+    return withSecurityContext(getDatabase(), { tenantId, userId: 'sepsis-sentinel', isSuperAdmin: false }, async (tx) => {
+      const res = await tx.execute(sql`
+        INSERT INTO clinical.sepsis_assessments (
+          tenant_id, patient_id, uhid, age_years, bed_id, ward_name,
+          score_type, score_value, max_score, alert_level, deterioration_trend,
+          vitals_json, triggers_json, bundle_json, recommendation, evaluated_at
+        ) VALUES (
+          ${tenantId}, ${request.patientId}, ${request.uhid}, ${request.ageYears},
+          ${request.bedId ?? null}, ${request.wardName ?? null},
+          ${result.scoreType}, ${result.scoreValue}, ${result.maxScore},
+          ${result.alertLevel}, ${result.deteriorationTrend},
+          ${JSON.stringify(request.vitals)}::jsonb,
+          ${JSON.stringify(result.triggers)}::jsonb,
+          ${JSON.stringify(result.oneHourBundle)}::jsonb,
+          ${result.recommendation}, ${result.evaluatedAt}::timestamptz
+        )
+        RETURNING id
+      `);
+      const id = String((res.rows?.[0] as Record<string, unknown> | undefined)?.['id'] || '');
+      return { ...result, id };
+    });
+  }
+
+  /**
+   * Retrieves latest persisted deterioration radar assessment from PostgreSQL 18. Zero synthetic baseline vitals.
+   */
+  public async getPatientDeteriorationRadar(tenantId: string, patientId: string): Promise<SepsisDeteriorationResult | null> {
+    return withSecurityContext(getDatabase(), { tenantId, userId: 'sepsis-sentinel', isSuperAdmin: false }, async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT patient_id, uhid, age_years, alert_level, score_type, score_value, max_score,
+               triggers_json, recommendation, deterioration_trend, bundle_json, evaluated_at
+        FROM clinical.sepsis_assessments
+        WHERE tenant_id = ${tenantId} AND patient_id = ${patientId}
+        ORDER BY evaluated_at DESC
+        LIMIT 1
+      `);
+      const row = res.rows?.[0] as Record<string, unknown> | undefined;
+      if (!row) return null;
+      return {
+        patientId: String(row['patient_id']),
+        uhid: String(row['uhid']),
+        ageYears: Number(row['age_years']),
+        alertLevel: String(row['alert_level']) as SepsisDeteriorationResult['alertLevel'],
+        scoreType: String(row['score_type']) as 'qSOFA' | 'PEWS',
+        scoreValue: Number(row['score_value']),
+        maxScore: Number(row['max_score']),
+        triggers: Array.isArray(row['triggers_json']) ? (row['triggers_json'] as string[]) : [],
+        recommendation: String(row['recommendation']),
+        deteriorationTrend: String(row['deterioration_trend']) as SepsisDeteriorationResult['deteriorationTrend'],
+        oneHourBundle: Array.isArray(row['bundle_json']) ? (row['bundle_json'] as SepsisBundleItem[]) : [],
+        evaluatedAt: String(row['evaluated_at'])
+      };
     });
   }
 }

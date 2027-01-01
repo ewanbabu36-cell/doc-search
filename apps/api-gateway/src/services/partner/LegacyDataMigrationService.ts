@@ -1,5 +1,5 @@
 import { createLogger, AppError } from '@docsearch/shared-core';
-import { getDatabase, sql } from '@docsearch/database';
+import { getDatabase, sql, platformSettings, eq } from '@docsearch/database';
 import crypto from 'crypto';
 
 const logger = createLogger('legacy-data-migration-service');
@@ -45,6 +45,18 @@ export interface MigrationExecutionResult {
 
 export class LegacyDataMigrationService {
   private migrationHistory = new Map<string, MigrationExecutionResult[]>();
+
+  private async persistHistory(tenantId: string, list: MigrationExecutionResult[]): Promise<void> {
+    const db = getDatabase();
+    const key = `legacy_migration_history:${tenantId}`;
+    await db
+      .insert(platformSettings)
+      .values({ key, value: list.slice(0, 100), updatedBy: 'legacy-migration-service', updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: list.slice(0, 100), updatedBy: 'legacy-migration-service', updatedAt: new Date() }
+      });
+  }
 
   /**
    * Automatically inspects CSV headers and sample values to detect legacy source system
@@ -382,8 +394,26 @@ export class LegacyDataMigrationService {
     const list = this.migrationHistory.get(tenantId) || [];
     list.unshift(result);
     this.migrationHistory.set(tenantId, list);
+    void this.persistHistory(tenantId, list).catch(() => {});
 
     return result;
+  }
+
+  async getMigrationHistoryAsync(tenantId: string): Promise<MigrationExecutionResult[]> {
+    try {
+      const db = getDatabase();
+      const [row] = await db
+        .select()
+        .from(platformSettings)
+        .where(eq(platformSettings.key, `legacy_migration_history:${tenantId}`))
+        .limit(1);
+      if (row && Array.isArray(row.value)) {
+        const list = row.value as MigrationExecutionResult[];
+        this.migrationHistory.set(tenantId, list);
+        return list;
+      }
+    } catch {}
+    return this.migrationHistory.get(tenantId) || [];
   }
 
   getMigrationHistory(tenantId: string): MigrationExecutionResult[] {

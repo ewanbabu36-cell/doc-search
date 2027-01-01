@@ -20,6 +20,7 @@ export type NotificationProvider =
   | 'MSG91_DLT'
   | 'TWILIO'
   | 'META_WHATSAPP'
+  | 'NOT_CONFIGURED'
   | 'LOCAL_MOCK_FALLBACK';
 
 export type DltTemplateId =
@@ -218,17 +219,35 @@ export class NotificationDispatchService {
       return this.sendViaMeta(normalizedPhone, formattedContent, template);
     }
 
-    // Default: Safe Local Simulated Fallback
+    // Default: fail closed in production or when dev simulation is not explicitly opted in
     return this.sendViaLocalMock(normalizedPhone, formattedContent, template);
   }
 
   private async sendViaLocalMock(
     phone: string,
     content: string,
-    template: DltTemplateSpec
+    template: DltTemplateSpec,
+    upstreamFailed = false
   ): Promise<NotificationDeliveryResult> {
-    const messageId = `sim_dlt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-    logger.info(`[SIMULATED DISPATCH] DLT Notification (${template.channel}) -> +${phone}: "${content}"`);
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!allowSim) {
+      return {
+        success: false,
+        messageId: '',
+        provider: 'NOT_CONFIGURED',
+        channel: template.channel,
+        deliveryStatus: 'FAILED',
+        formattedContent: content,
+        dltTemplateId: template.dltContentId,
+        error: upstreamFailed
+          ? 'Configured SMS/WhatsApp provider failed to deliver notification.'
+          : 'No SMS/WhatsApp notification provider credentials are configured.',
+        timestamp: new Date().toISOString()
+      };
+    }
+
+    const messageId = `sim_dlt_${Date.now().toString(36)}`;
+    logger.info(`[SIMULATED DISPATCH] DLT Notification (${template.channel}) -> +${phone}`);
 
     return {
       success: true,
@@ -282,8 +301,8 @@ export class NotificationDispatchService {
         timestamp: new Date().toISOString()
       };
     } catch (err) {
-      logger.warn('Gupshup dispatch error, falling back to simulated receipt', { error: String(err) });
-      return this.sendViaLocalMock(phone, content, template);
+      logger.warn('Gupshup dispatch error', { error: String(err) });
+      return this.sendViaLocalMock(phone, content, template, true);
     }
   }
 
@@ -324,8 +343,8 @@ export class NotificationDispatchService {
         timestamp: new Date().toISOString()
       };
     } catch (err) {
-      logger.warn('MSG91 dispatch error, falling back to simulated receipt', { error: String(err) });
-      return this.sendViaLocalMock(phone, content, template);
+      logger.warn('MSG91 dispatch error', { error: String(err) });
+      return this.sendViaLocalMock(phone, content, template, true);
     }
   }
 
@@ -365,8 +384,8 @@ export class NotificationDispatchService {
         timestamp: new Date().toISOString()
       };
     } catch (err) {
-      logger.warn('Twilio dispatch error, falling back to simulated receipt', { error: String(err) });
-      return this.sendViaLocalMock(phone, content, template);
+      logger.warn('Twilio dispatch error', { error: String(err) });
+      return this.sendViaLocalMock(phone, content, template, true);
     }
   }
 
@@ -404,8 +423,8 @@ export class NotificationDispatchService {
         timestamp: new Date().toISOString()
       };
     } catch (err) {
-      logger.warn('Meta WhatsApp dispatch error, falling back to simulated receipt', { error: String(err) });
-      return this.sendViaLocalMock(phone, content, template);
+      logger.warn('Meta WhatsApp dispatch error', { error: String(err) });
+      return this.sendViaLocalMock(phone, content, template, true);
     }
   }
 

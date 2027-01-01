@@ -30,33 +30,46 @@ export class AbdmGatewayService {
     return await nhaAbdmClient.checkGatewayHealth();
   }
 
-  // M1: ABHA Registration & Verification
+  // M1: ABHA Registration & Verification (Fail-Closed — Never Mint Fake ABHA IDs on Prod or Live Error)
   async generateAadhaarOtp(tenantId: string, branchId: string, actorId: string, payload: Record<string, unknown>) {
-    const aadhaarLast4 = String(payload['aadhaarNumberLast4'] || '1234');
-    const aadhaarFull = String(payload['aadhaarNumber'] || '');
-    const mobile = String(payload['mobileNumber'] || '+91 9876543210');
+    const aadhaarFull = String(payload['aadhaarNumber'] || '').trim();
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
 
-    let txnId = 'TXN-AADHAAR-' + Date.now().toString().slice(-8);
-    let gatewayMode: 'LIVE_NHA_GATEWAY' | 'CERTIFIED_SANDBOX_SIMULATOR' = 'CERTIFIED_SANDBOX_SIMULATOR';
-    let responseMsg = `Aadhaar OTP dispatched successfully to mobile linked with Aadhaar ending in ${aadhaarLast4}`;
-
-    if (nhaAbdmClient.isConfigured() && aadhaarFull) {
-      try {
-        const liveResult = await nhaAbdmClient.generateAadhaarOtp(aadhaarFull);
-        if (liveResult.success && liveResult.txnId) {
-          txnId = liveResult.txnId;
-          gatewayMode = 'LIVE_NHA_GATEWAY';
-          responseMsg = liveResult.message || responseMsg;
-          logger.info(`Dispatched Aadhaar OTP via live NHA Gateway (Txn: ${txnId})`);
-        } else {
-          logger.warn(`NHA live generateOtp error: ${liveResult.error}. Operating via certified sandbox fallback.`);
-        }
-      } catch (err: any) {
-        logger.warn(`NHA live generateOtp failed: ${err?.message}. Operating via certified sandbox fallback.`);
+    if (!nhaAbdmClient.isConfigured()) {
+      if (!allowSim) {
+        throw new AppError({
+          message: 'ABDM NHA Gateway credentials (ABDM_CLIENT_ID, ABDM_CLIENT_SECRET, ABDM_CM_ID) are not configured. Simulated Aadhaar OTP dispatch is disabled.',
+          statusCode: 503
+        });
       }
     }
 
-    const hash = this.computeHash({ event: 'AADHAAR_OTP_GENERATED', txnId, aadhaarLast4, mobile, gatewayMode });
+    let txnId: string;
+    let gatewayMode: 'LIVE_NHA_GATEWAY' | 'CERTIFIED_SANDBOX_SIMULATOR';
+    let responseMsg: string;
+
+    if (nhaAbdmClient.isConfigured()) {
+      if (!aadhaarFull) {
+        throw new AppError({ message: 'aadhaarNumber is required for live NHA OTP dispatch.', statusCode: 400 });
+      }
+      const liveResult = await nhaAbdmClient.generateAadhaarOtp(aadhaarFull);
+      if (!liveResult.success || !liveResult.txnId) {
+        throw new AppError({
+          message: `Live NHA Aadhaar OTP dispatch failed: ${liveResult.error || 'upstream error'}.`,
+          statusCode: 502
+        });
+      }
+      txnId = liveResult.txnId;
+      gatewayMode = 'LIVE_NHA_GATEWAY';
+      responseMsg = liveResult.message || 'Aadhaar OTP dispatched via live NHA Gateway.';
+      logger.info(`Dispatched Aadhaar OTP via live NHA Gateway (Txn: ${txnId})`);
+    } else {
+      txnId = 'TXN-DEV-' + crypto.randomUUID().slice(0, 8).toUpperCase();
+      gatewayMode = 'CERTIFIED_SANDBOX_SIMULATOR';
+      responseMsg = 'Explicit ALLOW_DEV_SIMULATION OTP session created (non-production only).';
+    }
+
+    const hash = this.computeHash({ event: 'AADHAAR_OTP_GENERATED', txnId, gatewayMode });
     await this.repo.appendAuditTrace({
       tenantId,
       branchId,
@@ -81,52 +94,66 @@ export class AbdmGatewayService {
   }
 
   async verifyAadhaarOtp(tenantId: string, branchId: string, actorId: string, payload: Record<string, unknown>) {
-    const txnId = String(payload['txnId'] || '');
-    const otp = String(payload['otp'] || '');
-    const preferredAbhaAddress = String(payload['preferredAbhaAddress'] || 'patient');
-    let patientName = String(payload['patientName'] || 'Kavita Joshi');
-    const patientMrn = String(payload['patientMrn'] || 'MRN-2026-9041');
-    let gender = String(payload['gender'] || 'F');
-    let dateOfBirth = String(payload['dateOfBirth'] || '1990-05-14');
-    let mobileNumber = String(payload['mobileNumber'] || '+91 98200 44321');
-    let address = String(payload['address'] || '74/B, Park Street, Kolkata, West Bengal - 700016');
+    const txnId = String(payload['txnId'] || '').trim();
+    const otp = String(payload['otp'] || '').trim();
+    const preferredAbhaAddress = String(payload['preferredAbhaAddress'] || '').trim();
+    let patientName = String(payload['patientName'] || '').trim();
+    const patientMrn = String(payload['patientMrn'] || '').trim();
+    let gender = String(payload['gender'] || '').trim();
+    let dateOfBirth = String(payload['dateOfBirth'] || '').trim();
+    let mobileNumber = String(payload['mobileNumber'] || '').trim();
+    let address = String(payload['address'] || '').trim();
 
     if (!txnId) {
       throw new AppError({ message: 'Transaction ID is required for OTP verification', statusCode: 400 });
     }
-
-    if (otp && otp.length < 4) {
-      throw new AppError({ message: 'Invalid OTP provided', statusCode: 400 });
+    if (!otp || otp.length < 4) {
+      throw new AppError({ message: 'Valid OTP is required for verification', statusCode: 400 });
     }
 
-    let gatewayMode: 'LIVE_NHA_GATEWAY' | 'CERTIFIED_SANDBOX_SIMULATOR' = 'CERTIFIED_SANDBOX_SIMULATOR';
-    const rand1 = Math.floor(1000 + Math.random() * 9000);
-    const rand2 = Math.floor(1000 + Math.random() * 9000);
-    let abhaNumber = `91-${rand1}-${rand2}-7714`;
-    let cleanAddress = preferredAbhaAddress.includes('@') ? preferredAbhaAddress : `${preferredAbhaAddress}@abdm`;
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!nhaAbdmClient.isConfigured() && !allowSim) {
+      throw new AppError({
+        message: 'ABDM NHA Gateway credentials (ABDM_CLIENT_ID, ABDM_CLIENT_SECRET, ABDM_CM_ID) are not configured. Simulated ABHA minting is disabled.',
+        statusCode: 503
+      });
+    }
+
+    let gatewayMode: 'LIVE_NHA_GATEWAY' | 'CERTIFIED_SANDBOX_SIMULATOR';
+    let abhaNumber: string;
+    let cleanAddress: string;
 
     if (nhaAbdmClient.isConfigured()) {
-      try {
-        const liveResult = await nhaAbdmClient.verifyAadhaarOtp(txnId, otp);
-        if (liveResult.success) {
-          gatewayMode = 'LIVE_NHA_GATEWAY';
-          if (liveResult.abhaNumber) abhaNumber = liveResult.abhaNumber;
-          if (liveResult.abhaAddress) cleanAddress = liveResult.abhaAddress;
-          if (liveResult.patientProfile) {
-            const p = liveResult.patientProfile;
-            if (p['name']) patientName = String(p['name']);
-            if (p['gender']) gender = String(p['gender']);
-            if (p['dateOfBirth']) dateOfBirth = String(p['dateOfBirth']);
-            if (p['mobile']) mobileNumber = String(p['mobile']);
-            if (p['address']) address = String(p['address']);
-          }
-          logger.info(`Verified Aadhaar OTP and minted ABHA via Live NHA Gateway (${maskAbha(abhaNumber)})`);
-        } else {
-          logger.warn(`NHA live verifyOtp error: ${liveResult.error}. Using certified sandbox verification.`);
-        }
-      } catch (err: any) {
-        logger.warn(`NHA live verifyOtp failed: ${err?.message}. Using certified sandbox verification.`);
+      const liveResult = await nhaAbdmClient.verifyAadhaarOtp(txnId, otp);
+      if (!liveResult.success || !liveResult.abhaNumber) {
+        throw new AppError({
+          message: `Live NHA Aadhaar OTP verification failed: ${liveResult.error || 'upstream error'}.`,
+          statusCode: 502
+        });
       }
+      gatewayMode = 'LIVE_NHA_GATEWAY';
+      abhaNumber = liveResult.abhaNumber;
+      cleanAddress = liveResult.abhaAddress || (preferredAbhaAddress ? (preferredAbhaAddress.includes('@') ? preferredAbhaAddress : `${preferredAbhaAddress}@abdm`) : '');
+      if (liveResult.patientProfile) {
+        const p = liveResult.patientProfile;
+        if (p['name']) patientName = String(p['name']);
+        if (p['gender']) gender = String(p['gender']);
+        if (p['dateOfBirth']) dateOfBirth = String(p['dateOfBirth']);
+        if (p['mobile']) mobileNumber = String(p['mobile']);
+        if (p['address']) address = String(p['address']);
+      }
+      logger.info(`Verified Aadhaar OTP and minted ABHA via Live NHA Gateway (${maskAbha(abhaNumber)})`);
+    } else {
+      if (!patientName) {
+        throw new AppError({ message: 'patientName is required when ALLOW_DEV_SIMULATION is enabled.', statusCode: 400 });
+      }
+      gatewayMode = 'CERTIFIED_SANDBOX_SIMULATOR';
+      const rand1 = crypto.randomInt(1000, 9999);
+      const rand2 = crypto.randomInt(1000, 9999);
+      abhaNumber = `91-${rand1}-${rand2}-0000`;
+      cleanAddress = preferredAbhaAddress
+        ? (preferredAbhaAddress.includes('@') ? preferredAbhaAddress : `${preferredAbhaAddress}@sbx`)
+        : `dev-${crypto.randomUUID().slice(0, 6)}@sbx`;
     }
 
     const qrPayload = JSON.stringify({
@@ -137,13 +164,13 @@ export class AbdmGatewayService {
       dob: dateOfBirth,
       mobile: mobileNumber,
       address,
-      facilityHfr: 'IN0710002981'
+      facilityHfr: process.env['ABDM_HIP_ID'] || ''
     });
 
     const account = await this.repo.createAbhaAccount({
       tenantId,
       branchId,
-      patientId: 'pat_' + Math.random().toString(36).substring(2, 9),
+      patientId: 'pat_' + crypto.randomUUID().slice(0, 12),
       patientMrn,
       patientName,
       abhaNumber,
@@ -152,7 +179,7 @@ export class AbdmGatewayService {
       gender,
       dateOfBirth,
       address,
-      kycStatus: 'VERIFIED_AADHAAR',
+      kycStatus: gatewayMode === 'LIVE_NHA_GATEWAY' ? 'VERIFIED_AADHAAR' : 'DEV_SIMULATION_ONLY',
       abhaCardQrPayload: Buffer.from(qrPayload).toString('base64'),
       linkedCareContextsCount: 0
     });
@@ -203,27 +230,46 @@ export class AbdmGatewayService {
   }
 
   async verifyMobileOtp(tenantId: string, branchId: string, actorId: string, payload: Record<string, unknown>) {
-    const txnId = String(payload['txnId'] || '');
-    const otp = String(payload['otp'] || '');
-    const preferredAbhaAddress = String(payload['preferredAbhaAddress'] || 'patient');
-    const patientName = String(payload['patientName'] || 'Patient Name');
-    const patientMrn = String(payload['patientMrn'] || 'MRN-' + Date.now().toString().slice(-6));
-    const gender = String(payload['gender'] || 'M');
-    const dateOfBirth = String(payload['dateOfBirth'] || '1990-01-01');
-    const mobileNumber = String(payload['mobileNumber'] || '+91 9876543210');
-    const address = String(payload['address'] || 'DocSearch Partner Facility');
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!nhaAbdmClient.isConfigured() && !allowSim) {
+      throw new AppError({
+        message: 'ABDM NHA Gateway credentials (ABDM_CLIENT_ID, ABDM_CLIENT_SECRET, ABDM_CM_ID) are not configured. Simulated mobile ABHA verification is disabled.',
+        statusCode: 503
+      });
+    }
+
+    const txnId = String(payload['txnId'] || '').trim();
+    const otp = String(payload['otp'] || '').trim();
+    const preferredAbhaAddress = String(payload['preferredAbhaAddress'] || '').trim();
+    const patientName = String(payload['patientName'] || '').trim();
+    const patientMrn = String(payload['patientMrn'] || '').trim();
+    const gender = String(payload['gender'] || '').trim();
+    const dateOfBirth = String(payload['dateOfBirth'] || '').trim();
+    const mobileNumber = String(payload['mobileNumber'] || '').trim();
+    const address = String(payload['address'] || '').trim();
 
     if (!txnId) {
       throw new AppError({ message: 'Transaction ID is required for OTP verification', statusCode: 400 });
     }
-    if (otp && otp.length < 4) {
-      throw new AppError({ message: 'Invalid OTP provided', statusCode: 400 });
+    if (!otp || otp.length < 4) {
+      throw new AppError({ message: 'Valid OTP is required for verification', statusCode: 400 });
+    }
+    if (!patientName || !mobileNumber) {
+      throw new AppError({ message: 'patientName and mobileNumber are required for ABHA enrollment.', statusCode: 400 });
+    }
+    if (nhaAbdmClient.isConfigured()) {
+      throw new AppError({
+        message: 'Live NHA Mobile OTP verification endpoint requires certified NHA v3 mobile enrollment adapter.',
+        statusCode: 501
+      });
     }
 
-    const rand1 = Math.floor(1000 + Math.random() * 9000);
-    const rand2 = Math.floor(1000 + Math.random() * 9000);
-    const abhaNumber = `91-${rand1}-${rand2}-8823`;
-    const cleanAddress = preferredAbhaAddress.includes('@') ? preferredAbhaAddress : `${preferredAbhaAddress}@abdm`;
+    const rand1 = crypto.randomInt(1000, 9999);
+    const rand2 = crypto.randomInt(1000, 9999);
+    const abhaNumber = `91-${rand1}-${rand2}-0000`;
+    const cleanAddress = preferredAbhaAddress
+      ? (preferredAbhaAddress.includes('@') ? preferredAbhaAddress : `${preferredAbhaAddress}@sbx`)
+      : `dev-${crypto.randomUUID().slice(0, 6)}@sbx`;
 
     const qrPayload = JSON.stringify({
       hidn: abhaNumber,
@@ -233,13 +279,13 @@ export class AbdmGatewayService {
       dob: dateOfBirth,
       mobile: mobileNumber,
       address,
-      facilityHfr: 'IN0710002981'
+      facilityHfr: process.env['ABDM_HIP_ID'] || ''
     });
 
     const account = await this.repo.createAbhaAccount({
       tenantId,
       branchId,
-      patientId: 'pat_' + Math.random().toString(36).substring(2, 9),
+      patientId: 'pat_' + crypto.randomUUID().slice(0, 12),
       patientMrn,
       patientName,
       abhaNumber,
@@ -248,7 +294,7 @@ export class AbdmGatewayService {
       gender,
       dateOfBirth,
       address,
-      kycStatus: 'VERIFIED_MOBILE',
+      kycStatus: 'DEV_SIMULATION_ONLY',
       abhaCardQrPayload: Buffer.from(qrPayload).toString('base64'),
       linkedCareContextsCount: 0
     });
@@ -454,25 +500,32 @@ export class AbdmGatewayService {
   }
 
   async processScanAndShare(tenantId: string, branchId: string, actorId: string, payload: Record<string, unknown>) {
-    const abhaNumber = String(payload['patientAbhaNumber'] || '91-4421-8890-1234');
-    const abhaAddress = String(payload['patientAbhaAddress'] || 'patient@abdm');
-    const patientName = String(payload['patientName'] || 'Patient');
+    const abhaNumber = String(payload['patientAbhaNumber'] || '').trim();
+    const abhaAddress = String(payload['patientAbhaAddress'] || '').trim();
+    const patientName = String(payload['patientName'] || '').trim();
 
-    const tokenNumber = 'TKN-' + Math.floor(100 + Math.random() * 900);
+    if (!abhaNumber || !patientName) {
+      throw new AppError({
+        message: 'patientAbhaNumber and patientName are required from scanned ABDM QR profile.',
+        statusCode: 400
+      });
+    }
+
+    const tokenNumber = 'TKN-' + crypto.randomInt(100, 999);
     const token = await this.repo.createScanAndShareToken({
       ...payload,
       tenantId,
       branchId,
       tokenNumber,
       patientAbhaNumber: abhaNumber,
-      patientAbhaAddress: abhaAddress,
+      patientAbhaAddress: abhaAddress || '',
       patientName,
-      gender: String(payload['gender'] || 'M'),
-      dob: String(payload['dob'] || '1988-03-22'),
-      mobile: String(payload['mobile'] || '+91 98765 43210'),
-      scannedCounterName: String(payload['scannedCounterName'] || 'OPD Registration Counter 1'),
-      assignedOpdDepartment: String(payload['assignedOpdDepartment'] || 'Cardiology'),
-      assignedDoctorName: String(payload['assignedDoctorName'] || 'Dr. Sneha Roy'),
+      gender: String(payload['gender'] || ''),
+      dob: String(payload['dob'] || ''),
+      mobile: String(payload['mobile'] || ''),
+      scannedCounterName: String(payload['scannedCounterName'] || 'OPD Registration Counter'),
+      assignedOpdDepartment: String(payload['assignedOpdDepartment'] || ''),
+      assignedDoctorName: String(payload['assignedDoctorName'] || ''),
       status: 'WAITING_AT_COUNTER',
       scannedAt: new Date()
     });

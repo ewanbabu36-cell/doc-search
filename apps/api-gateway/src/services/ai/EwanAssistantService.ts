@@ -82,7 +82,22 @@ export interface VerifyRenewalPaymentInput {
 
 export class EwanAssistantService {
   private getPaymentHmacSecret(): string {
-    return process.env['RAZORPAY_WEBHOOK_SECRET'] || process.env['LICENSE_HMAC_SECRET'] || 'docsearch_b2b_renewal_hmac_secret_2026';
+    const secret = process.env['RAZORPAY_WEBHOOK_SECRET'] || process.env['LICENSE_HMAC_SECRET'];
+    if (!secret || secret.trim().length < 16) {
+      if (process.env['NODE_ENV'] === 'production') {
+        throw new AppError({
+          message: 'Payment HMAC signing secret (RAZORPAY_WEBHOOK_SECRET or LICENSE_HMAC_SECRET) is not configured.',
+          code: ErrorCode.INTERNAL_SERVER_ERROR,
+          statusCode: 503
+        });
+      }
+      throw new AppError({
+        message: 'RAZORPAY_WEBHOOK_SECRET or LICENSE_HMAC_SECRET (min 16 chars) is required for B2B renewal HMAC verification.',
+        code: ErrorCode.INTERNAL_SERVER_ERROR,
+        statusCode: 503
+      });
+    }
+    return secret;
   }
 
   public signRenewalPayment(orderId: string, paymentId: string): string {

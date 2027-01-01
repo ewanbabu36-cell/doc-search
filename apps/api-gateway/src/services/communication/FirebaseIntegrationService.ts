@@ -49,7 +49,7 @@ export interface FcmSendRequest {
 export interface FcmDeliveryResult {
   success: boolean;
   messageId: string;
-  dispatchMode: 'FIREBASE_LIVE' | 'SIMULATED';
+  dispatchMode: 'FIREBASE_LIVE' | 'NOT_CONFIGURED' | 'DELIVERY_FAILED' | 'SIMULATED';
   target: string;
   notification: FcmPushNotificationPayload;
   timestamp: string;
@@ -347,9 +347,25 @@ export class FirebaseIntegrationService {
       }
     }
 
-    // 2. Simulated High-Fidelity Fallback
+    // Fail closed in production or when explicit dev simulation is disabled
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!allowSim) {
+      const configured = this.isConfigured();
+      return {
+        success: false,
+        messageId: '',
+        dispatchMode: configured ? 'DELIVERY_FAILED' : 'NOT_CONFIGURED',
+        target,
+        notification: req.notification,
+        timestamp: new Date().toISOString(),
+        error: configured
+          ? 'Firebase push dispatch failed on upstream FCM endpoint.'
+          : 'Firebase Cloud Messaging credentials are not configured.'
+      };
+    }
+
     const messageId = `sim_fcm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-    logger.info(`[FCM_SIMULATED] Push Notification to ${target}: [${req.notification.title}] "${req.notification.body}"`);
+    logger.info(`[FCM_SIMULATED] Push Notification to ${target}: [${req.notification.title}]`);
 
     return {
       success: true,

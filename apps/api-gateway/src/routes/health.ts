@@ -4,6 +4,8 @@ import { distributedCache } from '../services/cache/DistributedCacheService.js';
 import { horizontalSocketGateway } from '../services/realtime/HorizontalSocketGateway.js';
 import { circuitBreakerRegistry } from '../services/reliability/CircuitBreakerService.js';
 import { authenticate, requireRoles } from '../plugins/auth-guard.js';
+import { metricsRegistry } from '../observability/telemetry.js';
+import crypto from 'node:crypto';
 
 export const healthRoutes: FastifyPluginAsync = async (app: FastifyInstance): Promise<void> => {
   // Liveness Probe (process is alive & event loop responsive)
@@ -160,5 +162,26 @@ export const healthRoutes: FastifyPluginAsync = async (app: FastifyInstance): Pr
       uptimeSeconds: process.uptime(),
       timestamp: new Date().toISOString()
     });
+  });
+
+  // Internal Prometheus Metrics Scrape Endpoint (METRICS_TOKEN Bearer or Admin-Only in Production)
+  app.get('/metrics', async (req: any, reply: any) => {
+    const configuredToken = process.env['METRICS_TOKEN']?.trim();
+    const authHeader = String(req.headers['authorization'] || '');
+    if (configuredToken) {
+      const expected = Buffer.from(`Bearer ${configuredToken}`);
+      const provided = Buffer.from(authHeader);
+      if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+        return reply.status(401).send({ error: 'UNAUTHORIZED_METRICS_SCRAPE' });
+      }
+    } else if (process.env['NODE_ENV'] === 'production') {
+      await authenticate(req, reply);
+      if (reply.sent) return reply;
+      await requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN')(req, reply);
+      if (reply.sent) return reply;
+    }
+
+    const metrics = await metricsRegistry.metrics();
+    return reply.header('Content-Type', metricsRegistry.contentType).status(200).send(metrics);
   });
 };

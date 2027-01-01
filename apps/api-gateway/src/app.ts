@@ -20,6 +20,12 @@ import { authGuardPlugin, authenticate } from './plugins/auth-guard.js';
 import { requireActiveCommercialAccess } from './plugins/commercial-guard.js';
 import { saveIdempotentResponse, failIdempotentRequest, type InFlightIdempotencyContext } from './plugins/idempotency.js';
 import { healthRoutes } from './routes/health.js';
+import {
+  httpRequestsTotal,
+  httpRequestDurationSeconds,
+  authRlsFailuresTotal,
+  captureSafeException
+} from './observability/telemetry.js';
 import { executiveRoutes } from './routes/company/executive.routes.js';
 import { partnerRoutes } from './routes/company/partner.routes.js';
 import { productRoutes } from './routes/company/product.routes.js';
@@ -406,10 +412,32 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   // Idempotency onError Hook: Cleans up in-flight lease if request crashes with unhandled error
-  app.addHook('onError', async (request, _reply, _error) => {
+  app.addHook('onError', async (request, reply, error) => {
     const ctx = (request as any).idempotencyContext as InFlightIdempotencyContext | undefined;
     if (ctx) {
       await failIdempotentRequest(ctx.tenantId, ctx.key);
+    }
+    if ((reply.statusCode || 500) >= 500) {
+      captureSafeException(error, { method: request.method, route: request.routeOptions?.url || request.url });
+    }
+  });
+
+  // Prometheus HTTP Latency / Error / Auth-RLS Metrics Hooks (Zero-PHI Labels)
+  app.addHook('onRequest', async (request) => {
+    (request as any)._obsStartNs = process.hrtime.bigint();
+  });
+
+  app.addHook('onResponse', async (request, reply) => {
+    const startNs = (request as any)._obsStartNs as bigint | undefined;
+    const route = request.routeOptions?.url || 'unmatched';
+    const statusCode = String(reply.statusCode || 200);
+    httpRequestsTotal.inc({ method: request.method, route, status_code: statusCode });
+    if (startNs) {
+      const elapsedSec = Number(process.hrtime.bigint() - startNs) / 1e9;
+      httpRequestDurationSeconds.observe({ method: request.method, route, status_code: statusCode }, elapsedSec);
+    }
+    if (reply.statusCode === 401 || reply.statusCode === 403) {
+      authRlsFailuresTotal.inc({ type: `http_${reply.statusCode}` });
     }
   });
 

@@ -46,7 +46,7 @@ export interface SendGmailRequest {
 export interface GmailDeliveryResult {
   success: boolean;
   messageId: string;
-  dispatchMode: 'GMAIL_SMTP' | 'LOCAL_SIMULATION';
+  dispatchMode: 'GMAIL_SMTP' | 'NOT_CONFIGURED' | 'DELIVERY_FAILED' | 'LOCAL_SIMULATION';
   recipient: string;
   subject: string;
   previewPath?: string | undefined;
@@ -200,7 +200,24 @@ export class GmailMailerService {
       }
     }
 
-    // 2. Local Simulation Mode (Writes HTML file to data/mail-inbox)
+    // Fail closed in production or when explicit dev simulation is disabled
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!allowSim) {
+      const configured = Boolean(this.transporter);
+      return {
+        success: false,
+        messageId: '',
+        dispatchMode: configured ? 'DELIVERY_FAILED' : 'NOT_CONFIGURED',
+        recipient: req.to,
+        subject: req.subject,
+        error: configured
+          ? 'SMTP mail dispatch failed on upstream mail server.'
+          : 'Gmail / SMTP credentials are not configured.',
+        timestamp: new Date().toISOString()
+      };
+    }
+
+    // Explicit dev-only local preview file (never in production)
     this.ensureMailboxDirectory();
     const sanitizedTo = req.to.replace(/[^a-zA-Z0-9]/g, '_');
     const fileName = `gmail-${req.category || 'GEN'}-${sanitizedTo}-${Date.now()}.html`;
@@ -208,12 +225,12 @@ export class GmailMailerService {
 
     try {
       fs.writeFileSync(filePath, req.html, 'utf8');
-      logger.info(`[GMAIL_SIMULATED] Email to ${req.to} saved locally: ${filePath}`);
+      logger.info(`[GMAIL_SIMULATED] Email preview saved locally: ${filePath}`);
     } catch (saveErr: any) {
       logger.warn('[GMAIL] Failed to write preview file: ' + saveErr?.message);
     }
 
-    const messageId = `sim_gmail_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const messageId = `sim_gmail_${Date.now().toString(36)}`;
     return {
       success: true,
       messageId,

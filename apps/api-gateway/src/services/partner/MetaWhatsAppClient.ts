@@ -6,13 +6,13 @@ const logger = createLogger('meta-whatsapp-client');
 export interface MetaWhatsAppDeliveryResult {
   success: boolean;
   messageId?: string | undefined;
-  mode: 'LIVE_META_CLOUD_API_V18' | 'LOCAL_SANDBOX_SIMULATOR';
+  mode: 'LIVE_META_CLOUD_API_V18' | 'NOT_CONFIGURED' | 'DELIVERY_FAILED' | 'LOCAL_SANDBOX_SIMULATOR';
   error?: string | undefined;
 }
 
 export interface MetaWhatsAppGatewayStatus {
   configured: boolean;
-  mode: 'LIVE_META_CLOUD_API_V18' | 'LOCAL_SANDBOX_SIMULATOR';
+  mode: 'LIVE_META_CLOUD_API_V18' | 'NOT_CONFIGURED' | 'LOCAL_SANDBOX_SIMULATOR';
   apiUrl: string;
   phoneNumberId: string;
   businessAccountId?: string | undefined;
@@ -47,10 +47,17 @@ export class MetaWhatsAppClient {
 
   private async postToGraphApi(endpoint: string, payload: Record<string, unknown>): Promise<MetaWhatsAppDeliveryResult> {
     if (!this.isConfigured()) {
+      if (process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true') {
+        return {
+          success: true,
+          messageId: `wamid.dev.${Date.now().toString(36)}`,
+          mode: 'LOCAL_SANDBOX_SIMULATOR'
+        };
+      }
       return {
-        success: true,
-        messageId: `wamid.HBgL${Date.now().toString(36)}SIMULATED`,
-        mode: 'LOCAL_SANDBOX_SIMULATOR'
+        success: false,
+        mode: 'NOT_CONFIGURED',
+        error: 'Meta WhatsApp Cloud API credentials (META_WA_ACCESS_TOKEN, META_WA_PHONE_NUMBER_ID) are not configured.'
       };
     }
 
@@ -165,9 +172,10 @@ export class MetaWhatsAppClient {
 
   public getGatewayStatus(): MetaWhatsAppGatewayStatus {
     const configured = this.isConfigured();
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
     return {
       configured,
-      mode: configured ? 'LIVE_META_CLOUD_API_V18' : 'LOCAL_SANDBOX_SIMULATOR',
+      mode: configured ? 'LIVE_META_CLOUD_API_V18' : allowSim ? 'LOCAL_SANDBOX_SIMULATOR' : 'NOT_CONFIGURED',
       apiUrl: this.apiUrl,
       phoneNumberId: this.phoneNumberId || 'NOT_CONFIGURED',
       businessAccountId: this.businessAccountId,

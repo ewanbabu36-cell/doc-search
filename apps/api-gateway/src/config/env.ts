@@ -41,8 +41,36 @@ const EnvSchema = z.object({
   ABDM_BASE_URL: z.string().url().optional(),
   ABDM_CLIENT_ID: z.string().optional(),
   ABDM_CLIENT_SECRET: z.string().optional(),
+  ABDM_CM_ID: z.string().optional(),
   ABDM_HIP_ID: z.string().default('IN0710002981'),
   ABDM_HIU_ID: z.string().default('HIU-001'),
+
+  // External Regulated AI / Clinical / Gov Gateway Adapters (Fail-Closed When Unset)
+  RADIOLOGY_AI_ENDPOINT: z.string().url().optional(),
+  RADIOLOGY_AI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_SCRIBE_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_ESCALATION_MODEL: z.string().default('gemini-2.5-pro'),
+  OCR_VISION_PROVIDER: z.enum(['NONE', 'GEMINI_VISION']).default('NONE'),
+  ALLOW_OFFLINE_RULE_PARSER: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
+  ALLOW_DEV_SIMULATION: z.preprocess((val) => val === 'true' || val === true, z.boolean()).default(false),
+
+  // PM-JAY TMS & GST IRP Live Gateway Configuration
+  PMJAY_TMS_BASE_URL: z.string().url().optional(),
+  PMJAY_TMS_API_KEY: z.string().optional(),
+  GST_IRP_BASE_URL: z.string().url().optional(),
+  GST_IRP_AUTH_TOKEN: z.string().optional(),
+
+  // Observability (Zero-PHI; Optional in Local Dev)
+  SENTRY_DSN: z.string().optional(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+  METRICS_TOKEN: z.string().optional(),
+
+  // WebRTC ICE / TURN Relay Configuration
+  STUN_SERVER_URLS: z.string().optional(),
+  TURN_SERVER_URL: z.string().optional(),
+  TURN_USERNAME: z.string().optional(),
+  TURN_CREDENTIAL: z.string().optional(),
 
   // Meta WhatsApp Cloud API (v18.0) Configuration
   META_WA_API_URL: z.string().url().default('https://graph.facebook.com/v18.0'),
@@ -52,8 +80,8 @@ const EnvSchema = z.object({
   META_WA_WEBHOOK_VERIFY_TOKEN: z.string().default('docsearch_wa_webhook_verify_token_prod'),
 
   // IRDAI HCX (National Health Claims Exchange) Gateway Configuration
-  HCX_BASE_URL: z.string().url().default('https://hcx-mock-service.swasth.app/v0.7'),
-  HCX_PARTICIPANT_CODE: z.string().default('HOSP_DOCSEARCH_01'),
+  HCX_BASE_URL: z.string().url().optional(),
+  HCX_PARTICIPANT_CODE: z.string().optional(),
   HCX_AUTH_TOKEN: z.string().optional(),
 
   // Dynamic UPI & Soundbox Gateway Configuration
@@ -335,10 +363,10 @@ export function getExternalReadinessReport() {
       requiredVars: ['META_WA_ACCESS_TOKEN', 'META_WA_PHONE_NUMBER_ID']
     },
     hcx: {
-      status: hcxConfigured ? 'CONFIGURED' : 'SANDBOX_SIMULATION_ACTIVE',
+      status: hcxConfigured ? 'CONFIGURED' : 'BLOCKED_MISSING_CREDENTIALS',
       configured: hcxConfigured,
-      baseUrl: env.HCX_BASE_URL,
-      participantCode: env.HCX_PARTICIPANT_CODE,
+      baseUrl: env.HCX_BASE_URL || null,
+      participantCode: env.HCX_PARTICIPANT_CODE || null,
       hasAuthToken: hcxConfigured
     },
     upi: {

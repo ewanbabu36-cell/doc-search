@@ -53,10 +53,57 @@ function recordPacsAuditEvent(action, details = {}, req = null) {
   }
 }
 
-// In-Memory PACS Study Registry
+// PACS Study Registry (PostgreSQL 18 + S3 adapter in prod; local JSON fallback only in dev)
+const PACS_STORE_MODE = process.env.PACS_STORE_MODE || (process.env.NODE_ENV === 'production' ? 'postgres' : 'file');
+const PACS_TENANT_ID = process.env.PACS_TENANT_ID || '';
+let pacsPgPool = null;
 let pacsStudies = [];
 
+async function getPacsPgPool() {
+  if (pacsPgPool) return pacsPgPool;
+  if (!process.env.DATABASE_URL) return null;
+  const { default: pg } = await import('pg');
+  pacsPgPool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
+  return pacsPgPool;
+}
+
+async function persistStudyToPostgres(study) {
+  if (PACS_STORE_MODE !== 'postgres' || !PACS_TENANT_ID) return;
+  const pool = await getPacsPgPool();
+  if (!pool) return;
+  await pool.query(
+    `INSERT INTO clinical.pacs_studies
+       (tenant_id, study_instance_uid, patient_id, patient_name, modality, study_date, accession_number, study_description, storage_uri, metadata_json, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW())
+     ON CONFLICT (tenant_id, study_instance_uid)
+     DO UPDATE SET metadata_json = EXCLUDED.metadata_json, storage_uri = EXCLUDED.storage_uri, updated_at = NOW()`,
+    [
+      PACS_TENANT_ID,
+      study.studyInstanceUid,
+      study.patientMrn || null,
+      study.patientName || null,
+      study.modality || null,
+      study.studyDate || null,
+      study.accessionNumber || null,
+      study.studyDescription || null,
+      process.env.S3_BUCKET_NAME ? `s3://${process.env.S3_BUCKET_NAME}/pacs/${study.studyInstanceUid}` : STORAGE_DIR,
+      JSON.stringify(study)
+    ]
+  );
+}
+
 function loadPacsIndex() {
+  if (PACS_STORE_MODE === 'postgres') {
+    getPacsPgPool()
+      .then(async (pool) => {
+        if (!pool || !PACS_TENANT_ID) return;
+        const r = await pool.query('SELECT metadata_json FROM clinical.pacs_studies WHERE tenant_id = $1 ORDER BY updated_at DESC LIMIT 500', [PACS_TENANT_ID]);
+        pacsStudies = r.rows.map((x) => x.metadata_json).filter(Boolean);
+        console.log(`[PACS] Hydrated ${pacsStudies.length} study record(s) from PostgreSQL clinical.pacs_studies.`);
+      })
+      .catch((e) => console.error('[PACS] PostgreSQL index hydration failed:', e.message));
+    return;
+  }
   if (fs.existsSync(INDEX_FILE)) {
     try {
       const data = JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8'));
@@ -73,6 +120,12 @@ function loadPacsIndex() {
 }
 
 function savePacsIndex() {
+  if (PACS_STORE_MODE === 'postgres') {
+    for (const s of pacsStudies.slice(0, 25)) {
+      persistStudyToPostgres(s).catch((e) => console.error('[PACS] Failed to persist study to PG:', e.message));
+    }
+    return;
+  }
   try {
     fs.writeFileSync(INDEX_FILE, JSON.stringify(pacsStudies, null, 2), 'utf8');
   } catch (e) {

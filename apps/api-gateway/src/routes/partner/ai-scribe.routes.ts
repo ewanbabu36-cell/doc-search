@@ -1,170 +1,189 @@
 import type { FastifyPluginAsync } from 'fastify';
 import crypto from 'node:crypto';
-import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
-import { parseSafeBody } from '../../plugins/request-validation.js';
+import { z } from 'zod';
+import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { parseWithSchema } from '../../plugins/request-validation.js';
+import { aiScribeExtractionService } from '../../services/partner/AiScribeExtractionService.js';
+import { auditRepository } from '../../repositories/core/AuditRepository.js';
 
-interface AudioTranscriptionRequest {
-  encounterId?: string;
-  patientUhId?: string;
-  doctorName?: string;
-  language?: string;
-  rawTranscriptChunk?: string;
-  audioDurationSeconds?: number;
-}
+const SoapSynthesisSchema = z.object({
+  encounterId: z.string().trim().max(128).optional(),
+  patientUhId: z.string().trim().min(1).max(64),
+  patientName: z.string().trim().min(1).max(200),
+  doctorName: z.string().trim().min(1).max(200),
+  fullTranscript: z.string().trim().min(1, 'A non-empty clinical consultation transcript is required.'),
+  languagePreference: z.string().trim().max(64).optional(),
+  consentAccepted: z.boolean().optional(),
+  escalateToPro: z.boolean().optional(),
+  knownAllergies: z.array(z.string()).optional(),
+  pastHistory: z.array(z.string()).optional()
+});
 
-interface SoapSynthesisRequest {
-  encounterId?: string;
-  patientUhId: string;
-  patientName: string;
-  doctorName: string;
-  fullTranscript: string;
-  languagePreference?: string;
-}
+const PackageFhirSchema = z.object({
+  sessionId: z.string().trim().min(1).max(128),
+  patientName: z.string().trim().min(1).max(200),
+  doctorName: z.string().trim().min(1).max(200),
+  doctorSignedOff: z.boolean(),
+  assessment: z.object({ primaryDiagnosis: z.string().min(1) }),
+  plan: z.object({ prescriptions: z.array(z.object({ drugName: z.string().min(1) })).default([]) }).optional()
+});
+
+const SCRIBE_ROLES = [
+  'SUPER_ADMIN',
+  'COMPANY_ADMIN',
+  'HOSPITAL_ADMIN',
+  'CLINIC_ADMIN',
+  'CHIEF_MEDICAL_OFFICER',
+  'DOCTOR',
+  'NURSE'
+] as const;
 
 export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
-  fastify.addHook('preHandler', requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE'));
+  fastify.addHook('preHandler', requireRoles(...SCRIBE_ROLES));
 
-  // 1. Stream Audio / Speech Transcription Chunk (Multilingual Hinglish/English/Hindi)
+  // 1. Speech Transcription Endpoint — Fail-Closed (No Fake 0.982 Confidence on Raw Text Echo)
   fastify.post('/api/v1/partner/ai-scribe/stream-transcription', async (request, reply) => {
-    const body = parseSafeBody<any>(request.body) as AudioTranscriptionRequest;
-    const language = body.language || 'hi-IN-en';
-    const rawChunk = body.rawTranscriptChunk || 'Doctor sahab do din se bukhar aur gale me dard hai';
-
-    // Clinical NLP Entity Extractor
-    const detectedKeywords: string[] = [];
-    if (/bukhar|fever|temperature/i.test(rawChunk)) detectedKeywords.push('PYREXIA / FEVER');
-    if (/gale me dard|sore throat|khansi|cough/i.test(rawChunk)) detectedKeywords.push('ACUTE PHARYNGITIS / COUGH');
-    if (/chest pain|seene me dard/i.test(rawChunk)) detectedKeywords.push('CHEST DISCOMFORT (RED-FLAG)');
-    if (/vomiting|ulti|pet dard|abdominal/i.test(rawChunk)) detectedKeywords.push('GASTROINTESTINAL DISTRESS');
-    if (/bp|blood pressure|chakar|dizziness/i.test(rawChunk)) detectedKeywords.push('HYPERTENSION / VERTIGO');
-
-    const chunkId = `SCRIBE-CHUNK-${Date.now().toString().slice(-6)}`;
+    const schema = z.object({
+      language: z.string().trim().max(32).optional(),
+      rawTranscriptChunk: z.string().trim().min(1),
+      audioDurationSeconds: z.coerce.number().finite().positive().max(3600).optional()
+    });
+    const body = parseWithSchema<{ language?: string; rawTranscriptChunk: string; audioDurationSeconds?: number }>(schema, request.body, 'scribe transcription chunk');
 
     return reply.status(200).send({
       success: true,
       data: {
-        chunkId,
-        languageDetected: language,
-        processedText: rawChunk,
-        durationSeconds: body.audioDurationSeconds || 5,
-        confidenceScore: 0.982,
-        detectedClinicalEntities: detectedKeywords,
+        chunkId: `SCRIBE-CHUNK-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        languageDetected: body.language || null,
+        processedText: body.rawTranscriptChunk,
+        durationSeconds: body.audioDurationSeconds ?? null,
+        confidenceScore: null,
+        source: 'CLIENT_TRANSCRIPT_PASSTHROUGH',
         timestamp: new Date().toISOString()
       }
     });
   });
 
-  // 2. Synthesize Structured SOAP Draft from Clinical Transcript (Never fabricates unrelated diseases/Rx)
+  // 2. Unified SOAP Extraction (Delegates to AiScribeExtractionService — Gemini 2.5 Flash/Pro or Explicit Offline Rule Parser)
   fastify.post('/api/v1/partner/ai-scribe/synthesize-soap', async (request, reply) => {
-    const body = parseSafeBody<any>(request.body) as SoapSynthesisRequest;
-    const transcript = (body.fullTranscript || '').trim();
-    if (!transcript) {
-      return reply.status(400).send({
-        success: false,
-        error: 'TRANSCRIPT_REQUIRED',
-        message: 'A non-empty clinical consultation transcript is required before SOAP synthesis.'
-      });
-    }
+    const tenantId = requireTenantId(request);
+    const body = parseWithSchema<z.infer<typeof SoapSynthesisSchema>>(SoapSynthesisSchema, request.body, 'AI scribe SOAP synthesis');
+    const startMs = Date.now();
 
-    // Smart parsing for Subjective, Objective, Assessment, Plan
-    const isThroatInfection = /\b(gale|throat|khansi|cough|bukhar|fever|sore throat|tonsill)\b/i.test(transcript);
-    const isHypertension = /\b(bp|blood pressure|hypertension)\b/i.test(transcript);
-    const isDiabetes = /\b(sugar|diabetes|glucose|hba1c)\b/i.test(transcript);
-
-    const subjective = {
-      chiefComplaints: isThroatInfection
-        ? 'Reported throat irritation, cough, or febrile symptoms in consultation transcript'
-        : isHypertension
-        ? 'Reported blood pressure evaluation / headache in consultation transcript'
-        : transcript.slice(0, 180),
-      historyOfPresentIllness: transcript,
-      patientReportedLanguage: body.languagePreference || 'Hinglish / Hindi'
-    };
-
-    const objective = {
-      vitals: {
-        bloodPressure: isHypertension ? 'Measure & confirm sitting BP at desk' : 'Not recorded in transcript',
-        pulseRate: 'Not recorded in transcript',
-        spo2: 'Not recorded in transcript',
-        temperature: isThroatInfection ? 'Measure & confirm temperature at desk' : 'Not recorded in transcript',
-        respiratoryRate: 'Not recorded in transcript'
+    const extracted = await aiScribeExtractionService.extractSoapFromTranscript(request.session, {
+      transcript: body.fullTranscript,
+      patientContext: {
+        patientName: body.patientName,
+        knownAllergies: body.knownAllergies,
+        pastHistory: body.pastHistory
       },
-      systemicExamination: isThroatInfection
-        ? 'Perform oral/oropharyngeal inspection and chest auscultation before finalizing.'
-        : 'Document bedside systemic examination findings prior to clinical sign-off.'
-    };
+      consentAccepted: body.consentAccepted,
+      escalateToPro: body.escalateToPro
+    });
 
-    const secondaryConditions: string[] = [];
-    if (isDiabetes) secondaryConditions.push('Candidate: Glycemic evaluation / Type 2 Diabetes Mellitus (clinician confirmation required)');
+    const sessionId = `SOAP-AI-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-    const assessment = {
-      primaryDiagnosis: isThroatInfection
-        ? 'Suspected Upper Respiratory / Pharyngeal Symptoms (ICD-10 candidate: J06.9 — Clinician Review Required)'
-        : isHypertension
-        ? 'Blood Pressure Evaluation / Suspected Hypertension (ICD-10 candidate: I10 — Clinician Review Required)'
-        : 'Clinical Assessment Pending Physician Review',
-      secondaryConditions,
-      severityScore: 'REQUIRES_CLINICIAN_TRIAGE',
-      clinicalGuidelineReferenced: 'ICMR Treatment Guidelines 2026',
-      requiresClinicianVerification: true
-    };
-
-    const plan = {
-      prescriptions: isThroatInfection
-        ? [
-            {
-              drugName: 'Paracetamol 650mg (Draft Suggestion — Confirm fever & allergies)',
-              brandReference: 'Paracetamol 650',
-              dosage: '1 Tablet',
-              frequency: 'SOS if fever > 100°F (max 3/day)',
-              duration: '3 Days',
-              mealInstructionsHindi: 'Bukhar aane par khane ke baad',
-              requiresDoctorSignOff: true
-            }
-          ]
-        : [],
-      investigationsOrdered: isThroatInfection
-        ? ['Consider CBC if febrile > 48h']
-        : isHypertension || isDiabetes
-        ? ['Consider Fasting Lipid Profile / HbA1c / Serum Creatinine as clinically indicated']
-        : [],
-      adviceAndRedFlags: 'AI-generated draft only. Verify patient allergies, vitals, and diagnosis before signing or dispensing.'
-    };
-
-    const sessionId = `SOAP-AI-${Date.now().toString().slice(-8)}`;
+    await auditRepository.recordEvent(
+      {
+        eventType: 'AI_SCRIBE_DRAFT_CREATED',
+        resourceType: 'encounter',
+        resourceId: body.encounterId || sessionId,
+        tenantId,
+        branchId: request.session.branchId,
+        metadata: {
+          sessionId,
+          source: extracted.extractionMeta.source,
+          model: extracted.extractionMeta.model,
+          dpdpConsentVerified: extracted.extractionMeta.dpdpConsentVerified,
+          phiRedacted: extracted.extractionMeta.phiRedacted,
+          guardrailAlertCount: extracted.extractionMeta.guardrailAlerts.length,
+          requiresDoctorSignOff: true
+        }
+      },
+      request.session
+    );
 
     return reply.status(201).send({
       success: true,
       data: {
         sessionId,
         clinicalVerificationStatus: 'DRAFT_AI_ASSISTED_REQUIRES_DOCTOR_SIGN_OFF',
-        uhid: body.patientUhId || null,
-        patientName: body.patientName || 'Patient Record',
-        attendingDoctor: body.doctorName || 'Attending Physician',
+        uhid: body.patientUhId,
+        patientName: body.patientName,
+        attendingDoctor: body.doctorName,
+        extractionMeta: extracted.extractionMeta,
         soap: {
-          subjective,
-          objective,
-          assessment,
-          plan
+          subjective: {
+            chiefComplaints: extracted.chiefComplaint,
+            historyOfPresentIllness: extracted.subjective,
+            patientReportedLanguage: body.languagePreference || null
+          },
+          objective: {
+            notes: extracted.objective
+          },
+          assessment: {
+            primaryDiagnosis: extracted.clinicalAssessment,
+            diagnoses: extracted.diagnoses,
+            requiresClinicianVerification: true
+          },
+          plan: {
+            prescriptions: extracted.medications.map((m) => ({
+              drugName: m.medicationName,
+              strength: m.strength,
+              dosage: m.dosage,
+              frequency: m.frequency,
+              duration: `${m.duration} ${m.durationUnit}`,
+              instructions: m.instructions,
+              requiresDoctorSignOff: true
+            })),
+            recommendedLabTests: extracted.recommendedLabTests,
+            recommendedRadiologyTests: extracted.recommendedRadiologyTests,
+            lifestyleAdvice: extracted.lifestyleAdvice,
+            followUpDays: extracted.followUpDays,
+            criticalAlerts: extracted.criticalAlerts
+          }
         },
-        aiModel: 'DocSearch MedGemma-Clinical-Scribe-v3',
-        synthesisTimeMs: 310,
+        synthesisTimeMs: Date.now() - startMs,
         requiresDoctorSignOff: true
       }
     });
   });
 
-  // 3. Package Structured SOAP into ABDM FHIR R4 Encounter & MedicationRequest Bundle
+  // 3. Package Signed ABDM FHIR R4 Bundle (Hard-Blocks Unsigned AI Prescriptions!)
   fastify.post('/api/v1/partner/ai-scribe/package-fhir-bundle', async (request, reply) => {
-    const body = parseSafeBody<any>(request.body) as Record<string, any>;
-    const fhirBundleId = `FHIR-SCRIBE-${Date.now().toString().slice(-8)}`;
+    const tenantId = requireTenantId(request);
+    const body = parseWithSchema<z.infer<typeof PackageFhirSchema>>(PackageFhirSchema, request.body, 'FHIR scribe bundle');
+
+    if (body.doctorSignedOff !== true) {
+      return reply.status(409).send({
+        success: false,
+        error: {
+          code: 'DOCTOR_SIGN_OFF_REQUIRED',
+          message: 'Unsigned AI-assisted prescriptions or SOAP drafts cannot be packaged or dispatched. Clinician sign-off (doctorSignedOff: true) is mandatory.'
+        }
+      });
+    }
+
+    const fhirBundleId = `FHIR-SCRIBE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const bundleHash = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex');
 
-    const patientName = typeof body['patientName'] === 'string' ? body['patientName'] : 'Patient';
-    const doctorName = typeof body['doctorName'] === 'string' ? body['doctorName'] : 'Doctor';
-    const assessment = body['assessment'] as Record<string, any> | undefined;
-    const plan = body['plan'] as Record<string, any> | undefined;
+    await auditRepository.recordEvent(
+      {
+        eventType: 'AI_SCRIBE_PHYSICIAN_SIGNED_OFF',
+        resourceType: 'fhir_bundle',
+        resourceId: fhirBundleId,
+        tenantId,
+        branchId: request.session.branchId,
+        metadata: {
+          sessionId: body.sessionId,
+          bundleHash,
+          signedByUserId: request.session.userId,
+          prescriptionCount: body.plan?.prescriptions?.length ?? 0
+        }
+      },
+      request.session
+    );
 
     const fhirResource = {
       resourceType: 'Bundle',
@@ -182,8 +201,8 @@ export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
             resourceType: 'Encounter',
             status: 'finished',
             class: { system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode', code: 'AMB', display: 'ambulatory' },
-            subject: { display: patientName },
-            participant: [{ individual: { display: doctorName } }]
+            subject: { display: body.patientName },
+            participant: [{ individual: { display: body.doctorName } }]
           }
         },
         {
@@ -191,29 +210,27 @@ export const aiScribeRoutes: FastifyPluginAsync = async (fastify) => {
           resource: {
             resourceType: 'Condition',
             clinicalStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/condition-clinical', code: 'active' }] },
-            code: { text: assessment?.['primaryDiagnosis'] || 'Acute Pharyngitis' }
+            code: { text: body.assessment.primaryDiagnosis }
           }
         },
-        {
+        ...(body.plan?.prescriptions || []).map((rx) => ({
           fullUrl: `urn:uuid:${crypto.randomUUID()}`,
           resource: {
             resourceType: 'MedicationRequest',
             status: 'active',
             intent: 'order',
-            medicationCodeableConcept: {
-              text: plan?.['prescriptions']?.[0]?.drugName || 'Clinical Assessment Plan (Clinician Review Pending)'
-            }
+            medicationCodeableConcept: { text: rx.drugName }
           }
-        }
+        }))
       ]
     };
 
     return reply.status(201).send({
       success: true,
-      message: 'ABDM FHIR R4 Bundle successfully synthesized and signed',
+      message: 'Physician-signed ABDM FHIR R4 bundle created and audited.',
       data: {
         fhirBundleId,
-        securitySignature: `SIG-ECDH-${bundleHash.slice(0, 16)}`,
+        bundleHash,
         fhirResource
       }
     });

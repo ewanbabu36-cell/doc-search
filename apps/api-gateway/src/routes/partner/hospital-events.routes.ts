@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { createLogger, AppError, ErrorCode } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { parseSafeBody } from '../../plugins/request-validation.js';
+import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
 
 const logger = createLogger('hospital-events-hub');
 
@@ -18,19 +20,19 @@ export interface HospitalEventPayload {
 
 interface SseClient {
   id: string;
-  tenantId?: string | undefined;
+  tenantId: string;
   reply: FastifyReply;
   connectedAt: Date;
 }
 
-// Active connected SSE clients
+// Per-node SSE socket handles (socket streams cannot serialize to DB; cross-replica fanout runs via Redis Pub/Sub).
 const activeClients = new Map<string, SseClient>();
+const subscribedTenants = new Map<string, () => void>();
 
-// Helper to broadcast event to all matching connected clients
-export function broadcastHospitalEvent(event: HospitalEventPayload): number {
+function deliverToLocalClients(event: HospitalEventPayload): number {
   const payloadStr = JSON.stringify({
     ...event,
-    id: event.id || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: event.id || `evt-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
     timestamp: event.timestamp || new Date().toISOString()
   });
 
@@ -40,11 +42,9 @@ export function broadcastHospitalEvent(event: HospitalEventPayload): number {
   let sentCount = 0;
   for (const [clientId, client] of activeClients.entries()) {
     try {
-      // If tenantId is specified on client and event, isolate tenant
-      if (client.tenantId && event.tenantId && client.tenantId !== event.tenantId) {
+      if (event.tenantId && client.tenantId !== event.tenantId) {
         continue;
       }
-      // If event originated from same client, don't echo back
       if (event.senderId && event.senderId === clientId) {
         continue;
       }
@@ -56,21 +56,53 @@ export function broadcastHospitalEvent(event: HospitalEventPayload): number {
       activeClients.delete(clientId);
     }
   }
-
   return sentCount;
 }
 
+function ensureTenantSubscription(tenantId: string): void {
+  if (subscribedTenants.has(tenantId)) return;
+  const unsubscribe = horizontalSocketGateway.subscribe<HospitalEventPayload>(tenantId, 'HOSPITAL_SSE_EVENT', (clusterEvent) => {
+    if (clusterEvent.payload && clusterEvent.originWorkerPid !== process.pid) {
+      deliverToLocalClients(clusterEvent.payload);
+    }
+  });
+  subscribedTenants.set(tenantId, unsubscribe);
+}
+
+function maybeReleaseTenantSubscription(tenantId: string): void {
+  const stillHasClients = Array.from(activeClients.values()).some((c) => c.tenantId === tenantId);
+  if (!stillHasClients) {
+    const unsub = subscribedTenants.get(tenantId);
+    if (unsub) {
+      unsub();
+      subscribedTenants.delete(tenantId);
+    }
+  }
+}
+
+export function broadcastHospitalEvent(event: HospitalEventPayload): number {
+  const normalized: HospitalEventPayload = {
+    ...event,
+    id: event.id || `evt-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
+    timestamp: event.timestamp || new Date().toISOString()
+  };
+
+  const localCount = deliverToLocalClients(normalized);
+  if (normalized.tenantId) {
+    void horizontalSocketGateway.broadcast(normalized.tenantId, 'HOSPITAL_SSE_EVENT', normalized);
+  }
+  return localCount;
+}
+
 export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
-  // 1. SSE Stream: Real-Time Broadcast to Clinic Workstations & Displays
+  // 1. SSE Stream: Real-Time Broadcast to Clinic Workstations & Displays (Strict Origin / Tenant Isolation)
   app.get('/api/v1/partner/events/stream', { preHandler: [authenticate] }, async (request: FastifyRequest, reply: FastifyReply) => {
     const session = request.session;
     const query = (request.query as { tenantId?: string; clientId?: string }) || {};
-    const clientId = query.clientId || `client-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    
-    // Multi-tenant isolation: SuperAdmin may monitor specific or all tenants;
-    // other users are strictly restricted to their session tenantId.
+    const clientId = query.clientId || `client-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+
     const isSuperAdmin = session?.roles?.some((r: string) => r === 'SUPER_ADMIN' || r === 'FOUNDER');
-    let effectiveTenantId = session?.tenantId || 'GLOBAL';
+    let effectiveTenantId = session?.tenantId || '';
     if (query.tenantId && isSuperAdmin) {
       effectiveTenantId = query.tenantId;
     } else if (query.tenantId && query.tenantId !== session?.tenantId) {
@@ -80,16 +112,29 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
         statusCode: 403
       });
     }
+    if (!effectiveTenantId) {
+      throw new AppError({
+        message: 'Tenant context required for event stream subscription',
+        code: ErrorCode.UNAUTHORIZED,
+        statusCode: 401
+      });
+    }
 
-    // Set SSE headers
-    reply.raw.writeHead(200, {
+    // Do NOT emit wildcard Access-Control-Allow-Origin on authenticated SSE streams.
+    const origin = request.headers.origin;
+    const headers: Record<string, string> = {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': '*'
-    });
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no'
+    };
+    if (origin) {
+      headers['Access-Control-Allow-Origin'] = origin;
+      headers['Access-Control-Allow-Credentials'] = 'true';
+      headers['Vary'] = 'Origin';
+    }
 
+    reply.raw.writeHead(200, headers);
     if (reply.raw.flushHeaders) {
       reply.raw.flushHeaders();
     }
@@ -102,50 +147,36 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
     };
 
     activeClients.set(clientId, client);
+    ensureTenantSubscription(effectiveTenantId);
 
-    logger.info(`Workstation ${clientId} connected to Hospital Events SSE Stream (active: ${activeClients.size})`);
-
-    // Send initial handshake
     const handshake = JSON.stringify({
       status: 'CONNECTED',
       clientId,
       tenantId: effectiveTenantId,
-      timestamp: new Date().toISOString(),
-      activeSubscribers: activeClients.size
+      timestamp: new Date().toISOString()
     });
     reply.raw.write(`event: connected\ndata: ${handshake}\n\n`);
 
-    // Keepalive ping every 15 seconds
     const pingInterval = setInterval(() => {
       try {
         reply.raw.write(`: keepalive ${Date.now()}\n\n`);
       } catch {
         clearInterval(pingInterval);
         activeClients.delete(clientId);
+        maybeReleaseTenantSubscription(effectiveTenantId);
       }
     }, 15000);
 
-    // Clean up when client disconnects
     request.raw.on('close', () => {
       clearInterval(pingInterval);
       activeClients.delete(clientId);
-      logger.info(`Workstation ${clientId} disconnected from Hospital Events SSE Stream (remaining: ${activeClients.size})`);
+      maybeReleaseTenantSubscription(effectiveTenantId);
     });
 
-    // Prevent Fastify from automatically closing the response
     return new Promise(() => {});
   });
 
-  // 2. Publish Event Endpoint (Dispatches to active workstations & displays within tenant scope)
-  app.post(
-    '/api/v1/partner/events/publish',
-    {
-      preHandler: [
-        authenticate,
-        requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE', 'LAB_TECHNICIAN', 'PHARMACIST', 'RECEPTIONIST')
-      ]
-    },
-    async (request, reply) => {
+  const publishHandler = async (request: FastifyRequest, reply: FastifyReply) => {
     const session = request.session;
     const body = (parseSafeBody<any>(request.body) as HospitalEventPayload) || {};
     if (!body.type || !body.sourceModule) {
@@ -166,7 +197,7 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
-    const eventId = body.id || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const eventId = body.id || `evt-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const eventPayload: HospitalEventPayload = {
       id: eventId,
       type: body.type,
@@ -186,69 +217,38 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
       broadcastCount,
       timestamp: eventPayload.timestamp
     });
-  });
+  };
 
-  // Alias for POST /api/v1/partner/events
-  app.post(
-    '/api/v1/partner/events',
-    {
-      preHandler: [
-        authenticate,
-        requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'BRANCH_MANAGER', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR', 'NURSE', 'LAB_TECHNICIAN', 'PHARMACIST', 'RECEPTIONIST')
-      ]
-    },
-    async (request, reply) => {
-    const session = request.session;
-    const body = (parseSafeBody<any>(request.body) as HospitalEventPayload) || {};
-    if (!body.type || !body.sourceModule) {
-      return reply.status(400).send({
-        error: { code: 'INVALID_EVENT', message: 'Event type and sourceModule are required' }
-      });
-    }
+  const publishGuard = {
+    preHandler: [
+      authenticate,
+      requireRoles(
+        'SUPER_ADMIN',
+        'COMPANY_ADMIN',
+        'HOSPITAL_ADMIN',
+        'CLINIC_ADMIN',
+        'BRANCH_MANAGER',
+        'CHIEF_MEDICAL_OFFICER',
+        'DOCTOR',
+        'NURSE',
+        'LAB_TECHNICIAN',
+        'PHARMACIST',
+        'RECEPTIONIST'
+      )
+    ]
+  };
 
-    const isSuperAdmin = session?.roles?.some((r: string) => r === 'SUPER_ADMIN' || r === 'FOUNDER');
-    let targetTenantId = session?.tenantId;
-    if (body.tenantId && isSuperAdmin) {
-      targetTenantId = body.tenantId;
-    } else if (body.tenantId && body.tenantId !== session?.tenantId) {
-      throw new AppError({
-        message: 'Forbidden: Cannot publish events for another tenant',
-        code: ErrorCode.FORBIDDEN,
-        statusCode: 403
-      });
-    }
+  app.post('/api/v1/partner/events/publish', publishGuard, publishHandler);
+  app.post('/api/v1/partner/events', publishGuard, publishHandler);
 
-    const eventId = body.id || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const eventPayload: HospitalEventPayload = {
-      id: eventId,
-      type: body.type,
-      timestamp: body.timestamp || new Date().toISOString(),
-      sourceModule: body.sourceModule,
-      data: body.data || {},
-      summaryText: body.summaryText || `${body.type} from ${body.sourceModule}`,
-      tenantId: targetTenantId,
-      senderId: body.senderId || session?.userId
-    };
-
-    const broadcastCount = broadcastHospitalEvent(eventPayload);
-
-    return reply.status(200).send({
-      success: true,
-      eventId,
-      broadcastCount,
-      timestamp: eventPayload.timestamp
-    });
-  });
-
-  // 3. Status Diagnostic Endpoint
   app.get('/api/v1/partner/events/status', { preHandler: [authenticate] }, async (request) => {
     const session = request.session;
     const isSuperAdmin = session?.roles?.some((r: string) => r === 'SUPER_ADMIN' || r === 'FOUNDER');
     const filteredClients = Array.from(activeClients.values())
-      .filter((c) => isSuperAdmin || (c.tenantId && c.tenantId === session?.tenantId))
+      .filter((c) => isSuperAdmin || c.tenantId === session?.tenantId)
       .map((c) => ({
         id: c.id,
-        tenantId: c.tenantId || 'GLOBAL',
+        tenantId: c.tenantId,
         connectedAt: c.connectedAt.toISOString()
       }));
 

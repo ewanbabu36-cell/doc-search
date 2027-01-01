@@ -29,27 +29,55 @@ import crypto from 'node:crypto';
 import { env } from '../../config/env.js';
 import { licenseService } from '../company/LicenseService.js';
 import { cashierShiftService } from './CashierShiftService.js';
+import { distributedCache } from '../cache/DistributedCacheService.js';
+import { sql } from '@docsearch/database';
 
 const logger = createLogger('billing-management-service');
 
 export class BillingManagementService {
   private readonly processedWebhookEvents = new Map<string, number>();
 
-  private checkAndRecordWebhookReplay(replayKey: string, ttlMs = 10 * 60 * 1000): boolean {
-    const now = Date.now();
-    for (const [k, exp] of this.processedWebhookEvents.entries()) {
-      if (exp <= now) this.processedWebhookEvents.delete(k);
+  private async checkAndRecordWebhookReplay(replayKey: string, provider = 'razorpay', ttlMs = 10 * 60 * 1000): Promise<boolean> {
+    const expiresAt = new Date(Date.now() + ttlMs);
+    const cacheKey = `webhook:replay:${provider}:${replayKey}`;
+    try {
+      const cached = await distributedCache.get<boolean>(cacheKey);
+      if (cached) return true;
+      await distributedCache.set(cacheKey, true, Math.ceil(ttlMs / 1000));
+    } catch {
+      // Proceed to durable PostgreSQL ledger check
     }
-    const existingExp = this.processedWebhookEvents.get(replayKey);
-    if (existingExp && existingExp > now) {
-      return true;
+
+    try {
+      const insertedCount = await withSecurityContext<number>(
+        getDatabase(),
+        { tenantId: '00000000-0000-4000-8000-000000000000', userId: 'webhook-replay-ledger', isSuperAdmin: true },
+        async (tx) => {
+          const r = await tx.execute(sql`
+            INSERT INTO core.webhook_replay_ledger (replay_key, provider, expires_at)
+            VALUES (${`${provider}:${replayKey}`}, ${provider}, ${expiresAt.toISOString()}::timestamptz)
+            ON CONFLICT (replay_key) DO NOTHING
+            RETURNING replay_key
+          `);
+          return r.rows?.length ?? 0;
+        }
+      );
+      return insertedCount === 0;
+    } catch (err) {
+      if (process.env['NODE_ENV'] === 'production' || process.env['REQUIRE_REDIS_IN_PROD'] === 'true') {
+        logger.error('Durable webhook replay ledger check failed (fail-closed)', err);
+        throw new AppError({
+          message: 'Webhook replay verification unavailable.',
+          code: ErrorCode.INTERNAL_SERVER_ERROR,
+          statusCode: 503
+        });
+      }
+      const now = Date.now();
+      const existingExp = this.processedWebhookEvents.get(replayKey);
+      if (existingExp && existingExp > now) return true;
+      this.processedWebhookEvents.set(replayKey, now + ttlMs);
+      return false;
     }
-    if (this.processedWebhookEvents.size >= 5000) {
-      const oldestKey = this.processedWebhookEvents.keys().next().value;
-      if (oldestKey) this.processedWebhookEvents.delete(oldestKey);
-    }
-    this.processedWebhookEvents.set(replayKey, now + ttlMs);
-    return false;
   }
 
   async getFinancialOverview(
@@ -442,7 +470,7 @@ export class BillingManagementService {
       .update(typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'))
       .digest('hex');
     const replayKey = String(eventId || eventPayload?.id || bodyDigest);
-    if (this.checkAndRecordWebhookReplay(replayKey)) {
+    if (await this.checkAndRecordWebhookReplay(replayKey, 'razorpay')) {
       logger.info('Ignoring duplicate Razorpay webhook replay', { replayKey });
       return {
         status: 'duplicate_ignored',
@@ -1016,14 +1044,16 @@ export class BillingManagementService {
     };
 
     this.upiTransactions.set(txnRef, record);
+    void distributedCache.set(`upi:txn:${txnRef}`, record, 900).catch(() => {});
 
     logger.info(`Generated Dynamic UPI QR for Invoice ${invoiceNumber} (₹${payAmount}, Ref: ${txnRef})`);
 
     return record;
   }
 
-  getUpiPaymentStatus(txnRef: string) {
-    const txn = this.upiTransactions.get(txnRef);
+  async getUpiPaymentStatus(txnRef: string) {
+    const cached = await distributedCache.get<Record<string, unknown>>(`upi:txn:${txnRef}`).catch(() => null);
+    const txn = cached || this.upiTransactions.get(txnRef);
     if (!txn) {
       return {
         txnRef,

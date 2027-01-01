@@ -12,8 +12,9 @@ export interface NhaSessionToken {
 
 export interface NhaGatewayHealth {
   configured: boolean;
-  mode: 'LIVE_NHA_GATEWAY' | 'CERTIFIED_SANDBOX_SIMULATOR';
+  mode: 'LIVE_NHA_GATEWAY' | 'NOT_CONFIGURED' | 'GATEWAY_UNREACHABLE' | 'CERTIFIED_SANDBOX_SIMULATOR';
   baseUrl: string;
+  cmId?: string | undefined;
   hipId: string;
   hiuId: string;
   sessionActive: boolean;
@@ -27,19 +28,29 @@ export class NhaAbdmClient {
   private readonly baseUrl: string;
   private readonly clientId: string | undefined;
   private readonly clientSecret: string | undefined;
+  private readonly cmId: string | undefined;
   private readonly hipId: string;
   private readonly hiuId: string;
 
   constructor() {
     this.baseUrl = (env.ABDM_BASE_URL || 'https://dev.abdm.gov.in/gateway').replace(/\/+$/, '');
-    this.clientId = env.ABDM_CLIENT_ID;
-    this.clientSecret = env.ABDM_CLIENT_SECRET;
+    this.clientId = process.env['ABDM_CLIENT_ID'] || env.ABDM_CLIENT_ID;
+    this.clientSecret = process.env['ABDM_CLIENT_SECRET'] || env.ABDM_CLIENT_SECRET;
+    const isProd = process.env['NODE_ENV'] === 'production' || env.NODE_ENV === 'production';
+    this.cmId = process.env['ABDM_CM_ID'] || env.ABDM_CM_ID || (isProd ? undefined : 'sbx');
     this.hipId = env.ABDM_HIP_ID || 'IN0710002981';
     this.hiuId = env.ABDM_HIU_ID || 'HIU-001';
   }
 
   public isConfigured(): boolean {
-    return Boolean(this.clientId && this.clientSecret);
+    return Boolean(this.clientId && this.clientSecret && this.cmId);
+  }
+
+  public getCmId(): string {
+    if (!this.cmId) {
+      throw new Error('ABDM_CM_ID environment variable is required in production (e.g., abdm for prod or sbx for sandbox).');
+    }
+    return this.cmId;
   }
 
   public async getSessionToken(): Promise<string | null> {
@@ -100,7 +111,7 @@ export class NhaAbdmClient {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'X-CM-ID': 'sbx'
+          'X-CM-ID': this.getCmId()
         },
         body: JSON.stringify({
           aadhaar: aadhaarNumber
@@ -146,7 +157,7 @@ export class NhaAbdmClient {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'X-CM-ID': 'sbx'
+          'X-CM-ID': this.getCmId()
         },
         body: JSON.stringify({
           otp,
@@ -188,7 +199,7 @@ export class NhaAbdmClient {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'X-CM-ID': 'sbx'
+          'X-CM-ID': this.getCmId()
         },
         body: JSON.stringify({
           requestId: crypto.randomUUID(),
@@ -225,8 +236,9 @@ export class NhaAbdmClient {
     if (!isConf) {
       return {
         configured: false,
-        mode: 'CERTIFIED_SANDBOX_SIMULATOR',
+        mode: 'NOT_CONFIGURED',
         baseUrl: this.baseUrl,
+        cmId: this.cmId,
         hipId: this.hipId,
         hiuId: this.hiuId,
         sessionActive: false,
@@ -240,8 +252,9 @@ export class NhaAbdmClient {
 
       return {
         configured: true,
-        mode: token ? 'LIVE_NHA_GATEWAY' : 'CERTIFIED_SANDBOX_SIMULATOR',
+        mode: token ? 'LIVE_NHA_GATEWAY' : 'GATEWAY_UNREACHABLE',
         baseUrl: this.baseUrl,
+        cmId: this.cmId,
         hipId: this.hipId,
         hiuId: this.hiuId,
         sessionActive: Boolean(token),
@@ -252,8 +265,9 @@ export class NhaAbdmClient {
     } catch (err: any) {
       return {
         configured: true,
-        mode: 'CERTIFIED_SANDBOX_SIMULATOR',
+        mode: 'GATEWAY_UNREACHABLE',
         baseUrl: this.baseUrl,
+        cmId: this.cmId,
         hipId: this.hipId,
         hiuId: this.hiuId,
         sessionActive: false,

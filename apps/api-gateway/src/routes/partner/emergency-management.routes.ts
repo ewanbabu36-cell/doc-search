@@ -14,20 +14,21 @@ import {
 
 const EmergencyLooseSchema = z.object({}).passthrough();
 const AmbulanceTelemetrySchema = z.object({
-  vehicleNumber: z.string().trim().min(1).max(64).optional(),
-  patientName: z.string().trim().max(200).optional(),
-  latitude: z.coerce.number().finite().min(-90).max(90).optional(),
-  longitude: z.coerce.number().finite().min(-180).max(180).optional(),
-  etaMinutes: z.coerce.number().finite().min(0).max(1440).optional(),
-  heartRate: z.coerce.number().finite().min(0).max(350).optional(),
-  spo2: z.coerce.number().finite().min(0).max(100).optional(),
-  bloodPressure: z.string().trim().max(32).optional()
+  vehicleNumber: z.string().trim().min(1).max(64),
+  patientName: z.string().trim().min(1).max(200),
+  latitude: z.coerce.number().finite().min(-90).max(90),
+  longitude: z.coerce.number().finite().min(-180).max(180),
+  etaMinutes: z.coerce.number().finite().min(0).max(1440),
+  heartRate: z.coerce.number().finite().min(10).max(350),
+  spo2: z.coerce.number().finite().min(20).max(100),
+  bloodPressure: z.string().trim().min(3).max(32)
 });
 const StageTraumaBaySchema = z.object({
-  vehicleNumber: z.string().trim().min(1).max(64).optional(),
-  patientName: z.string().trim().max(200).optional(),
+  vehicleNumber: z.string().trim().min(1).max(64),
+  patientName: z.string().trim().min(1).max(200).optional(),
   traumaSeverity: z.string().trim().max(64).optional(),
-  bloodUnitsRequested: z.coerce.number().int().min(0).max(50).optional()
+  bloodUnitsRequested: z.coerce.number().int().min(0).max(50).optional(),
+  otReserved: z.string().trim().min(1).max(128).optional()
 });
 
 export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => {
@@ -168,45 +169,31 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
       const tenantId = requireTenantId(request);
       const body = parseWithSchema<z.infer<typeof AmbulanceTelemetrySchema>>(AmbulanceTelemetrySchema, request.body, 'ambulance telemetry');
 
-      const vehicle = body.vehicleNumber || 'DL-01-AMB-9921';
-      const patient = body.patientName || 'Virender Sehwag';
-      const eta = Number(body.etaMinutes) || 12;
-      const hr = Number(body.heartRate) || 118;
-      const spo2 = Number(body.spo2) || 92;
-      const bp = body.bloodPressure || '88/60';
-
       const db = getDatabase();
-      try {
-        await db.execute(sql`
-          INSERT INTO smart_ambulance_missions (
-            tenant_id, ambulance_vehicle_number, patient_name,
-            gps_latitude, gps_longitude, eta_minutes,
-            vital_heart_rate, vital_spo2, vital_bp, status
-          ) VALUES (
-            ${tenantId}, ${vehicle}, ${patient},
-            ${body.latitude || 28.6139}, ${body.longitude || 77.2090}, ${eta},
-            ${hr}, ${spo2}, ${bp}, 'EN_ROUTE'
-          )
-        `);
-      } catch (err: any) {
-        fastify.log.warn(`[Ambulance] Telemetry insert warning: ${err.message}`);
-      }
+      await db.execute(sql`
+        INSERT INTO smart_ambulance_missions (
+          tenant_id, ambulance_vehicle_number, patient_name,
+          gps_latitude, gps_longitude, eta_minutes,
+          vital_heart_rate, vital_spo2, vital_bp, status
+        ) VALUES (
+          ${tenantId}, ${body.vehicleNumber}, ${body.patientName},
+          ${body.latitude}, ${body.longitude}, ${body.etaMinutes},
+          ${body.heartRate}, ${body.spo2}, ${body.bloodPressure}, 'EN_ROUTE'
+        )
+      `);
 
       return reply.send({
         success: true,
-        message: '5G Ambulance in-transit vital telemetry stream active',
+        message: 'Ambulance in-transit vital telemetry recorded',
         data: {
-          vehicleNumber: vehicle,
-          patientName: patient,
-          etaMinutes: eta,
+          vehicleNumber: body.vehicleNumber,
+          patientName: body.patientName,
+          etaMinutes: body.etaMinutes,
           liveVitals: {
-            heartRate: hr,
-            spo2,
-            bloodPressure: bp,
-            ecgTelemetry: 'ST_ELEVATION_INFERIOR_LEADS'
+            heartRate: body.heartRate,
+            spo2: body.spo2,
+            bloodPressure: body.bloodPressure
           },
-          greenCorridorBeaconStatus: 'POLICE_CLEARANCE_ACTIVE',
-          stagedOtRequired: true,
           timestamp: new Date().toISOString()
         }
       });
@@ -222,33 +209,36 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
       const tenantId = requireTenantId(request);
       const body = parseWithSchema<z.infer<typeof StageTraumaBaySchema>>(StageTraumaBaySchema, request.body, 'trauma bay staging');
 
-      const vehicle = body.vehicleNumber || 'DL-01-AMB-9921';
-      const bloodUnits = Number(body.bloodUnitsRequested) || 2;
-      const otReserved = 'OT-01 (Emergency Poly-Trauma)';
+      const bloodUnits = Number(body.bloodUnitsRequested ?? 0);
+      const otReserved = body.otReserved || null;
 
       const db = getDatabase();
-      try {
-        await db.execute(sql`
-          UPDATE smart_ambulance_missions
-          SET trauma_bay_staged = TRUE,
-              ot_reserved = ${otReserved},
-              blood_units_crossmatched = ${bloodUnits}
-          WHERE tenant_id = ${tenantId} AND ambulance_vehicle_number = ${vehicle}
-        `);
-      } catch (err: any) {
-        fastify.log.warn(`[Ambulance] Stage trauma bay update warning: ${err.message}`);
+      const upd = await db.execute(sql`
+        UPDATE smart_ambulance_missions
+        SET trauma_bay_staged = TRUE,
+            ot_reserved = ${otReserved},
+            blood_units_crossmatched = ${bloodUnits}
+        WHERE tenant_id = ${tenantId} AND ambulance_vehicle_number = ${body.vehicleNumber}
+        RETURNING id
+      `);
+      if (!upd.rows || upd.rows.length === 0) {
+        return reply.status(404).send({
+          success: false,
+          error: {
+            code: 'AMBULANCE_MISSION_NOT_FOUND',
+            message: `No active ambulance mission found for vehicle '${body.vehicleNumber}'.`
+          }
+        });
       }
 
       return reply.status(201).send({
         success: true,
-        message: 'Trauma Bay 1 & Emergency OT staged before ambulance arrival',
+        message: 'Trauma bay staging recorded for inbound ambulance',
         data: {
-          vehicleNumber: vehicle,
-          patientName: body.patientName || 'Emergency Poly-Trauma Patient',
+          vehicleNumber: body.vehicleNumber,
+          patientName: body.patientName || null,
           otReserved,
-          bloodBankRequisition: `${bloodUnits} Units O-Negative PRBCs Crossmatched`,
-          onCallTraumaTeamPaged: ['Dr. Kapoor (Chief Trauma Surgeon)', 'Dr. Sen (Senior Anesthesiologist)', 'Sister Mini (Trauma Scrub Nurse)'],
-          greenCorridorStaged: true,
+          bloodUnitsRequested: bloodUnits,
           status: 'TRAUMA_BAY_READY'
         }
       });
@@ -262,18 +252,13 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
     async (request, reply) => {
       const tenantId = requireTenantId(request);
       const db = getDatabase();
-      try {
-        const res = await db.execute(sql`
-          SELECT * FROM smart_ambulance_missions
-          WHERE tenant_id = ${tenantId} AND status = 'EN_ROUTE'
-          ORDER BY created_at DESC
-          LIMIT 10
-        `);
-        return reply.send({ success: true, data: res.rows || [] });
-      } catch (err: any) {
-        fastify.log.warn(`[Ambulance] Fleet query: ${err.message}`);
-        return reply.send({ success: true, data: [] });
-      }
+      const res = await db.execute(sql`
+        SELECT * FROM smart_ambulance_missions
+        WHERE tenant_id = ${tenantId} AND status = 'EN_ROUTE'
+        ORDER BY created_at DESC
+        LIMIT 10
+      `);
+      return reply.send({ success: true, data: res.rows || [] });
     }
   );
 
@@ -285,30 +270,21 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
   const getInboundAmbulancesHandler = async (request: any) => {
     const tenantId = requireTenantId(request);
     const db = getDatabase();
-    try {
-      const res = await db.execute(sql`
-        SELECT * FROM clinical.emergency_ambulance_transfers
-        WHERE tenant_id = ${tenantId}
-        ORDER BY created_at DESC
-        LIMIT 20
-      `);
-      const list = (res.rows || []).map((r: any) => ({
-        id: r.transfer_code || r.id,
-        vehicleNumber: r.ambulance_number || 'DL-01-EQ-9921',
-        type: r.transport_type || 'ALS (Advanced Life Support)',
-        patientSummary: r.patient_name ? `${r.patient_name} - Acute Transfer` : 'Inbound Emergency Transfer',
-        acuity: 'CRITICAL',
-        etaMinutes: 6,
-        driverName: r.accompanying_paramedic || 'Paramedic Staff',
-        driverPhone: '+91 98112 00412',
-        vitals: { hr: 118, bp: '84/52', spo2: 91, gcs: 'E3V4M5 (12)' },
-        destinationBay: 'Bay 01 (Resuscitation / CPR)',
-        status: 'EN_ROUTE'
-      }));
-      return { success: true, data: list };
-    } catch {
-      return { success: true, data: [] };
-    }
+    const res = await db.execute(sql`
+      SELECT * FROM clinical.emergency_ambulance_transfers
+      WHERE tenant_id = ${tenantId}
+      ORDER BY created_at DESC
+      LIMIT 20
+    `);
+    const list = (res.rows || []).map((r: any) => ({
+      id: r.transfer_code || r.id,
+      vehicleNumber: r.ambulance_number || null,
+      type: r.transport_type || null,
+      patientSummary: r.patient_name || null,
+      driverName: r.accompanying_paramedic || null,
+      status: r.status || 'RECORDED'
+    }));
+    return { success: true, data: list };
   };
 
   const commandCenterGuard = { preHandler: [authenticate, requireRoles(...EMERGENCY_STAFF_ROLES)] };
@@ -316,89 +292,75 @@ export const emergencyManagementRoutes: FastifyPluginAsync = async (fastify) => 
   fastify.get('/api/v1/emergency/command-center/inbound-ambulances', commandCenterGuard, getInboundAmbulancesHandler);
   fastify.get('/api/v1/partner/emergency/command-center/inbound-ambulances', commandCenterGuard, getInboundAmbulancesHandler);
 
-  // MLC Cases (Protected Medico-Legal Records - Tenant Isolated)
+  // MLC Cases (Protected Medico-Legal Records - Tenant Isolated, Fail-Closed)
   const getMlcCasesHandler = async (request: any) => {
     const tenantId = requireTenantId(request);
     const db = getDatabase();
-    try {
-      const res = await db.execute(sql`
-        SELECT * FROM clinical.emergency_mlc_cases
-        WHERE tenant_id = ${tenantId}
-        ORDER BY created_at DESC
-        LIMIT 20
-      `);
-      const list = (res.rows || []).map((r: any) => ({
-        id: r.mlc_number || r.id,
-        patientName: r.patient_name,
-        ageGender: '35M',
-        uhid: `UHID-${r.id.slice(0, 8)}`,
-        timeOfArrival: new Date(r.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-        natureOfInjury: r.case_type || 'Alleged RTA / Trauma',
-        broughtBy: r.police_officer_name || 'Duty Police / Bystander',
-        policeStation: r.police_station || 'Central Police Station',
-        psDistanceKm: 2.1,
-        ioNameBadge: r.police_badge_number ? `${r.police_officer_name} (${r.police_badge_number})` : (r.police_officer_name || 'Duty Officer'),
-        status: 'PENDING_DISPATCH',
-        dispatchAckNumber: r.fir_number || undefined,
-        encryptionHash: undefined
-      }));
-      return { success: true, data: list };
-    } catch {
-      return { success: true, data: [] };
-    }
+    const res = await db.execute(sql`
+      SELECT * FROM clinical.emergency_mlc_cases
+      WHERE tenant_id = ${tenantId}
+      ORDER BY created_at DESC
+      LIMIT 20
+    `);
+    const list = (res.rows || []).map((r: any) => ({
+      id: r.mlc_number || r.id,
+      patientName: r.patient_name,
+      timeOfArrival: r.created_at,
+      natureOfInjury: r.case_type || null,
+      broughtBy: r.police_officer_name || null,
+      policeStation: r.police_station || null,
+      ioNameBadge: r.police_badge_number || null,
+      status: r.status || 'PENDING_DISPATCH',
+      dispatchAckNumber: r.fir_number || undefined
+    }));
+    return { success: true, data: list };
   };
 
   fastify.get('/api/v1/emergency/command-center/mlc-cases', commandCenterGuard, getMlcCasesHandler);
   fastify.get('/api/v1/partner/emergency/command-center/mlc-cases', commandCenterGuard, getMlcCasesHandler);
 
-  // Crash Cart Inventory (Tenant Isolated)
+  // Crash Cart Inventory (Tenant Isolated, Fail-Closed)
   const getCrashCartHandler = async (request: any) => {
     const tenantId = requireTenantId(request);
     const db = getDatabase();
-    try {
-      const res = await db.execute(sql`
-        SELECT * FROM clinical.emergency_crash_carts
-        WHERE tenant_id = ${tenantId}
-        LIMIT 20
-      `);
-      const list = (res.rows || []).map((r: any) => ({
-        id: r.cart_code || r.id,
-        name: r.location_zone ? `Crash Cart - ${r.location_zone}` : 'Emergency Resuscitation Tray',
-        parLevel: 10,
-        usedCount: r.is_seal_intact ? 0 : 3,
-        unit: 'Ampoules',
-        batchExpiry: '2027-11-30',
-        criticalThreshold: 2
-      }));
-      return { success: true, data: list };
-    } catch {
-      return { success: true, data: [] };
-    }
+    const res = await db.execute(sql`
+      SELECT * FROM clinical.emergency_crash_carts
+      WHERE tenant_id = ${tenantId}
+      LIMIT 20
+    `);
+    const list = (res.rows || []).map((r: any) => ({
+      id: r.cart_code || r.id,
+      name: r.location_zone ? `Crash Cart - ${r.location_zone}` : r.cart_code || r.id,
+      isSealIntact: Boolean(r.is_seal_intact),
+      status: r.status || null
+    }));
+    return { success: true, data: list };
   };
 
   fastify.get('/api/v1/emergency/command-center/crash-carts', commandCenterGuard, getCrashCartHandler);
   fastify.get('/api/v1/partner/emergency/command-center/crash-carts', commandCenterGuard, getCrashCartHandler);
 
-  // Root Emergency Command Center Overview
+  // Root Emergency Command Center Overview (No Synthetic Counts)
   const getCommandCenterOverviewHandler = async (request: any) => {
-    const queue = await emergencyManagementService.getQueue(request.session).catch(() => []);
-    const ambulances = await getInboundAmbulancesHandler(request).catch(() => ({ data: [] }));
-    const mlcCases = await getMlcCasesHandler(request).catch(() => ({ data: [] }));
-    const crashCarts = await getCrashCartHandler(request).catch(() => ({ data: [] }));
+    const [queue, ambulances, mlcCases, crashCarts] = await Promise.all([
+      emergencyManagementService.getQueue(request.session),
+      getInboundAmbulancesHandler(request),
+      getMlcCasesHandler(request),
+      getCrashCartHandler(request)
+    ]);
+    const queueList = Array.isArray(queue) ? queue : [];
 
     return {
       success: true,
       data: {
-        activeTriageQueue: queue || [],
+        activeTriageQueue: queueList,
         inboundAmbulances: ambulances.data || [],
         mlcCases: mlcCases.data || [],
         crashCarts: crashCarts.data || [],
-        codeBlueActive: false,
-        totalBays: 12,
-        occupiedBays: Array.isArray(queue) ? queue.length : 3,
-        redTriageCount: Array.isArray(queue) ? queue.filter((q: any) => q.triagePriority === 'RESUSCITATION' || q.triagePriority === 'RED').length : 1,
-        yellowTriageCount: Array.isArray(queue) ? queue.filter((q: any) => q.triagePriority === 'URGENT' || q.triagePriority === 'YELLOW').length : 1,
-        greenTriageCount: Array.isArray(queue) ? queue.filter((q: any) => q.triagePriority === 'ROUTINE' || q.triagePriority === 'GREEN').length : 1,
+        occupiedBays: queueList.length,
+        redTriageCount: queueList.filter((q: any) => q.triagePriority === 'RESUSCITATION' || q.triagePriority === 'RED').length,
+        yellowTriageCount: queueList.filter((q: any) => q.triagePriority === 'URGENT' || q.triagePriority === 'YELLOW').length,
+        greenTriageCount: queueList.filter((q: any) => q.triagePriority === 'ROUTINE' || q.triagePriority === 'GREEN').length,
         timestamp: new Date().toISOString()
       }
     };

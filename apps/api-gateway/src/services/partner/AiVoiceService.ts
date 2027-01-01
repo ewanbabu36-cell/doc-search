@@ -72,9 +72,10 @@ interface CachedVoiceResult {
   timestamp: number;
 }
 
+import { distributedCache } from '../cache/DistributedCacheService.js';
+
 export class AiVoiceService {
-  private idempotencyCache = new Map<string, CachedVoiceResult>();
-  private readonly IDEMPOTENCY_TTL_MS = 10 * 60 * 1000; // 10 minutes
+  private readonly IDEMPOTENCY_TTL_SEC = 10 * 60;
 
   /**
    * Transcribes untrusted audio into text without executing AI capabilities.
@@ -161,11 +162,11 @@ export class AiVoiceService {
   ): Promise<VoiceExecutionResponse> {
     const overallStartTime = Date.now();
 
-    // 0. Check Idempotency Key (Replay Protection)
+    // 0. Check Distributed Idempotency Cache (Replay Protection Across Replicas)
     if (input.idempotencyKey) {
-      const cacheKey = `${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
-      const cached = this.idempotencyCache.get(cacheKey);
-      if (cached && Date.now() - cached.timestamp < this.IDEMPOTENCY_TTL_MS) {
+      const cacheKey = `ai:voice:idem:${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
+      const cached = await distributedCache.get<CachedVoiceResult>(cacheKey);
+      if (cached?.response) {
         logger.info('Returning cached response for idempotency key', {
           idempotencyKey: input.idempotencyKey
         });
@@ -380,11 +381,8 @@ export class AiVoiceService {
       };
 
       if (input.idempotencyKey) {
-        const cacheKey = `${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
-        this.idempotencyCache.set(cacheKey, {
-          response,
-          timestamp: Date.now()
-        });
+        const cacheKey = `ai:voice:idem:${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
+        await distributedCache.set(cacheKey, { response, timestamp: Date.now() }, this.IDEMPOTENCY_TTL_SEC);
       }
 
       return response;
@@ -515,11 +513,8 @@ export class AiVoiceService {
 
       // 13. Save to Idempotency Cache if key provided
       if (input.idempotencyKey) {
-        const cacheKey = `${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
-        this.idempotencyCache.set(cacheKey, {
-          response,
-          timestamp: Date.now()
-        });
+        const cacheKey = `ai:voice:idem:${session.tenantId}:${session.userId}:${input.idempotencyKey}`;
+        await distributedCache.set(cacheKey, { response, timestamp: Date.now() }, this.IDEMPOTENCY_TTL_SEC);
       }
 
       return response;
@@ -535,7 +530,7 @@ export class AiVoiceService {
    * Resets internal idempotency cache (for test suite isolation).
    */
   resetCache(): void {
-    this.idempotencyCache.clear();
+    void distributedCache.delPattern('ai:voice:idem:*');
   }
 }
 

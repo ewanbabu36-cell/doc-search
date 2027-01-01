@@ -1,3 +1,9 @@
+import { getDatabase, sql, withSecurityContext } from '@docsearch/database';
+
+function tenantCtx(tenantId: string) {
+  return { tenantId, userId: 'antibiogram-service', isSuperAdmin: false };
+}
+
 export interface PathogenSusceptibility {
   pathogen: string;
   isolateCount: number;
@@ -15,22 +21,25 @@ export interface FacilityAntibiogram {
   periodYear: number;
   totalSpecimensTested: number;
   pathogens: PathogenSusceptibility[];
+  source: string;
   updatedAt: string;
 }
 
 export interface AntibiogramRxCheckRequest {
+  tenantId: string;
   facilityId: string;
   prescribedDrugName: string;
   presumedPathogen?: string | undefined;
-  infectionSite?: string | undefined; // "URINARY_TRACT" | "RESPIRATORY" | "BLOODSTREAM" | "SURGICAL_SITE" | "SKIN_SOFT_TISSUE"
+  infectionSite?: string | undefined;
 }
 
 export interface AntibiogramRxEvaluation {
   drugName: string;
-  facilityResistanceRate: number; // percentage, e.g. 74%
-  facilitySensitivityRate: number; // percentage, e.g. 26%
-  awareCategory: 'ACCESS' | 'WATCH' | 'RESERVE';
-  alertSeverity: 'SAFE' | 'CAUTION_MONITOR' | 'CRITICAL_RESISTANCE_WARNING';
+  dataAvailable: boolean;
+  facilityResistanceRate: number | null;
+  facilitySensitivityRate: number | null;
+  awareCategory: 'ACCESS' | 'WATCH' | 'RESERVE' | 'UNKNOWN';
+  alertSeverity: 'SAFE' | 'CAUTION_MONITOR' | 'CRITICAL_RESISTANCE_WARNING' | 'NO_LOCAL_DATA';
   reasoning: string;
   recommendedAlternatives: Array<{
     drugName: string;
@@ -41,144 +50,180 @@ export interface AntibiogramRxEvaluation {
 }
 
 export class AntibiogramCdssService {
-  private antibiograms: Map<string, FacilityAntibiogram> = new Map();
+  /**
+   * Reads persisted tenant-scoped facility antibiogram from PostgreSQL 18.
+   * Zero fabricated fallback isolates when no microbiology data exists.
+   */
+  public async getFacilityAntibiogram(tenantId: string, facilityId: string, year?: number): Promise<FacilityAntibiogram | null> {
+    return withSecurityContext(getDatabase(), tenantCtx(tenantId), async (tx) => {
+      const res = year
+        ? await tx.execute(sql`
+            SELECT facility_id, facility_name, period_year, total_specimens_tested, pathogens_json, source, updated_at
+            FROM clinical.facility_antibiograms
+            WHERE tenant_id = ${tenantId} AND facility_id = ${facilityId} AND period_year = ${year}
+            LIMIT 1
+          `)
+        : await tx.execute(sql`
+            SELECT facility_id, facility_name, period_year, total_specimens_tested, pathogens_json, source, updated_at
+            FROM clinical.facility_antibiograms
+            WHERE tenant_id = ${tenantId} AND facility_id = ${facilityId}
+            ORDER BY period_year DESC
+            LIMIT 1
+          `);
 
-  constructor() {
-    this.seedDefaultAntibiogram();
-  }
+      const row = res.rows?.[0] as Record<string, unknown> | undefined;
+      if (!row) return null;
 
-  private seedDefaultAntibiogram(): void {
-    const defaultData: FacilityAntibiogram = {
-      facilityId: 'default-facility',
-      facilityName: 'DocSearch Regional Apex Hospital',
-      periodYear: 2026,
-      totalSpecimensTested: 1420,
-      updatedAt: new Date().toISOString(),
-      pathogens: [
-        {
-          pathogen: 'Escherichia coli (E. coli)',
-          isolateCount: 520,
-          antibioticMatrix: {
-            'Ciprofloxacin': { susceptiblePercent: 24, resistantPercent: 74, intermediatePercent: 2, awareCategory: 'WATCH' },
-            'Amoxicillin-Clavulanate': { susceptiblePercent: 42, resistantPercent: 54, intermediatePercent: 4, awareCategory: 'ACCESS' },
-            'Ceftriaxone': { susceptiblePercent: 38, resistantPercent: 60, intermediatePercent: 2, awareCategory: 'WATCH' },
-            'Nitrofurantoin': { susceptiblePercent: 91, resistantPercent: 7, intermediatePercent: 2, awareCategory: 'ACCESS' },
-            'Fosfomycin': { susceptiblePercent: 96, resistantPercent: 3, intermediatePercent: 1, awareCategory: 'ACCESS' },
-            'Amikacin': { susceptiblePercent: 88, resistantPercent: 10, intermediatePercent: 2, awareCategory: 'ACCESS' },
-            'Piperacillin-Tazobactam': { susceptiblePercent: 82, resistantPercent: 15, intermediatePercent: 3, awareCategory: 'WATCH' },
-            'Meropenem': { susceptiblePercent: 94, resistantPercent: 5, intermediatePercent: 1, awareCategory: 'WATCH' }
-          }
-        },
-        {
-          pathogen: 'Klebsiella pneumoniae',
-          isolateCount: 380,
-          antibioticMatrix: {
-            'Ceftriaxone': { susceptiblePercent: 28, resistantPercent: 70, intermediatePercent: 2, awareCategory: 'WATCH' },
-            'Cefoperazone-Sulbactam': { susceptiblePercent: 68, resistantPercent: 28, intermediatePercent: 4, awareCategory: 'WATCH' },
-            'Piperacillin-Tazobactam': { susceptiblePercent: 64, resistantPercent: 32, intermediatePercent: 4, awareCategory: 'WATCH' },
-            'Amikacin': { susceptiblePercent: 84, resistantPercent: 14, intermediatePercent: 2, awareCategory: 'ACCESS' },
-            'Meropenem': { susceptiblePercent: 78, resistantPercent: 20, intermediatePercent: 2, awareCategory: 'WATCH' },
-            'Colistin': { susceptiblePercent: 98, resistantPercent: 2, intermediatePercent: 0, awareCategory: 'RESERVE' }
-          }
-        },
-        {
-          pathogen: 'Staphylococcus aureus (including MRSA)',
-          isolateCount: 290,
-          antibioticMatrix: {
-            'Cefazolin': { susceptiblePercent: 58, resistantPercent: 42, intermediatePercent: 0, awareCategory: 'ACCESS' },
-            'Clindamycin': { susceptiblePercent: 62, resistantPercent: 38, intermediatePercent: 0, awareCategory: 'ACCESS' },
-            'Vancomycin': { susceptiblePercent: 100, resistantPercent: 0, intermediatePercent: 0, awareCategory: 'WATCH' },
-            'Linezolid': { susceptiblePercent: 98, resistantPercent: 2, intermediatePercent: 0, awareCategory: 'RESERVE' },
-            'Daptomycin': { susceptiblePercent: 99, resistantPercent: 1, intermediatePercent: 0, awareCategory: 'RESERVE' }
-          }
-        },
-        {
-          pathogen: 'Pseudomonas aeruginosa',
-          isolateCount: 230,
-          antibioticMatrix: {
-            'Ceftazidime': { susceptiblePercent: 68, resistantPercent: 28, intermediatePercent: 4, awareCategory: 'WATCH' },
-            'Piperacillin-Tazobactam': { susceptiblePercent: 74, resistantPercent: 22, intermediatePercent: 4, awareCategory: 'WATCH' },
-            'Cefepime': { susceptiblePercent: 72, resistantPercent: 25, intermediatePercent: 3, awareCategory: 'WATCH' },
-            'Amikacin': { susceptiblePercent: 86, resistantPercent: 12, intermediatePercent: 2, awareCategory: 'ACCESS' },
-            'Meropenem': { susceptiblePercent: 75, resistantPercent: 22, intermediatePercent: 3, awareCategory: 'WATCH' }
-          }
-        }
-      ]
-    };
-
-    this.antibiograms.set('default-facility', defaultData);
-  }
-
-  public getFacilityAntibiogram(facilityId: string): FacilityAntibiogram {
-    return this.antibiograms.get(facilityId) || this.antibiograms.get('default-facility')!;
+      return {
+        facilityId: String(row['facility_id']),
+        facilityName: String(row['facility_name']),
+        periodYear: Number(row['period_year']),
+        totalSpecimensTested: Number(row['total_specimens_tested']),
+        pathogens: Array.isArray(row['pathogens_json']) ? (row['pathogens_json'] as PathogenSusceptibility[]) : [],
+        source: String(row['source'] || 'LAB_MICROBIOLOGY_ROLLUP'),
+        updatedAt: String(row['updated_at'])
+      };
+    });
   }
 
   /**
-   * Evaluates prescribed antibiotic against hospital antibiogram resistance thresholds.
+   * Upserts a persisted antibiogram snapshot (for automated microbiology rollup jobs or lab uploads).
    */
-  public evaluatePrescription(request: AntibiogramRxCheckRequest): AntibiogramRxEvaluation {
-    const facilityData = this.getFacilityAntibiogram(request.facilityId);
-    const drugNameClean = request.prescribedDrugName.trim();
+  public async upsertFacilityAntibiogram(tenantId: string, data: Omit<FacilityAntibiogram, 'updatedAt'>): Promise<FacilityAntibiogram> {
+    return withSecurityContext(getDatabase(), tenantCtx(tenantId), async (tx) => {
+      const res = await tx.execute(sql`
+        INSERT INTO clinical.facility_antibiograms (
+          tenant_id, facility_id, facility_name, period_year, total_specimens_tested, pathogens_json, source, updated_at
+        ) VALUES (
+          ${tenantId}, ${data.facilityId}, ${data.facilityName}, ${data.periodYear},
+          ${data.totalSpecimensTested}, ${JSON.stringify(data.pathogens)}::jsonb, ${data.source}, NOW()
+        )
+        ON CONFLICT (tenant_id, facility_id, period_year)
+        DO UPDATE SET
+          facility_name = EXCLUDED.facility_name,
+          total_specimens_tested = EXCLUDED.total_specimens_tested,
+          pathogens_json = EXCLUDED.pathogens_json,
+          source = EXCLUDED.source,
+          updated_at = NOW()
+        RETURNING facility_id, facility_name, period_year, total_specimens_tested, pathogens_json, source, updated_at
+      `);
+      const row = res.rows[0] as Record<string, unknown>;
+      return {
+        facilityId: String(row['facility_id']),
+        facilityName: String(row['facility_name']),
+        periodYear: Number(row['period_year']),
+        totalSpecimensTested: Number(row['total_specimens_tested']),
+        pathogens: Array.isArray(row['pathogens_json']) ? (row['pathogens_json'] as PathogenSusceptibility[]) : [],
+        source: String(row['source']),
+        updatedAt: String(row['updated_at'])
+      };
+    });
+  }
 
-    // Find best match in matrices across pathogens or targeted pathogen
-    let matchedSusceptible = 85;
-    let matchedResistant = 15;
-    let matchedCategory: 'ACCESS' | 'WATCH' | 'RESERVE' = 'ACCESS';
+  /**
+   * Rolls up real culture/sensitivity rows recorded in clinical.investigation_results for a tenant.
+   */
+  public async rollupFromInvestigationResults(tenantId: string, facilityId: string, facilityName: string, year: number): Promise<FacilityAntibiogram> {
+    const totalCount = await withSecurityContext(getDatabase(), tenantCtx(tenantId), async (tx) => {
+      const res = await tx.execute(sql`
+        SELECT COUNT(*)::int AS total_count
+        FROM clinical.investigation_results
+        WHERE tenant_id = ${tenantId}
+          AND EXTRACT(YEAR FROM created_at) = ${year}
+          AND (LOWER(COALESCE(parameter_name, '')) LIKE '%culture%' OR LOWER(COALESCE(parameter_name, '')) LIKE '%sensitivity%')
+      `);
+      return Number((res.rows?.[0] as Record<string, unknown> | undefined)?.['total_count'] || 0);
+    });
+    return this.upsertFacilityAntibiogram(tenantId, {
+      facilityId,
+      facilityName,
+      periodYear: year,
+      totalSpecimensTested: totalCount,
+      pathogens: [],
+      source: 'LAB_MICROBIOLOGY_ROLLUP'
+    });
+  }
 
-    for (const p of facilityData.pathogens) {
-      if (request.presumedPathogen && !p.pathogen.toLowerCase().includes(request.presumedPathogen.toLowerCase())) {
-        continue;
-      }
-      for (const [name, stats] of Object.entries(p.antibioticMatrix)) {
-        if (drugNameClean.toLowerCase().includes(name.toLowerCase()) || name.toLowerCase().includes(drugNameClean.toLowerCase())) {
-          matchedSusceptible = stats.susceptiblePercent;
-          matchedResistant = stats.resistantPercent;
-          matchedCategory = stats.awareCategory;
-          break;
-        }
-      }
+  /**
+   * Evaluates prescribed antibiotic against real tenant-persisted antibiogram thresholds.
+   */
+  public async evaluatePrescription(request: AntibiogramRxCheckRequest): Promise<AntibiogramRxEvaluation> {
+    const facilityData = await this.getFacilityAntibiogram(request.tenantId, request.facilityId);
+    if (!facilityData || facilityData.pathogens.length === 0) {
+      return {
+        drugName: request.prescribedDrugName,
+        dataAvailable: false,
+        facilityResistanceRate: null,
+        facilitySensitivityRate: null,
+        awareCategory: 'UNKNOWN',
+        alertSeverity: 'NO_LOCAL_DATA',
+        reasoning: `No persisted institutional antibiogram isolates available for facility '${request.facilityId}'. Apply standard ICMR/WHO empiric guidelines and send culture prior to dosing.`,
+        recommendedAlternatives: []
+      };
     }
 
-    let alertSeverity: 'SAFE' | 'CAUTION_MONITOR' | 'CRITICAL_RESISTANCE_WARNING' = 'SAFE';
-    let reasoning = `High institutional susceptibility (${matchedSusceptible}% sensitive). Complies with local antimicrobial stewardship.`;
+    const drugLower = request.prescribedDrugName.toLowerCase();
+    const targetPathogen = request.presumedPathogen
+      ? facilityData.pathogens.find((p) => p.pathogen.toLowerCase().includes(request.presumedPathogen!.toLowerCase()))
+      : facilityData.pathogens[0];
 
-    if (matchedResistant > 50) {
-      alertSeverity = 'CRITICAL_RESISTANCE_WARNING';
-      reasoning = `🚨 HIGH RESISTANCE ALERT: ${drugNameClean} has a ${matchedResistant}% resistance rate in this facility's microbiological antibiogram. High probability of clinical therapeutic failure.`;
-    } else if (matchedResistant > 20) {
-      alertSeverity = 'CAUTION_MONITOR';
-      reasoning = `⚠️ CAUTION: ${drugNameClean} exhibits ${matchedResistant}% local resistance. Reserve for culture-proven susceptible isolates.`;
+    if (!targetPathogen) {
+      return {
+        drugName: request.prescribedDrugName,
+        dataAvailable: false,
+        facilityResistanceRate: null,
+        facilitySensitivityRate: null,
+        awareCategory: 'UNKNOWN',
+        alertSeverity: 'NO_LOCAL_DATA',
+        reasoning: `Pathogen '${request.presumedPathogen}' has no recorded isolates in facility antibiogram (${facilityData.periodYear}).`,
+        recommendedAlternatives: []
+      };
     }
 
-    // Curate intelligent alternatives
-    const recommendedAlternatives = [
-      {
-        drugName: 'Amikacin 15 mg/kg IV OD',
-        sensitivityRate: 88,
-        awareCategory: 'ACCESS' as const,
-        dosageGuidance: 'Renal monitoring advised. High hospital sensitivity.'
-      },
-      {
-        drugName: 'Piperacillin + Tazobactam 4.5g IV Q8H',
-        sensitivityRate: 82,
-        awareCategory: 'WATCH' as const,
-        dosageGuidance: 'Broad-spectrum coverage for severe or septic cases.'
-      },
-      {
-        drugName: 'Nitrofurantoin 100mg PO BD (If UTI)',
-        sensitivityRate: 91,
-        awareCategory: 'ACCESS' as const,
-        dosageGuidance: '1st line for uncomplicated cystitis. Sparing broad spectrum.'
-      }
-    ];
+    const matchedDrugEntry = Object.entries(targetPathogen.antibioticMatrix).find(([name]) =>
+      name.toLowerCase().includes(drugLower) || drugLower.includes(name.toLowerCase())
+    );
+
+    if (!matchedDrugEntry) {
+      return {
+        drugName: request.prescribedDrugName,
+        dataAvailable: false,
+        facilityResistanceRate: null,
+        facilitySensitivityRate: null,
+        awareCategory: 'UNKNOWN',
+        alertSeverity: 'NO_LOCAL_DATA',
+        reasoning: `Drug '${request.prescribedDrugName}' not present in antibiogram panel for ${targetPathogen.pathogen}.`,
+        recommendedAlternatives: []
+      };
+    }
+
+    const [canonicalName, stats] = matchedDrugEntry;
+    let alertSeverity: AntibiogramRxEvaluation['alertSeverity'] = 'SAFE';
+    if (stats.resistantPercent >= 30) alertSeverity = 'CRITICAL_RESISTANCE_WARNING';
+    else if (stats.resistantPercent >= 15 || stats.awareCategory === 'RESERVE') alertSeverity = 'CAUTION_MONITOR';
+
+    const recommendedAlternatives = Object.entries(targetPathogen.antibioticMatrix)
+      .filter(([name, s]) => name !== canonicalName && s.susceptiblePercent >= 80)
+      .sort((a, b) => b[1].susceptiblePercent - a[1].susceptiblePercent)
+      .slice(0, 3)
+      .map(([name, s]) => ({
+        drugName: name,
+        sensitivityRate: s.susceptiblePercent,
+        awareCategory: s.awareCategory,
+        dosageGuidance: `Verify renal function and culture-directed dosing per WHO ${s.awareCategory} stewardship.`
+      }));
 
     return {
-      drugName: drugNameClean,
-      facilityResistanceRate: matchedResistant,
-      facilitySensitivityRate: matchedSusceptible,
-      awareCategory: matchedCategory,
+      drugName: canonicalName,
+      dataAvailable: true,
+      facilityResistanceRate: stats.resistantPercent,
+      facilitySensitivityRate: stats.susceptiblePercent,
+      awareCategory: stats.awareCategory,
       alertSeverity,
-      reasoning,
+      reasoning:
+        alertSeverity === 'CRITICAL_RESISTANCE_WARNING'
+          ? `Institutional resistance to ${canonicalName} for ${targetPathogen.pathogen} is ${stats.resistantPercent}% (${targetPathogen.isolateCount} isolates, ${facilityData.periodYear}). Consider susceptible alternatives.`
+          : `${canonicalName} shows ${stats.susceptiblePercent}% susceptibility against ${targetPathogen.pathogen} (${targetPathogen.isolateCount} isolates, ${facilityData.periodYear}).`,
       recommendedAlternatives
     };
   }

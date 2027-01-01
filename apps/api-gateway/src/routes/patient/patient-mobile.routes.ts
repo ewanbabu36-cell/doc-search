@@ -1015,11 +1015,7 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
     });
   });
 
-  // Dose logging store to persist daily dose compliance
-  const doseLogMap = new Map<string, { status: 'TAKEN' | 'SNOOZED' | 'SKIPPED'; takenAt: string | null }>();
-  doseLogMap.set('dose-1', { status: 'TAKEN', takenAt: '07:32 AM' });
-
-  // 4b. Smart Doctor Prescription Dose & Time Alert Schedule Engine
+  // 4b. Smart Doctor Prescription Dose & Time Alert Schedule Engine (DB-Backed Adherence Logs)
   app.get('/api/v1/patient/medications/schedule', async (request, reply) => {
     const { phone } = request.query as { phone?: string };
     if (!phone) {
@@ -1059,9 +1055,36 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
       .limit(1);
 
     let patientName = 'Patient';
+    let patientTenantId: string | null = null;
     if (contact?.patientId) {
       const [pat] = await db.select().from(patients).where(eq(patients.id, contact.patientId)).limit(1);
-      if (pat) patientName = `${pat.firstName} ${pat.lastName}`.trim();
+      if (pat) {
+        patientName = `${pat.firstName} ${pat.lastName}`.trim();
+        patientTenantId = pat.tenantId;
+      }
+    }
+
+    // Load persisted dose logs from PostgreSQL 18 (HMAC-signed RLS context, zero in-memory Map state)
+    const persistedLogs = new Map<string, { status: 'TAKEN' | 'SNOOZED' | 'SKIPPED'; takenAt: string | null }>();
+    if (patientTenantId) {
+      const logRows = await withSecurityContext<Array<Record<string, unknown>>>(
+        db,
+        { tenantId: patientTenantId, userId: contact?.patientId || 'patient', isSuperAdmin: false },
+        async (tx) => {
+          const logRes = await tx.execute(sql`
+            SELECT dose_id, status, taken_at
+            FROM clinical.patient_dose_logs
+            WHERE tenant_id = ${patientTenantId} AND patient_phone = ${last10}
+          `);
+          return (logRes.rows || []) as Array<Record<string, unknown>>;
+        }
+      );
+      for (const row of logRows) {
+        persistedLogs.set(String(row['dose_id']), {
+          status: String(row['status']) as 'TAKEN' | 'SNOOZED' | 'SKIPPED',
+          takenAt: row['taken_at'] ? String(row['taken_at']) : null
+        });
+      }
     }
 
     // 2. Fetch Latest Consultation & Doctor
@@ -1156,9 +1179,9 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         voiceAdvice = `${name}: रात को सोने से पहले 1 गोली लें। एलर्जी और सर्दी से राहत के लिए।`;
       }
 
-      const log = doseLogMap.get(doseId);
-      const status = log?.status || (timeSlot === 'MORNING' ? 'TAKEN' : 'PENDING');
-      const takenAt = log?.takenAt || (status === 'TAKEN' ? '07:32 AM' : null);
+      const log = persistedLogs.get(doseId);
+      const status = log?.status || 'PENDING';
+      const takenAt = log?.takenAt || null;
 
       const totalDays = parseInt(m.duration, 10) || 5;
       const daysRemaining = Math.max(1, totalDays - (idx === 1 ? 2 : 1));
@@ -1238,18 +1261,58 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
       });
     }
 
-    const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const { last10, withCountry } = normalizePhone(payload.mobileNumber);
+    const db = getDatabase();
+    const [contact] = await db
+      .select({ patientId: patientContacts.patientId })
+      .from(patientContacts)
+      .where(
+        or(
+          eq(patientContacts.primaryMobile, last10),
+          eq(patientContacts.primaryMobile, withCountry),
+          sql`${patientContacts.primaryMobile} LIKE ${`%${last10}`}`
+        )
+      )
+      .limit(1);
+    if (!contact?.patientId) {
+      return reply.status(404).send({
+        success: false,
+        error: 'PATIENT_NOT_FOUND',
+        message: 'No registered patient profile matched this mobile number.'
+      });
+    }
+    const [pat] = await db.select({ id: patients.id, tenantId: patients.tenantId }).from(patients).where(eq(patients.id, contact.patientId)).limit(1);
+    if (!pat?.tenantId) {
+      return reply.status(404).send({ success: false, error: 'PATIENT_NOT_FOUND', message: 'Patient tenant context missing.' });
+    }
 
-    doseLogMap.set(payload.doseId, {
-      status: payload.status,
-      takenAt: payload.status === 'TAKEN' ? timeStr : null
-    });
+    const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const takenAtValue = payload.status === 'TAKEN' ? timeStr : null;
+
+    await withSecurityContext(
+      db,
+      { tenantId: pat.tenantId, userId: pat.id, isSuperAdmin: false },
+      async (tx) => {
+        await tx.execute(sql`
+          INSERT INTO clinical.patient_dose_logs (
+            tenant_id, patient_id, patient_phone, dose_id, status, taken_at, recorded_at, updated_at
+          ) VALUES (
+            ${pat.tenantId}, ${pat.id}, ${last10}, ${payload.doseId}, ${payload.status}, ${takenAtValue}, NOW(), NOW()
+          )
+          ON CONFLICT (tenant_id, patient_phone, dose_id)
+          DO UPDATE SET
+            status = EXCLUDED.status,
+            taken_at = EXCLUDED.taken_at,
+            updated_at = NOW()
+        `);
+      }
+    );
 
     return reply.send({
       success: true,
       message: payload.status === 'TAKEN'
-        ? 'Dawa safaltapoorvak le li gayi! Adherence score update ho gaya.'
-        : 'Reminder snooze kiya gaya (15 minute baad phir yaad dilayenge).',
+        ? 'Dose recorded as taken in patient adherence ledger.'
+        : 'Dose status updated in patient adherence ledger.',
       doseId: payload.doseId,
       status: payload.status,
       recordedAt: timeStr
@@ -1914,7 +1977,7 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
   app.get('/api/v1/patient-mobile/profile/:patientId', getProfileHandler);
 
   // ==========================================
-  // Prescription Scan & Upload (Parchi OCR - Authenticated)
+  // Prescription Scan & Upload (Parchi OCR - Configurable Multimodal Provider, Fail-Closed)
   // ==========================================
   const uploadParchiHandler = async (request: any, reply: any) => {
     const authCheck = verifyPatientSessionToken(request.headers?.authorization);
@@ -1924,27 +1987,117 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const body = (request.body || {}) as Record<string, any>;
-    const scanId = `PARCHI-${Date.now().toString(36).toUpperCase()}`;
-    const scannedRecord = {
-      id: scanId,
-      scannedAt: new Date().toISOString(),
-      sourceType: body['sourceType'] || 'CAMERA_SCAN',
-      doctorName: body['doctorName'] || 'Dr. Alok Sharma, MD',
-      clinicHospital: body['clinicHospital'] || 'DocSearch General OPD Clinic',
-      consultationDate: new Date().toLocaleDateString('en-IN'),
-      diagnosis: body['diagnosis'] || 'Acute Upper Respiratory Infection & Pyrexia',
-      medicines: body['medicines'] || [
-        { name: 'Paracetamol 650mg', dosage: '1 Tab TID (Post Meals)', timing: 'AFTER_FOOD', duration: '3 Days' },
-        { name: 'Azithromycin 500mg', dosage: '1 Tab OD (Post Lunch)', timing: 'AFTER_FOOD', duration: '3 Days' },
-        { name: 'Pantoprazole 40mg', dosage: '1 Tab OD (Before Breakfast)', timing: 'EMPTY_STOMACH', duration: '5 Days' }
-      ],
-      confidenceScore: 0.96,
-      aiNotes: 'Clinical OCR verified: All active brand names mapped to Jan Aushadhi generic equivalents.'
-    };
+    const provider = process.env['OCR_VISION_PROVIDER'] || 'NONE';
+    const geminiKey = process.env['GEMINI_API_KEY'];
 
+    if (provider !== 'GEMINI_VISION' || !geminiKey) {
+      return reply.status(503).send({
+        success: false,
+        error: {
+          code: 'FEATURE_NOT_CONFIGURED',
+          message:
+            'Prescription OCR Vision provider (OCR_VISION_PROVIDER=GEMINI_VISION and GEMINI_API_KEY) is not configured. Synthetic OCR prescriptions are disabled.'
+        }
+      });
+    }
+
+    const imageBase64 = typeof body['imageBase64'] === 'string' ? body['imageBase64'].trim() : '';
+    const mimeType = typeof body['mimeType'] === 'string' ? body['mimeType'].trim() : 'image/jpeg';
+    if (!imageBase64 || !/^image\/(jpeg|png|webp)$/.test(mimeType)) {
+      return reply.status(400).send({
+        success: false,
+        error: 'INVALID_IMAGE_PAYLOAD',
+        message: 'Valid imageBase64 and mimeType (image/jpeg, image/png, image/webp) are required.'
+      });
+    }
+    if (body['consentAccepted'] !== true) {
+      return reply.status(400).send({
+        success: false,
+        error: 'DPDP_CONSENT_REQUIRED',
+        message: 'Explicit consent (consentAccepted: true) is required before sending prescription images to AI OCR.'
+      });
+    }
+
+    const { GoogleGenAI } = await import('@google/genai');
+    const ai = new GoogleGenAI({ apiKey: geminiKey });
+    const modelName = process.env['GEMINI_SCRIBE_MODEL'] || 'gemini-2.5-flash';
+
+    const response = await ai.models.generateContent({
+      model: modelName,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType, data: imageBase64 } },
+            {
+              text:
+                'Extract structured prescription details from this medical prescription image as strict JSON: { "doctorName": string|null, "clinicHospital": string|null, "consultationDate": string|null, "diagnosis": string|null, "medicines": [{ "name": string, "dosage": string|null, "timing": string|null, "duration": string|null }] }. Never guess unreadable names; use null when unclear.'
+            }
+          ]
+        }
+      ],
+      config: { responseMimeType: 'application/json', temperature: 0.1 }
+    });
+
+    const rawText = response.text;
+    if (!rawText) {
+      return reply.status(502).send({
+        success: false,
+        error: { code: 'OCR_EMPTY_RESPONSE', message: 'OCR provider returned an empty extraction.' }
+      });
+    }
+
+    let extracted: any;
+    try {
+      extracted = JSON.parse(rawText);
+    } catch {
+      return reply.status(502).send({
+        success: false,
+        error: { code: 'OCR_INVALID_JSON', message: 'OCR extraction could not be parsed safely.' }
+      });
+    }
+
+    const db = getDatabase();
+    const rawMeds = Array.isArray(extracted?.medicines) ? extracted.medicines : [];
+    const verifiedMedicines: Array<Record<string, unknown>> = [];
+    for (const m of rawMeds) {
+      const medName = String(m?.name || '').trim();
+      if (!medName) continue;
+      const catRes = await db.execute(sql`
+        SELECT id, brand_name, generic_name FROM clinical.medication_catalog
+        WHERE LOWER(brand_name) LIKE ${'%' + medName.toLowerCase() + '%'}
+           OR LOWER(generic_name) LIKE ${'%' + medName.toLowerCase() + '%'}
+        LIMIT 1
+      `);
+      const match = (catRes.rows?.[0] || null) as Record<string, unknown> | null;
+      verifiedMedicines.push({
+        name: medName,
+        dosage: m?.dosage ?? null,
+        timing: m?.timing ?? null,
+        duration: m?.duration ?? null,
+        catalogMatched: Boolean(match),
+        catalogGenericName: match ? match['generic_name'] ?? null : null,
+        requiresPatientConfirmation: true
+      });
+    }
+
+    const scanId = `PARCHI-${Date.now().toString(36).toUpperCase()}`;
     return reply.status(201).send({
       success: true,
-      data: scannedRecord
+      data: {
+        id: scanId,
+        scannedAt: new Date().toISOString(),
+        sourceType: 'CAMERA_SCAN',
+        provider: `GEMINI_VISION:${modelName}`,
+        doctorName: extracted?.doctorName ?? null,
+        clinicHospital: extracted?.clinicHospital ?? null,
+        consultationDate: extracted?.consultationDate ?? null,
+        diagnosis: extracted?.diagnosis ?? null,
+        medicines: verifiedMedicines,
+        confidenceScore: null,
+        requiresPatientConfirmation: true,
+        disclaimer: 'AI-assisted extraction only. Verify every medicine and dose against the physical prescription or with your pharmacist/doctor.'
+      }
     });
   };
 

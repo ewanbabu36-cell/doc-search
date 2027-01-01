@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, Button, Badge } from '@docsearch/ui-kit';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface InpatientEmarOrder {
   orderId: string;
@@ -41,77 +42,6 @@ export interface FiveRightsCheckResult {
   allergyMessage?: string | undefined;
 }
 
-const DEFAULT_SCHEDULED_ORDERS: InpatientEmarOrder[] = [
-  {
-    orderId: 'EMAR-ORD-101',
-    patientId: 'PAT-2026-102',
-    patientName: 'Kishore Kumar',
-    uhid: 'UHID-2026-102',
-    bedCode: 'ICU-BED-04',
-    wardName: 'Medical ICU (Floor 3)',
-    allergies: ['Penicillin', 'Cephalosporins'],
-    drugName: 'Inj. Pantoprazole Sodium',
-    strength: '40mg',
-    prescribedDose: '40mg IV Push',
-    route: 'INTRAVENOUS',
-    scheduledTime: '08:00 AM',
-    isHighAlertDrug: false,
-    status: 'SCHEDULED',
-    orderedByDoctor: 'Dr. Amitabh Verma (Gastroenterology)'
-  },
-  {
-    orderId: 'EMAR-ORD-102',
-    patientId: 'PAT-2026-102',
-    patientName: 'Kishore Kumar',
-    uhid: 'UHID-2026-102',
-    bedCode: 'ICU-BED-04',
-    wardName: 'Medical ICU (Floor 3)',
-    allergies: ['Penicillin', 'Cephalosporins'],
-    drugName: 'Inj. Human Regular Actrapid Insulin',
-    strength: '40 IU/ml',
-    prescribedDose: '6 Units SC Subcutaneous',
-    route: 'SUBCUTANEOUS',
-    scheduledTime: '08:30 AM',
-    isHighAlertDrug: true,
-    status: 'SCHEDULED',
-    orderedByDoctor: 'Dr. Amitabh Verma (Gastroenterology)'
-  },
-  {
-    orderId: 'EMAR-ORD-103',
-    patientId: 'PAT-2026-108',
-    patientName: 'Sunita Deshmukh',
-    uhid: 'UHID-2026-108',
-    bedCode: 'POST-OP-02',
-    wardName: 'Surgical Step-Down Ward',
-    allergies: ['NSAIDs / Ibuprofen'],
-    drugName: 'Inj. Paracetamol Infusion',
-    strength: '1000mg / 100ml',
-    prescribedDose: '1000mg IV Infusion over 15 min',
-    route: 'INTRAVENOUS',
-    scheduledTime: '09:00 AM',
-    isHighAlertDrug: false,
-    status: 'SCHEDULED',
-    orderedByDoctor: 'Dr. Rajesh Khanna (Orthopedics)'
-  },
-  {
-    orderId: 'EMAR-ORD-104',
-    patientId: 'PAT-2026-115',
-    patientName: 'Vikramaditya Roy',
-    uhid: 'UHID-2026-115',
-    bedCode: 'CCU-BED-01',
-    wardName: 'Coronary Care Unit',
-    allergies: ['Contrast Media'],
-    drugName: 'Inj. Heparin Sodium',
-    strength: '5000 IU/ml',
-    prescribedDose: '5000 IU IV Bolus',
-    route: 'INTRAVENOUS',
-    scheduledTime: '09:30 AM',
-    isHighAlertDrug: true,
-    status: 'SCHEDULED',
-    orderedByDoctor: 'Dr. Sanjeev Kapoor (Cardiology)'
-  }
-];
-
 export interface Bedside5RightsEmarScannerViewProps {
   onAdministerCompleted?: ((orderId: string, timestamp: string, nurseName: string) => void) | undefined;
 }
@@ -119,18 +49,65 @@ export interface Bedside5RightsEmarScannerViewProps {
 export const Bedside5RightsEmarScannerView: React.FC<Bedside5RightsEmarScannerViewProps> = ({
   onAdministerCompleted
 }) => {
-  const [orders, setOrders] = useState<InpatientEmarOrder[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('docsearch_emar_orders');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return DEFAULT_SCHEDULED_ORDERS;
-  });
+  const [orders, setOrders] = useState<InpatientEmarOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState<boolean>(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
 
-  const [selectedOrderId, setSelectedOrderId] = useState<string>('EMAR-ORD-101');
+  const loadOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    setOrdersError(null);
+    try {
+      // Purge any legacy plaintext PHI stored in localStorage
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem('docsearch_emar_orders');
+        } catch {}
+      }
+      const res = await secureFetch('/api/v1/partner/inpatient/admissions?status=ADMITTED');
+      const json = (await res.json()) as { success?: boolean; data?: Array<Record<string, unknown>>; error?: { message?: string } };
+      if (!res.ok || !json.success) {
+        throw new Error(json?.error?.message || `Failed to load inpatient admissions (HTTP ${res.status})`);
+      }
+      const mapped: InpatientEmarOrder[] = [];
+      for (const a of Array.isArray(json.data) ? json.data : []) {
+        const meds = Array.isArray(a['activeMedications']) ? (a['activeMedications'] as Array<Record<string, unknown>>) : [];
+        for (const m of meds) {
+          mapped.push({
+            orderId: String(m['orderId'] || m['id'] || ''),
+            patientId: String(a['patientId'] || ''),
+            patientName: String(a['patientName'] || ''),
+            uhid: String(a['uhid'] || a['patientId'] || ''),
+            bedCode: String(a['bedCode'] || a['bedNumber'] || ''),
+            wardName: String(a['wardName'] || ''),
+            allergies: Array.isArray(a['allergies']) ? (a['allergies'] as string[]) : [],
+            drugName: String(m['drugName'] || m['medicationName'] || ''),
+            strength: String(m['strength'] || ''),
+            prescribedDose: String(m['dose'] || m['prescribedDose'] || ''),
+            route: (String(m['route'] || 'ORAL').toUpperCase() as InpatientEmarOrder['route']),
+            scheduledTime: String(m['scheduledTime'] || ''),
+            isHighAlertDrug: Boolean(m['isHighAlertDrug']),
+            status: (String(m['status'] || 'SCHEDULED').toUpperCase() as InpatientEmarOrder['status']),
+            orderedByDoctor: String(m['orderedByDoctor'] || a['doctorName'] || '')
+          });
+        }
+      }
+      setOrders(mapped);
+    } catch (err) {
+      setOrdersError(err instanceof Error ? err.message : 'Unable to load inpatient eMAR orders.');
+      setOrders([]);
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
+
+  const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const activeOrder = orders.find((o) => o.orderId === selectedOrderId) || orders[0];
+  void ordersLoading;
+  void ordersError;
 
   // Barcode Scanning State
   const [patientScanInput, setPatientScanInput] = useState<string>('');
@@ -151,14 +128,7 @@ export const Bedside5RightsEmarScannerView: React.FC<Bedside5RightsEmarScannerVi
   const patientScanRef = useRef<HTMLInputElement>(null);
   const medicationScanRef = useRef<HTMLInputElement>(null);
 
-  // Save changes to localStorage
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('docsearch_emar_orders', JSON.stringify(orders));
-      } catch {}
-    }
-  }, [orders]);
+  // Zero plaintext PHI persisted to localStorage; orders remain in-memory synced from backend API.
 
   // Compute 5 Rights Audit
   const auditResult: FiveRightsCheckResult = React.useMemo(() => {

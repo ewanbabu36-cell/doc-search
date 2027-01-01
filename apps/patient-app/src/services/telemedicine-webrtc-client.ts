@@ -2,7 +2,8 @@ import { getApiBaseUrl } from '../utils/portal-urls.js';
 import { secureFetch } from '../utils/secure-fetch.js';
 
 /**
- * Patient App - WebRTC Telemedicine Client & Cross-Origin Signaling Bridge
+ * Patient App - WebRTC Telemedicine Client (TURN/STUN Configurable + SSE Signaling)
+ * Removes procedural canvas fallback in production and replaces 800ms polling with SSE.
  */
 
 export interface TeleLivePrescription {
@@ -16,56 +17,142 @@ export interface TeleSignalPacket {
   id: string;
   senderRole: 'DOCTOR' | 'PATIENT';
   type: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE' | 'CALL_STATUS' | 'RX_SYNC' | 'END_CALL';
-  payload: any;
+  payload: unknown;
   timestamp: string;
+}
+
+export function getConfiguredIceServers(): RTCIceServer[] {
+  const servers: RTCIceServer[] = [];
+  const envObj = (typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env) || {};
+
+  const stunRaw = envObj['VITE_STUN_SERVER_URLS'] || 'stun:stun.l.google.com:19302';
+  const stunUrls = stunRaw
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  if (stunUrls.length > 0) {
+    servers.push({ urls: stunUrls });
+  }
+
+  const turnUrl = envObj['VITE_TURN_SERVER_URL']?.trim();
+  if (turnUrl) {
+    const entry: RTCIceServer = { urls: turnUrl };
+    if (envObj['VITE_TURN_USERNAME']) entry.username = envObj['VITE_TURN_USERNAME'];
+    if (envObj['VITE_TURN_CREDENTIAL']) entry.credential = envObj['VITE_TURN_CREDENTIAL'];
+    servers.push(entry);
+  }
+
+  return servers;
 }
 
 export class TelemedicineWebRtcClient {
   private gatewayBaseUrl: string;
-  private pollInterval: any = null;
+  private eventSource: EventSource | null = null;
+  private pollInterval: ReturnType<typeof setInterval> | null = null;
   private lastPolledTime: string = new Date(0).toISOString();
 
   constructor(gatewayBaseUrl?: string) {
-    if (gatewayBaseUrl) {
-      this.gatewayBaseUrl = gatewayBaseUrl;
-    } else {
-      this.gatewayBaseUrl = getApiBaseUrl();
-    }
+    this.gatewayBaseUrl = gatewayBaseUrl || getApiBaseUrl();
   }
 
-  public async joinSession(callId: string, doctorName?: string, patientName?: string): Promise<any> {
-    try {
-      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/initiate`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callId, doctorName, patientName })
-      });
-      const data = (await res.json()) as any;
-      return data?.session;
-    } catch (err) {
-      console.warn('[Telemedicine] Error joining session via gateway:', err);
-      return null;
+  public createPeerConnection(): RTCPeerConnection {
+    return new RTCPeerConnection({
+      iceServers: getConfiguredIceServers(),
+      iceCandidatePoolSize: 4
+    });
+  }
+
+  public async joinSession(callId: string, doctorName: string, patientName: string): Promise<unknown> {
+    const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/initiate`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callId, doctorName, patientName })
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to join telemedicine session (HTTP ${res.status})`);
     }
+    const data = (await res.json()) as { session?: unknown };
+    return data?.session ?? null;
   }
 
   public async sendSignal(
     callId: string,
     senderRole: 'DOCTOR' | 'PATIENT',
-    type: 'OFFER' | 'ANSWER' | 'ICE_CANDIDATE' | 'CALL_STATUS' | 'RX_SYNC' | 'END_CALL',
-    payload: any
+    type: TeleSignalPacket['type'],
+    payload: unknown
   ): Promise<boolean> {
-    try {
-      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/signal/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callId, senderRole, type, payload })
-      });
-      return res.ok;
-    } catch (err) {
-      console.warn('[Telemedicine] Error sending signal packet:', err);
-      return false;
+    const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/signal/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callId, senderRole, type, payload })
+    });
+    return res.ok;
+  }
+
+  /**
+   * Connects to real-time SSE signaling stream backed by Redis Pub/Sub.
+   * Falls back to 2.5s polling only if EventSource fails or is unavailable.
+   */
+  public startSignalStream(
+    callId: string,
+    myRole: 'DOCTOR' | 'PATIENT',
+    callbacks: {
+      onSignal?: (packet: TeleSignalPacket) => void;
+      onRxSync?: (rx: TeleLivePrescription) => void;
+      onStatusChange?: (status: string) => void;
+      onError?: (err: Error) => void;
     }
+  ): () => void {
+    this.stopSignalPolling();
+
+    if (typeof EventSource !== 'undefined') {
+      const streamUrl = `${this.gatewayBaseUrl}/api/v1/telemedicine/signal/stream/${encodeURIComponent(callId)}?role=${myRole}`;
+      try {
+        const es = new EventSource(streamUrl, { withCredentials: true });
+        this.eventSource = es;
+
+        es.addEventListener('signal', (evt) => {
+          try {
+            const packet = JSON.parse((evt as MessageEvent).data) as TeleSignalPacket;
+            if (packet.type === 'RX_SYNC' && callbacks.onRxSync) {
+              callbacks.onRxSync(packet.payload as TeleLivePrescription);
+            }
+            callbacks.onSignal?.(packet);
+          } catch {
+            // Ignore malformed frame
+          }
+        });
+
+        es.addEventListener('status', (evt) => {
+          try {
+            const payload = JSON.parse((evt as MessageEvent).data) as {
+              status?: string;
+              livePrescription?: TeleLivePrescription | null;
+            };
+            if (payload.status) callbacks.onStatusChange?.(payload.status);
+            if (payload.livePrescription && callbacks.onRxSync) callbacks.onRxSync(payload.livePrescription);
+          } catch {
+            // Ignore malformed frame
+          }
+        });
+
+        es.onerror = () => {
+          callbacks.onError?.(new Error('Real-time signaling stream disconnected; switching to fallback poll.'));
+          es.close();
+          if (this.eventSource === es) {
+            this.eventSource = null;
+            this.startSignalPolling(callId, myRole, callbacks, 2500);
+          }
+        };
+
+        return () => this.stopSignalPolling();
+      } catch {
+        // Fall through to polling fallback
+      }
+    }
+
+    return this.startSignalPolling(callId, myRole, callbacks, 2500);
   }
 
   public startSignalPolling(
@@ -76,129 +163,83 @@ export class TelemedicineWebRtcClient {
       onRxSync?: (rx: TeleLivePrescription) => void;
       onStatusChange?: (status: string) => void;
     },
-    intervalMs: number = 800
+    intervalMs = 2500
   ): () => void {
     this.stopSignalPolling();
 
     const checkSignals = async () => {
       try {
-        const url = `${this.gatewayBaseUrl}/api/v1/telemedicine/signal/poll/${callId}?role=${myRole}&since=${encodeURIComponent(
+        const url = `${this.gatewayBaseUrl}/api/v1/telemedicine/signal/poll/${encodeURIComponent(callId)}?role=${myRole}&since=${encodeURIComponent(
           this.lastPolledTime
         )}`;
         const res = await secureFetch(url);
-        if (res.ok) {
-          const data = (await res.json()) as any;
-          if (data.latestTimestamp) {
-            this.lastPolledTime = data.latestTimestamp;
-          }
-          if (data.status && callbacks.onStatusChange) {
-            callbacks.onStatusChange(data.status);
-          }
-          if (data.livePrescription && callbacks.onRxSync) {
-            callbacks.onRxSync(data.livePrescription);
-          }
-          if (Array.isArray(data.signals)) {
-            for (const sig of data.signals) {
-              if (sig.type === 'RX_SYNC' && callbacks.onRxSync) {
-                callbacks.onRxSync(sig.payload);
-              }
-              if (callbacks.onSignal) {
-                callbacks.onSignal(sig);
-              }
-            }
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          latestTimestamp?: string;
+          status?: string;
+          livePrescription?: TeleLivePrescription;
+          signals?: TeleSignalPacket[];
+        };
+        if (data.latestTimestamp) this.lastPolledTime = data.latestTimestamp;
+        if (data.status) callbacks.onStatusChange?.(data.status);
+        if (data.livePrescription) callbacks.onRxSync?.(data.livePrescription);
+        if (Array.isArray(data.signals)) {
+          for (const sig of data.signals) {
+            if (sig.type === 'RX_SYNC') callbacks.onRxSync?.(sig.payload as TeleLivePrescription);
+            callbacks.onSignal?.(sig);
           }
         }
       } catch {
-        // Non-fatal network hiccup during poll
+        // Non-fatal network hiccup
       }
     };
 
-    this.pollInterval = setInterval(checkSignals, intervalMs);
+    this.pollInterval = setInterval(() => void checkSignals(), intervalMs);
     void checkSignals();
-
     return () => this.stopSignalPolling();
   }
 
   public stopSignalPolling() {
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
     if (this.pollInterval) {
       clearInterval(this.pollInterval);
       this.pollInterval = null;
     }
   }
 
-  public async getMediaStream(requestAudio: boolean = true, requestVideo: boolean = true): Promise<MediaStream> {
-    if (typeof window !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          video: requestVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
-          audio: requestAudio
-        });
-      } catch (mediaErr) {
-        console.info('[Telemedicine] Physical camera unavailable; generating procedural canvas stream:', mediaErr);
-      }
+  /**
+   * Requests real camera/microphone stream. Never substitutes fake procedural canvas video in production.
+   */
+  public async getMediaStream(requestAudio = true, requestVideo = true): Promise<MediaStream> {
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Camera and microphone access is not supported in this browser or context (HTTPS required).');
     }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    const ctx = canvas.getContext('2d')!;
-
-    let frame = 0;
-    const drawAnimation = () => {
-      frame++;
-      ctx.fillStyle = '#1E293B';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.2)';
-      ctx.lineWidth = 1;
-      for (let x = 0; x < canvas.width; x += 40) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#10B981';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      const centerY = canvas.height / 2;
-      for (let x = 0; x < canvas.width; x += 5) {
-        const offset = (x + frame * 3) % canvas.width;
-        let y = centerY;
-        if (offset > 200 && offset < 230) {
-          y -= 35 * Math.sin(((offset - 200) / 30) * Math.PI);
-        } else if (offset >= 230 && offset < 260) {
-          y += 20 * Math.sin(((offset - 230) / 30) * Math.PI);
-        }
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-
-      ctx.fillStyle = '#6EE7B7';
-      ctx.font = '14px sans-serif';
-      ctx.fillText('Aarogya360 Patient Mobile Cam • 720p HD Active', 20, canvas.height - 24);
-
-      requestAnimationFrame(drawAnimation);
-    };
-    drawAnimation();
-
-    return canvas.captureStream(30);
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: requestVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } : false,
+        audio: requestAudio
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(`Camera/microphone permission denied or device unavailable: ${msg}`);
+    }
   }
 
-  public async endSession(callId: string, durationSeconds: number, summaryNotes?: string): Promise<any> {
+  public async endSession(callId: string, durationSeconds: number, summaryNotes?: string): Promise<unknown> {
     this.stopSignalPolling();
-    try {
-      const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/end`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ callId, durationSeconds, summaryNotes })
-      });
-      return await res.json();
-    } catch (err) {
-      console.warn('[Telemedicine] Error ending session:', err);
-      return null;
+    const res = await secureFetch(`${this.gatewayBaseUrl}/api/v1/telemedicine/session/end`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callId, durationSeconds, summaryNotes })
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to end telemedicine session (HTTP ${res.status})`);
     }
+    return await res.json();
   }
 }
 

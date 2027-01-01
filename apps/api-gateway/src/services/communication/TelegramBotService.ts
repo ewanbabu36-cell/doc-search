@@ -29,7 +29,7 @@ export interface TelegramSendMessageRequest {
 export interface TelegramDeliveryResult {
   success: boolean;
   messageId: string | number;
-  dispatchMode: 'TELEGRAM_API' | 'SIMULATED';
+  dispatchMode: 'TELEGRAM_API' | 'NOT_CONFIGURED' | 'DELIVERY_FAILED' | 'SIMULATED';
   chatId: string | number;
   formattedText: string;
   timestamp: string;
@@ -174,9 +174,25 @@ export class TelegramBotService {
       }
     }
 
-    // 2. Simulated High-Fidelity Fallback
+    // Fail closed in production or when explicit dev simulation is disabled
+    const allowSim = process.env['NODE_ENV'] !== 'production' && process.env['ALLOW_DEV_SIMULATION'] === 'true';
+    if (!allowSim) {
+      const configured = this.isConfigured();
+      return {
+        success: false,
+        messageId: '',
+        dispatchMode: configured ? 'DELIVERY_FAILED' : 'NOT_CONFIGURED',
+        chatId: req.chatId,
+        formattedText: req.text,
+        timestamp: new Date().toISOString(),
+        error: configured
+          ? 'Telegram Bot API dispatch failed.'
+          : 'TELEGRAM_BOT_TOKEN is not configured.'
+      };
+    }
+
     const simMessageId = `sim_tg_${Date.now()}`;
-    logger.info(`[TELEGRAM_SIMULATED] Outbound to chat ${req.chatId}:\n${req.text}`);
+    logger.info(`[TELEGRAM_SIMULATED] Outbound to chat ${req.chatId}`);
 
     return {
       success: true,
