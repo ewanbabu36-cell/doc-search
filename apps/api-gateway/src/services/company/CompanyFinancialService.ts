@@ -10,8 +10,9 @@ import {
   eq
 } from '@docsearch/database';
 import { type SessionContext } from '@docsearch/auth';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
 import { commercialFinanceService } from './CommercialFinanceService.js';
+const logger = createLogger('companyfinancialservice');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -192,7 +193,7 @@ export class CompanyFinancialService {
           })
           .catch(() => {});
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in companyfinancialservice', { error: String(_err) }); }
 
     try {
       const dataDir = path.dirname(CONFIG_FILE);
@@ -232,7 +233,7 @@ export class CompanyFinancialService {
       const dataDir = path.dirname(CONFIG_FILE);
       if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
       fs.writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8');
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in companyfinancialservice', { error: String(_err) }); }
 
     const db = getDatabase();
     if (db) {
@@ -261,7 +262,7 @@ export class CompanyFinancialService {
       const dataDir = path.dirname(PAYMENTS_FILE);
       if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
       fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(payments, null, 2), 'utf-8');
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in companyfinancialservice', { error: String(_err) }); }
 
     const db = getDatabase();
     if (db) {

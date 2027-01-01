@@ -177,6 +177,10 @@ export const ForensicLeakInvestigatorModal: React.FC<ForensicLeakInvestigatorMod
           overflowY: 'auto'
         }}
       >
+        {/* Honest UI-only status notice */}
+        <div role="status" data-preview-only="true" style={{ padding: '10px 14px', marginBottom: '12px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+          PREVIEW UI ONLY — Displays static sample fixtures. Not connected to live PostgreSQL or external telemetry/gateways.
+        </div>
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-800" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #1E293B', paddingBottom: '12px' }}>
           <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -186,8 +190,8 @@ export const ForensicLeakInvestigatorModal: React.FC<ForensicLeakInvestigatorMod
                 <h2 className="text-lg font-black text-white" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 900, color: '#F8FAFC' }}>
                   FORENSIC WATERMARK &amp; LEAK INVESTIGATOR
                 </h2>
-                <Badge variant="success">
-                  LIVE PHI ATTRIBUTION ACTIVE
+                <Badge variant="warning">
+                  SAMPLE PREVIEW — NOT LIVE
                 </Badge>
               </div>
               <p className="text-xs text-slate-400" style={{ margin: 0, fontSize: '0.75rem', color: '#94A3B8', marginTop: '2px' }}>

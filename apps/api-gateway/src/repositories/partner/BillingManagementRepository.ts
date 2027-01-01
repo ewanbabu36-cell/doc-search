@@ -396,8 +396,8 @@ export class BillingManagementRepository {
 
       let list = rows.map((r) => {
         const inv = r.invoice;
-        const patName = [r.patientFirstName, r.patientLastName].filter(Boolean).join(' ').trim() || 'Eleanor Vance';
-        const patMrn = r.patientMrn || 'MRN-2026-00891';
+        const patName = [r.patientFirstName, r.patientLastName].filter(Boolean).join(' ').trim() || 'Unknown Patient';
+        const patMrn = r.patientMrn || null;
         const invPayments = paymentsByInvoice.get(inv.id) || [];
         const totalAmount = Number(inv.totalAmount || 0);
         const paidAmount = Number(inv.paidAmount || 0);
@@ -492,8 +492,8 @@ export class BillingManagementRepository {
         .from(billingPayments)
         .where(and(eq(billingPayments.tenantId, tenantId), eq(billingPayments.invoiceId, invoiceId)));
 
-      const patName = [(found as any).patientFirstName, (found as any).patientLastName].filter(Boolean).join(' ').trim() || (inv as any).patientName || 'Eleanor Vance';
-      const patMrn = (found as any).patientMrn || (inv as any).patientMrn || 'MRN-2026-00891';
+      const patName = [(found as any).patientFirstName, (found as any).patientLastName].filter(Boolean).join(' ').trim() || (inv as any).patientName || 'Unknown Patient';
+      const patMrn = (found as any).patientMrn || (inv as any).patientMrn || null;
       const preAuth = meta.preAuth || null;
       const insuranceCoveredAmount = preAuth ? Number(preAuth.approvedAmount || 0) : Number(meta.insuranceCoveredAmount || 0);
       const totalAmount = Number(inv.totalAmount || 0);
@@ -537,7 +537,7 @@ export class BillingManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const now = new Date();
-    const invoiceNumber = `INV-HOSP-${Math.floor(100000 + Math.random() * 900000)}`;
+    const invoiceNumber = `INV-HOSP-${crypto.randomInt(100000, 1000000)}`;
 
     const rawItems = input.items || (input.lineItems?.map((li) => ({
       serviceName: li.description || li.serviceName || 'Clinical Service',
@@ -681,55 +681,53 @@ export class BillingManagementRepository {
         try {
           const [p] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, record.tenantId)).limit(1);
           if (p) resolvedPartnerId = p.id;
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
         let resolvedOrgId: string = record.organizationId;
         try {
           const [o] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, record.tenantId)).limit(1);
           if (o) resolvedOrgId = o.id;
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
         let resolvedBranchId: string = record.branchId;
         try {
           const [b] = await tx.select({ id: branches.id }).from(branches).where(eq(branches.tenantId, record.tenantId)).limit(1);
           if (b) resolvedBranchId = b.id;
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
         let resolvedPatientId: string = record.patientId;
-        try {
-          const [pat] = await tx
-            .select({ id: patients.id })
-            .from(patients)
-            .where(and(eq(patients.tenantId, record.tenantId), eq(patients.id, resolvedPatientId)));
+        const [pat] = await tx
+          .select({ id: patients.id, firstName: patients.firstName, lastName: patients.lastName, mrn: patients.mrn })
+          .from(patients)
+          .where(and(eq(patients.tenantId, record.tenantId), eq(patients.id, resolvedPatientId)));
 
-          if (!pat) {
-            const nameParts = (record.patientName || 'Eleanor Vance').trim().split(' ');
-            const [createdPat] = await tx.insert(patients).values({
-              id: resolvedPatientId,
-              tenantId: record.tenantId,
-              partnerId: resolvedPartnerId,
-              organizationId: resolvedOrgId,
-              branchId: resolvedBranchId,
-              mrn: input.patientName ? `MRN-2026-${Math.floor(10000 + Math.random() * 90000)}` : 'MRN-2026-00891',
-              patientCode: `PAT-${Date.now().toString().slice(-6)}`,
-              firstName: nameParts[0] || 'Eleanor',
-              lastName: nameParts.slice(1).join(' ') || 'Vance',
-              dateOfBirth: '1990-05-15',
-              gender: 'FEMALE',
-              status: 'ACTIVE'
-            } as any).returning();
-            if (createdPat) {
-              resolvedPatientId = createdPat.id;
-            }
+        if (!pat) {
+          if (!input.patientName || !input.patientName.trim()) {
+            throw AppError.notFound('Patient record not found for this invoice. Register the patient or provide patientName explicitly.');
           }
-        } catch (patErr) {
-          logger.warn('Could not auto-provision patient for invoice, checking existing tenant patient', { error: String(patErr) });
-          try {
-            const [firstPat] = await tx.select({ id: patients.id }).from(patients).where(eq(patients.tenantId, record.tenantId)).limit(1);
-            if (firstPat) {
-              resolvedPatientId = firstPat.id;
-            }
-          } catch {}
+          const nameParts = input.patientName.trim().split(/\s+/);
+          const [createdPat] = await tx.insert(patients).values({
+            id: resolvedPatientId,
+            tenantId: record.tenantId,
+            partnerId: resolvedPartnerId,
+            organizationId: resolvedOrgId,
+            branchId: resolvedBranchId,
+            mrn: input.patientMrn || `MRN-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`,
+            patientCode: `PAT-${crypto.randomInt(100000, 999999)}`,
+            firstName: nameParts[0] || input.patientName.trim(),
+            lastName: nameParts.slice(1).join(' ') || '',
+            dateOfBirth: '1900-01-01',
+            gender: 'OTHER',
+            status: 'ACTIVE'
+          } as any).returning();
+          if (!createdPat) {
+            throw new AppError({
+              message: 'Failed to provision patient record for invoice.',
+              code: ErrorCode.SERVICE_UNAVAILABLE,
+              statusCode: 503
+            });
+          }
+          resolvedPatientId = createdPat.id;
         }
 
         const isPaid = (input.paymentStatus === 'PAID') || Boolean(input.paymentMode && input.paymentMode !== 'PENDING');
@@ -830,9 +828,9 @@ export class BillingManagementRepository {
         const invoicePayments: StoredPayment[] = [];
         if (isPaid) {
           const paymentId = crypto.randomUUID();
-          const paymentNumber = `PMT-${Math.floor(100000 + Math.random() * 900000)}`;
-          const receiptNumber = `REC-${Math.floor(100000 + Math.random() * 900000)}`;
-          const txnRef = input.paymentReference || input.transactionReference || `TXN-SETTLE-${Math.floor(10000 + Math.random() * 90000)}`;
+          const paymentNumber = `PMT-${crypto.randomInt(100000, 1000000)}`;
+          const receiptNumber = `REC-${crypto.randomInt(100000, 1000000)}`;
+          const txnRef = input.paymentReference || input.transactionReference || `TXN-SETTLE-${crypto.randomInt(10000, 100000)}`;
 
           await tx.insert(billingPayments).values({
             id: paymentId,
@@ -869,7 +867,7 @@ export class BillingManagementRepository {
               issuedAt: now,
               status: 'ISSUED'
             } as unknown as typeof billingReceipts.$inferInsert);
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
           // Financial transaction for payment
           try {
@@ -891,7 +889,7 @@ export class BillingManagementRepository {
               actorId: 'Billing Cashier',
               notes: `Initial invoice payment via ${paymentMode}`
             } as unknown as typeof billingFinancialTransactions.$inferInsert);
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
           // Audit trace for payment
           try {
@@ -913,7 +911,7 @@ export class BillingManagementRepository {
               financialImpact: (-paidAmount).toFixed(2),
               reason: `Payment collected at creation via ${paymentMode}`
             } as unknown as typeof billingAuditTraces.$inferInsert);
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
           invoicePayments.push({
             id: paymentId,
@@ -945,8 +943,8 @@ export class BillingManagementRepository {
         return {
           ...record,
           id: created ? created.id : record.id,
-          patientName: record.patientName || input.patientName || 'Eleanor Vance',
-          patientMrn: input.patientMrn || 'MRN-2026-00891',
+          patientName: record.patientName || input.patientName || 'Unknown Patient',
+          patientMrn: input.patientMrn || pat?.mrn || null,
           status: status as any,
           paidAmount,
           balanceDue: dueAmount,
@@ -1172,7 +1170,7 @@ export class BillingManagementRepository {
 
     const now = new Date();
     const paymentId = crypto.randomUUID();
-    const receiptNumber = `REC-${Math.floor(100000 + Math.random() * 900000)}`;
+    const receiptNumber = `REC-${crypto.randomInt(100000, 1000000)}`;
 
     try {
       return await runInTx(db, async (tx: any) => {
@@ -1232,7 +1230,7 @@ export class BillingManagementRepository {
           }
         }
 
-        const paymentNumber = `PMT-${Math.floor(100000 + Math.random() * 900000)}`;
+        const paymentNumber = `PMT-${crypto.randomInt(100000, 1000000)}`;
         await tx.insert(billingPayments).values({
           id: paymentId,
           tenantId: input.tenantId,
@@ -1499,7 +1497,7 @@ export class BillingManagementRepository {
 
     const now = new Date();
     const refundId = crypto.randomUUID();
-    const refundNumber = `REF-${Math.floor(100000 + Math.random() * 900000)}`;
+    const refundNumber = `REF-${crypto.randomInt(100000, 1000000)}`;
     const cleanReason = input.reason.trim();
 
     try {
@@ -1790,7 +1788,7 @@ export class BillingManagementRepository {
     // 3. Atomically record payment and update invoice
     const now = input.capturedAt || new Date();
     const paymentId = crypto.randomUUID();
-    const receiptNumber = `REC-PG-${Math.floor(100000 + Math.random() * 900000)}`;
+    const receiptNumber = `REC-PG-${crypto.randomInt(100000, 1000000)}`;
 
     const newPaidAmount = (invoice.paidAmount || 0) + input.amount;
     const newBalanceDue = Math.max(0, (invoice.patientPayableAmount || invoice.totalAmount) - newPaidAmount);
@@ -1817,7 +1815,7 @@ export class BillingManagementRepository {
           branchId: invoice.branchId,
           invoiceId: invoice.id,
           patientId: invoice.patientId,
-          paymentNumber: `PAY-${input.gateway.substring(0, 3)}-${Math.floor(100000 + Math.random() * 900000)}`,
+          paymentNumber: `PAY-${input.gateway.substring(0, 3)}-${crypto.randomInt(100000, 1000000)}`,
           paymentMethod,
           amount: input.amount,
           currency: input.currency || 'INR',
@@ -2068,7 +2066,7 @@ export class BillingManagementRepository {
           branchId: invoice.branchId,
           invoiceId: invoice.id,
           patientId: invoice.patientId,
-          paymentNumber: `REF-${input.gateway.substring(0, 3)}-${Math.floor(100000 + Math.random() * 900000)}`,
+          paymentNumber: `REF-${input.gateway.substring(0, 3)}-${crypto.randomInt(100000, 1000000)}`,
           paymentMethod: 'ONLINE',
           amount: -input.amount,
           currency: 'INR',
@@ -2686,7 +2684,7 @@ export class BillingManagementRepository {
           .where(eq(purchaseInvoices.tenantId, tenantId));
         totalPayablesCount = payables.length;
         totalPayablesOutstanding = Math.round(payables.reduce((sum, p) => sum + Number((p as any).outstandingAmount || (p as any).totalAmount || 0), 0) * 100) / 100;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
       // 5. Active Cashier Shifts
       let activeShiftsCount = 0;
@@ -2701,7 +2699,7 @@ export class BillingManagementRepository {
             )
           );
         activeShiftsCount = openShifts.length;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
       // 6. Last EOD Closing
       let lastEodClosing: any = null;
@@ -2723,7 +2721,7 @@ export class BillingManagementRepository {
             closedAt: latestEod.closedAt
           };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
       let recentTransactions: any[] = [];
       try {
@@ -2733,7 +2731,7 @@ export class BillingManagementRepository {
           .where(eq(billingFinancialTransactions.tenantId, tenantId))
           .orderBy(desc(billingFinancialTransactions.createdAt))
           .limit(10);
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
       return {
         tenantId,

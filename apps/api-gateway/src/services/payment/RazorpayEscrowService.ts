@@ -67,13 +67,17 @@ export class RazorpayEscrowService {
   public readonly defaultCurrency = 'INR';
 
   constructor(webhookSecret?: string) {
-    this.webhookSecret = webhookSecret || process.env['RAZORPAY_WEBHOOK_SECRET'] || 'docsearch-escrow-secret-prod-2026';
+    this.webhookSecret = webhookSecret || process.env['RAZORPAY_WEBHOOK_SECRET'] || '';
   }
 
   /**
    * Fail-Closed Razorpay Webhook HMAC-SHA256 Signature Validator
    */
   public verifyWebhookSignature(payload: string | Buffer, signature: string): boolean {
+    if (!this.webhookSecret) {
+      logger.error('Split Escrow Signature Validation Rejected: RAZORPAY_WEBHOOK_SECRET is not configured');
+      return false;
+    }
     if (!signature || !payload) {
       logger.warn('Split Escrow Signature Validation Failed: Missing signature or payload');
       return false;

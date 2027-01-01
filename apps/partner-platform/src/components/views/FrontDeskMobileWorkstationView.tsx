@@ -595,21 +595,9 @@ export const FrontDeskMobileWorkstationView: React.FC<FrontDeskMobileWorkstation
     });
   }, [queue, feeFilter, searchTerm]);
 
-  // 4. ABDM ABHA Verification Simulators
+  // 4. ABDM ABHA Verification (Fail-Closed: no simulated patient injection)
   const handleSimulateScanAndShare = () => {
-    showToast('ABHA Counter QR scanned by patient via Aarogya Setu app...', 'info');
-    setTimeout(() => {
-      const mockAbha = {
-        abhaNumber: '91-4829-1029-3819',
-        abhaAddress: 'ananya.sharma@abdm',
-        name: 'Ananya Sharma',
-        gender: 'FEMALE' as const,
-        age: '28',
-        mobile: '9876501234'
-      };
-      setVerifiedAbhaProfile(mockAbha);
-      showToast('🇮🇳 ABDM Profile Received: Ananya Sharma (ABHA: 91-4829-1029-3819)');
-    }, 1200);
+    showToast('Live ABDM Scan & Share requires configured NHA HFR/HIP credentials. No simulated patient profile loaded.', 'error');
   };
 
   const handleSendAadhaarOtp = () => {

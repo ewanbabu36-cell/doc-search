@@ -155,16 +155,18 @@ export const NhcxClaimsWorkbenchView: React.FC = () => {
 
   return (
     <div className="p-6 bg-slate-900 min-h-screen text-slate-100 font-sans">
+      <div role="status" data-preview-only="true" className="mb-4 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-200 text-xs font-semibold">
+        PREVIEW UI ONLY — Initial rows are static sample claims. Live Pre-Auth submission fails closed (503) until NHCX credentials are configured.
+      </div>
       {/* Top Banner & Header */}
       <div className="flex items-center justify-between pb-6 border-b border-slate-800">
         <div>
-          <div className="flex items-center space-x-3">
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              NHCX Instant Cashless Claim Adjudication Desk
-            </h1>
-            <Badge variant="primary">IRDAI / NHA Gateway Active</Badge>
-            <Badge variant="success">3-Min SLA Guaranteed</Badge>
-          </div>
+            <div className="flex items-center space-x-3">
+              <h1 className="text-xl font-bold tracking-tight text-white">
+                NHCX Instant Cashless Claim Adjudication Desk
+              </h1>
+              <Badge variant="warning">Adapter Preview (Live NHCX Creds Required)</Badge>
+            </div>
           <p className="text-xs text-slate-400 mt-1">
             Replaces legacy 4–6 hour paper discharge waits with automated FHIR Claim bundle adjudication on the National Health Claims Exchange.
           </p>

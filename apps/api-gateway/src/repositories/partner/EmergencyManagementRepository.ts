@@ -58,7 +58,7 @@ async function resolvePartnerAndOrg(
           .limit(1);
         if (o?.id) organizationId = o.id;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   }
 
   return {
@@ -76,7 +76,7 @@ async function resolveBranchId(db: any, tenantId: string, providedBranchId?: str
         .where(and(eq(operationalFacilities.tenantId, tenantId), eq(operationalFacilities.id, providedBranchId)))
         .limit(1);
       if (fac?.id) return fac.id;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   }
   try {
     const [fac] = await db
@@ -85,7 +85,7 @@ async function resolveBranchId(db: any, tenantId: string, providedBranchId?: str
       .where(eq(operationalFacilities.tenantId, tenantId))
       .limit(1);
     if (fac?.id) return fac.id;
-  } catch {}
+  } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   return providedBranchId || 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 }
 
@@ -105,7 +105,7 @@ async function resolveDepartmentId(
         .where(and(eq(operationalDepartments.tenantId, tenantId), eq(operationalDepartments.id, providedDeptId)))
         .limit(1);
       if (d?.id) return d.id;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   }
   try {
     const [d] = await db
@@ -130,7 +130,7 @@ async function resolveDepartmentId(
       }).returning();
       if (created?.id) return created.id;
     }
-  } catch {}
+  } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   return providedDeptId || '00000000-0000-4000-8000-000000000004';
 }
 
@@ -147,7 +147,7 @@ async function resolveDoctorId(
         .where(eq(doctorProfiles.id, providedDocId))
         .limit(1);
       if (doc?.id) return doc.id;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   }
   try {
     const [doc] = await db
@@ -156,7 +156,7 @@ async function resolveDoctorId(
       .where(eq(doctorProfiles.tenantId, tenantId))
       .limit(1);
     if (doc?.id) return doc.id;
-  } catch {}
+  } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
   return null;
 }
 
@@ -370,7 +370,7 @@ export class EmergencyManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const canonicalEncounterId = crypto.randomUUID();
-    const emergencyNumber = `EMG-${Math.floor(100000 + Math.random() * 900000)}`;
+    const emergencyNumber = `EMG-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     const { partnerId, organizationId } = await resolvePartnerAndOrg(db, input.tenantId, input.partnerId, input.organizationId);
@@ -401,10 +401,10 @@ export class EmergencyManagementRepository {
             patientAge = Math.max(1, currYear - birthYear);
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
     } else {
       patientId = crypto.randomUUID();
-      const uhid = `EMG-${Math.floor(100000 + Math.random() * 900000)}`;
+      const uhid = `EMG-${crypto.randomInt(100000, 1000000)}`;
       patientMrn = patientMrn || uhid;
       const estAge = patientAge || 30;
       const estBirthYear = new Date().getFullYear() - estAge;
@@ -687,7 +687,7 @@ export class EmergencyManagementRepository {
           .select()
           .from(emergencyDispositionRecords)
           .where(eq(emergencyDispositionRecords.tenantId, tenantId));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in emergencymanagementrepository', { error: String(_err) }); }
 
       return rows.map((r: any) => {
         const foundDisp = dispositions.find((d: any) => d.encounterId === r.id);

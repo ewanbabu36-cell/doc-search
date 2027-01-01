@@ -3897,7 +3897,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                                 {addressData.legalName || (roleCategory === 'PATHOLOGY_LAB' ? 'CLINICAL PATHOLOGY & DIAGNOSTIC LABORATORY' : 'HEALTHCARE HOSPITAL & RESEARCH CENTER')}
                               </h3>
                               <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#0284C7', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                {roleCategory === 'PATHOLOGY_LAB' ? 'NABL ISO 15189:2022 ACCREDITED COMPREHENSIVE LABORATORY' : (brandingData.rxHeaderNotes || 'CLINICAL EVIDENCE-BASED HEALTHCARE CONSULTATION')}
+                                {roleCategory === 'PATHOLOGY_LAB' ? (certData.nablCertificateNo ? `CLINICAL PATHOLOGY LAB • NABL: ${certData.nablCertificateNo}` : 'CLINICAL PATHOLOGY & DIAGNOSTIC LABORATORY') : (brandingData.rxHeaderNotes || 'CLINICAL EVIDENCE-BASED HEALTHCARE CONSULTATION')}
                               </span>
                               <span style={{ fontSize: '0.625rem', color: '#475569', display: 'block', marginTop: '2px' }}>
                                 {addressData.addressLine1 || 'Main Healthcare Road'}, {addressData.city || 'District'} {addressData.state || ''} - {addressData.pincode || '226001'}
@@ -4166,7 +4166,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                 <div style={{ margin: '16px 0', padding: '12px', backgroundColor: '#0F172A', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', fontSize: '0.75rem', textAlign: 'left' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ color: '#94A3B8' }}>Compliance Tier:</span>
-                    <strong style={{ color: '#4ADE80' }}>NABL ISO 15189 & ABDM 2.0 Level 3</strong>
+                    <strong style={{ color: '#FDE68A' }}>Self-Declared (External Verification Pending)</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ color: '#94A3B8' }}>Registration License:</span>

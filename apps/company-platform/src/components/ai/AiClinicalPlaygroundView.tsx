@@ -16,7 +16,7 @@ export const AiClinicalPlaygroundView: React.FC = () => {
   const [selectedCase, setSelectedCase] = useState<'DIABETES_NEPHRO' | 'CARDIAC_TRIAGE' | 'PEDIATRIC_FEVER'>('DIABETES_NEPHRO');
   const [patientVitals, setPatientVitals] = useState('Age 54, Male | BP: 142/88 mmHg | Fasting Sugar: 210 mg/dL | Serum Creatinine: 2.1 mg/dL');
   const [patientSymptoms, setPatientSymptoms] = useState('Patient reports bilateral pedal edema, fatigue for 3 weeks, and nocturia. Currently taking Metformin 1000mg BD.');
-  const [selectedModel, setSelectedModel] = useState('Med-PaLM 2 Clinical');
+  const [selectedModel, setSelectedModel] = useState('SIMULATED_LOCAL_FIXTURE');
   const [isSimulating, setIsSimulating] = useState(false);
   const [simResult, setSimResult] = useState<ClinicalSimulationResult | null>(null);
 
@@ -112,7 +112,7 @@ export const AiClinicalPlaygroundView: React.FC = () => {
           <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--ds-color-text-primary)' }}>
             🩺 Clinical AI Playground & Diagnostic Co-Pilot Simulator
           </h2>
-          <Badge variant="success">Med-PaLM 2 / GPT-4o-Med Active</Badge>
+          <Badge variant="warning">PREVIEW SIMULATION ONLY — Not Connected to Live LLM</Badge>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--ds-color-text-muted)' }}>
           Interactive clinical testbed for evaluating AI differential diagnoses, drug interaction guardrails, and ICD-11 coding precision
@@ -157,10 +157,8 @@ export const AiClinicalPlaygroundView: React.FC = () => {
                 onChange={(e) => setSelectedModel(e.target.value)}
                 style={{ width: '100%', backgroundColor: '#1E293B', border: '1px solid #475569', borderRadius: '6px', padding: '8px 10px', color: '#FFF' }}
               >
-                <option value="Med-PaLM 2 Clinical">Google Med-PaLM 2 (Clinical Diagnostic Fine-Tuned)</option>
-                <option value="Claude 3.5 Sonnet Medical">Anthropic Claude 3.5 Sonnet (Medical Protocol)</option>
-                <option value="OpenAI GPT-4o Healthcare">OpenAI GPT-4o Healthcare (Zero Data Retention)</option>
-                <option value="BioBERT-Clinical-OnPrem">BioBERT Local On-Premise Engine (Zero Cloud)</option>
+                <option value="SIMULATED_LOCAL_FIXTURE">Deterministic Preview Fixture (No External Model)</option>
+                <option value="GEMINI_ADAPTER_CONFIG_REQUIRED">Configured Gemini Medical Adapter (API Key Required)</option>
               </select>
             </div>
 

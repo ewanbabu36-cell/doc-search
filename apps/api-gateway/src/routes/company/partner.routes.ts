@@ -4,7 +4,7 @@ import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { partnerService } from '../../services/company/PartnerService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
-import { AppError, ErrorCode, normalizeFacilityProfile } from '@docsearch/shared-core';
+import { AppError, ErrorCode, normalizeFacilityProfile, createLogger } from '@docsearch/shared-core';
 import { partnerClassificationRepository } from '../../repositories/company/PartnerClassificationRepository.js';
 import { realAuthService } from '../../services/core/RealAuthService.js';
 import { partnerOnboardingRepository, toDeterministicUuid } from '../../repositories/company/PartnerOnboardingRepository.js';
@@ -39,6 +39,7 @@ import { partnerSyncService } from '../../services/company/PartnerSyncService.js
 import { activationMailerService } from '../../services/mail/ActivationMailerService.js';
 import { env } from '../../config/env.js';
 import { partnerTombstoneService } from '../../services/company/PartnerTombstoneService.js';
+const logger = createLogger('partner-routes');
 
 const CreatePartnerSchema = z.object({
   tenantId: z.string().guid().optional(),
@@ -92,7 +93,7 @@ async function assertPartnerTenantScope(partnerId: string, session: any): Promis
       if (p && (p.tenantId === session.tenantId || p.id === session.tenantId)) {
         return;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
   }
   throw new AppError({
     message: 'Access denied: You do not have permission to access another partner organization',
@@ -132,7 +133,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
     async (request) => {
       try {
         await partnerSyncService.syncApprovedPartnersToDatabase();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
 
       const query = request.query as any;
       const normalized = {
@@ -166,7 +167,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
     async (request) => {
       try {
         await partnerSyncService.syncApprovedPartnersToDatabase();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       const query = request.query as {
         search?: string;
         type?: string;
@@ -369,7 +370,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           temporaryPassword: tempPassword,
           role: primaryRole
         };
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
 
       // Authoritative Disk & Tombstone Synchronization:
       // Clear any prior tombstone and persist to disk fixture so partner survives server restarts
@@ -389,7 +390,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           organizationType: normalizedProfile.workspace,
           planTier: result.plan?.name || normalizedProfile.defaultPlanTier
         });
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
 
       reply.status(201);
       return {
@@ -691,7 +692,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
                 status: (normToStatus === 'ACTIVE' ? 'ACTIVE' : 'SUSPENDED') as any
               })
               .where(eq(operationalPartners.id, matchedProfile.id));
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
         }
       } catch (err) {
         fastify.log.warn('partnerProfiles update note: ' + String(err));
@@ -762,7 +763,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
             emailsToSync.add(u.email.toLowerCase().trim());
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
 
       // 4. Synchronize partner credentials in realAuthService and disk
       await updateApprovedPartnerStatusOnDisk(partnerId, normToStatus);
@@ -1338,7 +1339,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
           finalAmount: body.monthlyFee ?? 0
         });
         partnerSyncService.invalidateCache();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
 
       const activationVoucher = {
         partnerId: savedPartnerProfileId,
@@ -1468,7 +1469,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
         for (const s of allStaged) {
           const sId = s.id ? s.id.toLowerCase() : '';
           let sDeterministic = '';
-          try { sDeterministic = toDeterministicUuid(s.id).toLowerCase(); } catch {}
+          try { sDeterministic = toDeterministicUuid(s.id).toLowerCase(); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
           const sEmail = s.contactEmail ? s.contactEmail.toLowerCase().trim() : '';
           const sOrgName = s.organizationName ? s.organizationName.trim().toLowerCase() : '';
           const sTenant = s.tenantDraftId ? s.tenantDraftId.toLowerCase() : '';
@@ -1509,51 +1510,51 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
 
       // 4. Exhaustive Cascade Delete across ALL child and parent clinical/operational tables
       for (const pid of profileIds) {
-        try { await db.delete(partnerLifecycleTransitions).where(eq(partnerLifecycleTransitions.partnerId, pid)); } catch {}
-        try { await db.delete(partnerGovernanceOverrides).where(eq(partnerGovernanceOverrides.partnerId, pid)); } catch {}
-        try { await db.delete(partnerPlanAssignments).where(eq(partnerPlanAssignments.partnerId, pid)); } catch {}
-        try { await db.delete(licenses).where(eq(licenses.partnerId, pid)); } catch {}
-        try { await db.delete(subscriptions).where(eq(subscriptions.partnerId, pid)); } catch {}
-        try { await db.delete(partnerHealthProfiles).where(eq(partnerHealthProfiles.partnerId, pid)); } catch {}
-        try { await db.delete(doctorProfiles).where(eq(doctorProfiles.partnerId, pid)); } catch {}
-        try { await db.delete(operationalStaff).where(eq(operationalStaff.partnerId, pid)); } catch {}
-        try { await db.delete(operationalDepartments).where(eq(operationalDepartments.partnerId, pid)); } catch {}
-        try { await db.delete(operationalFacilities).where(eq(operationalFacilities.partnerId, pid)); } catch {}
-        try { await db.delete(operationalOrganizations).where(eq(operationalOrganizations.partnerId, pid)); } catch {}
-        try { await db.delete(operationalPartners).where(eq(operationalPartners.id, pid)); } catch {}
-        try { await db.delete(partnerProfiles).where(eq(partnerProfiles.id, pid)); } catch {}
+        try { await db.delete(partnerLifecycleTransitions).where(eq(partnerLifecycleTransitions.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerGovernanceOverrides).where(eq(partnerGovernanceOverrides.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerPlanAssignments).where(eq(partnerPlanAssignments.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(licenses).where(eq(licenses.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(subscriptions).where(eq(subscriptions.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerHealthProfiles).where(eq(partnerHealthProfiles.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(doctorProfiles).where(eq(doctorProfiles.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalStaff).where(eq(operationalStaff.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalDepartments).where(eq(operationalDepartments.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalFacilities).where(eq(operationalFacilities.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalOrganizations).where(eq(operationalOrganizations.partnerId, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalPartners).where(eq(operationalPartners.id, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerProfiles).where(eq(partnerProfiles.id, pid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       }
 
       // Remove tenant-linked operational records and root tenant
       for (const tid of tenantIds) {
-        try { await db.delete(licenses).where(eq(licenses.tenantId, tid)); } catch {}
-        try { await db.delete(doctorProfiles).where(eq(doctorProfiles.tenantId, tid)); } catch {}
-        try { await db.delete(operationalStaff).where(eq(operationalStaff.tenantId, tid)); } catch {}
-        try { await db.delete(operationalDepartments).where(eq(operationalDepartments.tenantId, tid)); } catch {}
-        try { await db.delete(operationalFacilities).where(eq(operationalFacilities.tenantId, tid)); } catch {}
-        try { await db.delete(branches).where(eq(branches.tenantId, tid)); } catch {}
-        try { await db.delete(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tid)); } catch {}
-        try { await db.delete(partnerAgreements).where(eq(partnerAgreements.tenantId, tid)); } catch {}
-        try { await db.delete(operationalPartners).where(eq(operationalPartners.tenantId, tid)); } catch {}
-        try { await db.delete(partnerProfiles).where(eq(partnerProfiles.tenantId, tid)); } catch {}
-        try { await db.delete(tenants).where(eq(tenants.id, tid)); } catch {}
+        try { await db.delete(licenses).where(eq(licenses.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(doctorProfiles).where(eq(doctorProfiles.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalStaff).where(eq(operationalStaff.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalDepartments).where(eq(operationalDepartments.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalFacilities).where(eq(operationalFacilities.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(branches).where(eq(branches.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerAgreements).where(eq(partnerAgreements.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(operationalPartners).where(eq(operationalPartners.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(partnerProfiles).where(eq(partnerProfiles.tenantId, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
+        try { await db.delete(tenants).where(eq(tenants.id, tid)); } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       }
 
       // Remove staged onboarding rows permanently
       for (const sid of stagedIds) {
         try {
           await db.delete(partnerOnboardingStagedRegistrations).where(eq(partnerOnboardingStagedRegistrations.id, sid));
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       }
       for (const em of emails) {
         try {
           await db.delete(partnerOnboardingStagedRegistrations).where(eq(partnerOnboardingStagedRegistrations.contactEmail, em));
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       }
       for (const nm of names) {
         try {
           await db.delete(partnerOnboardingStagedRegistrations).where(eq(partnerOnboardingStagedRegistrations.organizationName, nm));
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partner-routes', { error: String(_err) }); }
       }
     }
 

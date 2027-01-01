@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('platformengineeringrepository');
 import { desc } from '@docsearch/database';
 import {
   getDatabase,
@@ -11,7 +13,7 @@ export class PlatformEngineeringRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(platformProjects).orderBy(desc(platformProjects.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in platformengineeringrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -20,7 +22,7 @@ export class PlatformEngineeringRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(platformEnvironments).orderBy(desc(platformEnvironments.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in platformengineeringrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -29,7 +31,7 @@ export class PlatformEngineeringRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(platformDeployments);
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in platformengineeringrepository', { error: String(_err) }); }
     }
     return [];
   }

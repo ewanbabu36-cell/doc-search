@@ -253,6 +253,9 @@ export const PreferredPartnerNetworkView: React.FC<PreferredPartnerNetworkViewPr
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1400px', margin: '0 auto' }}>
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Sample dispatch records shown alongside partner directory config.
+      </div>
       {/* Toast */}
       {toastMessage && (
         <div style={{

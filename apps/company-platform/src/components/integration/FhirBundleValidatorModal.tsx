@@ -23,7 +23,7 @@ const SAMPLE_FHIR_BUNDLE = `{
         "name": [{ "text": "Rahul Sharma" }],
         "gender": "male",
         "birthDate": "1984-06-15",
-        "identifier": [{ "system": "https://healthid.ndhm.gov.in", "value": "91-4829-1928-3920" }]
+        "identifier": [{ "system": "https://healthid.ndhm.gov.in", "value": "91-XXXX-XXXX-XXXX" }]
       }
     },
     {

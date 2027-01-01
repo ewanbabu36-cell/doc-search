@@ -17,7 +17,7 @@ import {
 describe('IPD / ADT Vertical Slice: Admission -> Bed -> Nursing -> Transfer -> Discharge -> History', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -54,7 +54,7 @@ describe('IPD / ADT Vertical Slice: Admission -> Bed -> Nursing -> Transfer -> D
 
   before(async () => {
     await setupTestDatabase();
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
 
     const db = getDatabase();

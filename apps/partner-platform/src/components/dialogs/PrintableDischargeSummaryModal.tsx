@@ -272,7 +272,7 @@ export const PrintableDischargeSummaryModal: React.FC<PrintableDischargeSummaryM
 
             <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
               <div style={{ display: 'inline-block', backgroundColor: '#F1F5F9', border: '1px solid #CBD5E1', padding: '3px 8px', borderRadius: '4px', fontSize: '0.68rem', fontWeight: 800, color: '#0F172A' }}>
-                NABH ACCREDITED • REG: HOSP-2026-904
+                FACILITY REGISTRATION: VERIFY ON PROFILE
               </div>
               <div style={{ fontSize: '0.68rem', color: '#64748B', fontFamily: 'monospace' }}>
                 CR-ID: {summary.summaryNumber}

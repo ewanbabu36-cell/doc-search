@@ -356,7 +356,7 @@ export const ExecutiveCommandCenter: React.FC<ExecutiveCommandCenterProps> = ({
               subtitle: 'National Health ID & ABHA',
               icon: '🧬',
               bg: 'linear-gradient(135deg, #0D9488 0%, #14B8A6 100%)',
-              badge: 'NHA Certified',
+              badge: 'Config Required',
               badgeColor: '#2DD4BF',
               badgeBg: 'rgba(20, 184, 166, 0.15)',
               spotlightClass: 'spotlight-teal'

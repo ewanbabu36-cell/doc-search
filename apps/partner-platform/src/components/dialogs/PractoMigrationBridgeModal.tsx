@@ -33,9 +33,9 @@ const SAMPLE_RECORDS: Record<MigrationSource, ParsedRecord[]> = {
     { id: '5', source: 'PRACTO_RAY', uhid: 'PR-8905', name: 'Harish Chandra', mobile: '+91 98222 33110', gender: 'Male', age: 61, allergies: 'Iodine Contrast', history: 'CKD Stage 3, Gout', insuranceOrAbha: 'Ayushman Bharat PM-JAY', lastVisit: '10 Oct 2026', status: 'VALID' }
   ],
   EKA_CARE: [
-    { id: 'e1', source: 'EKA_CARE', uhid: 'EKA-1021', name: 'Deepak Varma', mobile: '+91 97112 34567', gender: 'Male', age: 42, allergies: 'Ciprofloxacin', history: 'Asthma, GERD', insuranceOrAbha: '91-8844-2211-1021@abdm', lastVisit: '05 Oct 2026', status: 'VALID' },
-    { id: 'e2', source: 'EKA_CARE', uhid: 'EKA-1022', name: 'Kavita Joshi', mobile: '+91 98234 56789', gender: 'Female', age: 31, allergies: 'None', history: 'PCOS, Iron Deficiency', insuranceOrAbha: '91-9922-3344-5566@abdm', lastVisit: '07 Oct 2026', status: 'VALID' },
-    { id: 'e3', source: 'EKA_CARE', uhid: 'EKA-1023', name: 'Rohan Deshmukh', mobile: '+91 98345 67890', gender: 'Male', age: 55, allergies: 'Sulfa', history: 'Hypertension, Fatty Liver', insuranceOrAbha: '91-7711-2233-4455@abdm', lastVisit: '11 Oct 2026', status: 'VALID' }
+    { id: 'e1', source: 'EKA_CARE', uhid: 'EKA-1021', name: 'Sample Patient E1', mobile: '', gender: 'Male', age: 42, allergies: 'Sample Allergy', history: 'Sample History', insuranceOrAbha: '91-XXXX-XXXX-XXXX@abdm', lastVisit: 'Preview', status: 'VALID' },
+    { id: 'e2', source: 'EKA_CARE', uhid: 'EKA-1022', name: 'Sample Patient E2', mobile: '', gender: 'Female', age: 31, allergies: 'None', history: 'Sample History', insuranceOrAbha: '91-XXXX-XXXX-XXXX@abdm', lastVisit: 'Preview', status: 'VALID' },
+    { id: 'e3', source: 'EKA_CARE', uhid: 'EKA-1023', name: 'Sample Patient E3', mobile: '', gender: 'Male', age: 55, allergies: 'Sample Allergy', history: 'Sample History', insuranceOrAbha: '91-XXXX-XXXX-XXXX@abdm', lastVisit: 'Preview', status: 'VALID' }
   ],
   ZOCDOC: [
     { id: 'z1', source: 'ZOCDOC', uhid: 'ZOC-5501', name: 'Amitabh Sen', mobile: '+91 98456 78901', gender: 'Male', age: 39, allergies: 'Amoxicillin', history: 'Lumbar Spondylosis', insuranceOrAbha: 'Max Bupa Health (MAX-901)', lastVisit: '02 Oct 2026', status: 'VALID' },
@@ -102,6 +102,9 @@ export const PractoMigrationBridgeModal: React.FC<PractoMigrationBridgeModalProp
         }}
       >
         {/* Header */}
+        <div role="status" data-preview-only="true" style={{ padding: '8px 16px', width: '100%', boxSizing: 'border-box', borderBottom: '1px solid rgba(245, 158, 11, 0.45)', backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#FDE68A', fontSize: '0.78rem', fontWeight: 700 }}>
+          PREVIEW UI ONLY — Simulated EMR import wizard using placeholder rows. Use live CSV/API migration tools for production imports.
+        </div>
         <div
           style={{
             padding: '20px 24px',

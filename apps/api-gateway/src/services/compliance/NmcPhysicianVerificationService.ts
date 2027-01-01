@@ -49,8 +49,7 @@ export interface PhysicianVerificationRecord {
   lastCouncilSyncAt: string;
 }
 
-export class NmcPhysicianVerificationService {
-  private physicianRegistry: PhysicianVerificationRecord[] = [
+const SIMULATED_DEV_REGISTRY: PhysicianVerificationRecord[] = [
     {
       registrationNumber: 'DMC-44120',
       stateMedicalCouncil: 'DMC_DELHI',
@@ -169,6 +168,12 @@ export class NmcPhysicianVerificationService {
     }
   ];
 
+export class NmcPhysicianVerificationService {
+  private physicianRegistry: PhysicianVerificationRecord[] =
+    process.env['NODE_ENV'] === 'test' && process.env['ALLOW_DEV_SIMULATION'] === 'true'
+      ? [...SIMULATED_DEV_REGISTRY]
+      : [];
+
   public listPhysicians(statusFilter?: string): PhysicianVerificationRecord[] {
     if (statusFilter && statusFilter !== 'ALL') {
       return this.physicianRegistry.filter((p) => p.verificationStatus === statusFilter || p.disciplinaryStatus === statusFilter);
@@ -191,9 +196,12 @@ export class NmcPhysicianVerificationService {
     });
 
     if (!record) {
+      const liveRegistryConfigured = Boolean(process.env['NMC_REGISTRY_API_URL'] && process.env['NMC_REGISTRY_API_KEY']);
       return {
         found: false,
-        message: `Registration ${registrationNumber} not found on National Medical Commission active register. Flagged as UNREGISTERED / Potential Impersonation.`
+        message: liveRegistryConfigured
+          ? `Registration ${registrationNumber} not found in local verified register. Live council lookup required.`
+          : `NOT_CONFIGURED: Live NMC/State Medical Council verification API is not configured. ${registrationNumber} is UNVERIFIED — manual council certificate review required.`
       };
     }
 
@@ -227,11 +235,11 @@ export class NmcPhysicianVerificationService {
     const newRecord: PhysicianVerificationRecord = {
       ...payload,
       additionalQualifications: [],
-      verificationStatus: 'VERIFIED',
-      disciplinaryStatus: 'CLEAR',
+      verificationStatus: 'UNREGISTERED',
+      disciplinaryStatus: 'PROBATION',
       verificationAuditHash: auditHash,
-      verifiedAt: new Date().toISOString(),
-      lastCouncilSyncAt: new Date().toISOString()
+      verifiedAt: '',
+      lastCouncilSyncAt: ''
     };
 
     this.physicianRegistry.unshift(newRecord);

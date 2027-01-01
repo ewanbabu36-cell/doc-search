@@ -99,25 +99,24 @@ export const getVerifiedRoleProfile = (): VerifiedRoleProfile => {
   const cert = savedSettings?.certificates || {};
   const isApproved = savedSettings?.certApprovalStatus === 'APPROVED' || savedSettings?.bankApprovalStatus === 'APPROVED';
 
-  // Base facility defaults
-  const isTata = email.includes('tata') || authUser?.tenantName?.includes('Tata');
-  const entityLegalName = addr.legalName || (isTata ? 'Tata Pathology & Diagnostic Laboratory' : 'Apex Multi-Specialty Hospital & Research Center');
-  const officialAddress = addr.addressLine1 ? `${addr.addressLine1}, ${addr.addressLine2 ? addr.addressLine2 + ', ' : ''}${addr.city}, ${addr.state} - ${addr.pincode}` : (isTata ? 'Plot No. 42, Health City Avenue, Main Road, Mumbai, Maharashtra - 400021' : 'Plot No. 14, Health City, Outer Ring Road, New Delhi, Delhi - 110048');
-  const contactPhone = addr.officialPhone || '+91 98765 43210';
-  const supportEmail = addr.supportEmail || authUser?.email || 'care@docsearch.health';
-  const website = addr.website || 'https://www.docsearch.health';
-  const gstin = addr.gstin || '27AAAAA0000A1Z5';
+  // Base facility defaults (zero fake licenses, registrations, people, or bank accounts)
+  const entityLegalName = addr.legalName || authUser?.tenantName || 'Unconfigured Healthcare Facility';
+  const officialAddress = addr.addressLine1 ? `${addr.addressLine1}, ${addr.addressLine2 ? addr.addressLine2 + ', ' : ''}${addr.city || ''}, ${addr.state || ''}${addr.pincode ? ' - ' + addr.pincode : ''}`.trim() : '';
+  const contactPhone = addr.officialPhone || '';
+  const supportEmail = addr.supportEmail || authUser?.email || '';
+  const website = addr.website || '';
+  const gstin = addr.gstin || '';
 
   return {
     roleCategory,
     entityLegalName,
     facilityTagline: roleCategory === 'PATHOLOGY_LAB'
-      ? 'NABL ACCREDITED LAB (ISO 15189:2022) • ICMR APPROVED • CAP COMPLIANT'
+      ? 'CLINICAL PATHOLOGY & DIAGNOSTIC LABORATORY'
       : roleCategory === 'HOSPITAL'
-      ? 'NABH ACCREDITED MULTI-SPECIALTY TERTIARY CARE HOSPITAL • CEA LICENSED'
+      ? 'MULTI-SPECIALTY HEALTHCARE & CLINICAL CARE FACILITY'
       : roleCategory === 'PHARMACY'
-      ? 'REGISTERED 24x7 ALLOPATHIC & CRITICAL CARE PHARMACY • FORM 20B/21B'
-      : 'CLINICAL EXCELLENCE & EVIDENCE-BASED HEALTHCARE CONSULTATION',
+      ? 'ALLOPATHIC PHARMACY & DISPENSARY'
+      : 'CLINICAL HEALTHCARE CONSULTATION',
     officialAddress,
     contactPhone,
     supportEmail,
@@ -125,42 +124,44 @@ export const getVerifiedRoleProfile = (): VerifiedRoleProfile => {
     gstin,
 
     // Doctor Credentials
-    doctorName: authUser?.name || 'Dr. Rajesh Kumar, MD',
-    doctorDegree: cert.doctorDegreeName || 'MBBS, MD (Internal Medicine)',
-    doctorCouncilName: cert.doctorCouncilName || 'Maharashtra Medical Council (MMC)',
-    doctorRegNo: cert.doctorRegNo || 'MMC-78291-B',
-    doctorSpecialty: authUser?.roleTitle || 'Consultant Physician & Diabetologist',
-    doctorIndemnityNo: cert.doctorIndemnityPolicyNo || 'IND-ICICI-2026-9901',
+    doctorName: authUser?.name || '',
+    doctorDegree: cert.doctorDegreeName || '',
+    doctorCouncilName: cert.doctorCouncilName || '',
+    doctorRegNo: cert.doctorRegNo || '',
+    doctorSpecialty: authUser?.roleTitle || '',
+    doctorIndemnityNo: cert.doctorIndemnityPolicyNo || '',
 
     // Lab Credentials
-    nablCertificateNo: cert.nablCertificateNo || 'MC-4892-2026 (ISO 15189:2022)',
-    pathologistName: 'Dr. R. K. Tata, MD (Pathology)',
-    pathologistDegree: 'MD (Pathology & Cytogenetics)',
-    pathologistRegNo: cert.doctorRegNo || 'MMC-78291-B',
-    bmwClearanceNo: cert.bmwPollutionAuthNo || 'BMW-POLLUTION-2026-441',
+    nablCertificateNo: cert.nablCertificateNo || '',
+    pathologistName: '',
+    pathologistDegree: '',
+    pathologistRegNo: cert.doctorRegNo || '',
+    bmwClearanceNo: cert.bmwPollutionAuthNo || '',
 
     // Hospital Credentials
-    hospitalCeaRegNo: cert.hospitalCeaRegNo || 'CEA-MH-2026-9812',
-    hospitalNabhGrade: cert.hospitalNabhGrade || 'NABH Full Accreditation (Entry Level)',
-    hospitalFireNocNo: cert.hospitalFireNocNo || 'FIRE-NOC-MUM-2026-102',
+    hospitalCeaRegNo: cert.hospitalCeaRegNo || '',
+    hospitalNabhGrade: cert.hospitalNabhGrade || '',
+    hospitalFireNocNo: cert.hospitalFireNocNo || '',
 
     // Pharmacy Credentials
-    pharmacyDrugLicense20B: cert.pharmacyDrugLicense20B || 'DL-20B-MH-Mumbai-49102',
-    pharmacyDrugLicense21B: cert.pharmacyDrugLicense21B || 'DL-21B-MH-Mumbai-49103',
-    pharmacistName: 'Amit V. Patel, M.Pharm',
-    pharmacistRegNo: cert.pharmacyCouncilRegNo || 'MH-PHARM-2026-4421',
-    pharmacistDegree: 'M.Pharm (Clinical Pharmacy)',
+    pharmacyDrugLicense20B: cert.pharmacyDrugLicense20B || '',
+    pharmacyDrugLicense21B: cert.pharmacyDrugLicense21B || '',
+    pharmacistName: '',
+    pharmacistRegNo: cert.pharmacyCouncilRegNo || '',
+    pharmacistDegree: '',
 
     // Bank & Settlement
-    bankName: bank.bankName || 'HDFC Bank Ltd',
+    bankName: bank.bankName || '',
     accountHolder: bank.accountHolderName || entityLegalName,
-    accountNumber: bank.accountNumber || '50200084920192',
-    ifscCode: bank.ifscCode || 'HDFC0000240',
-    upiId: bank.upiId || 'docsearch.settlement@okhdfcbank',
+    accountNumber: bank.accountNumber || '',
+    ifscCode: bank.ifscCode || '',
+    upiId: bank.upiId || '',
 
     // Verification & Trust
     isVerified: isApproved,
     sha256Hash: cert.sha256Hash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    trustBadgeTitle: 'DOC SEARCH VERIFIED HEALTHCARE PARTNER (ABDM 2.0 / NABL COMPLIANT)'
+    trustBadgeTitle: isApproved
+      ? 'KYC APPROVED HEALTHCARE PARTNER'
+      : 'SELF-DECLARED PROFILE (VERIFICATION PENDING)'
   };
 };

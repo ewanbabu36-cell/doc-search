@@ -255,7 +255,7 @@ export const PrintableOpdTokenSlipModal: React.FC<PrintableOpdTokenSlipModalProp
                   {facilityName}
                 </div>
                 <div style={{ fontSize: '0.68rem', color: '#64748B' }}>
-                  NABH Accredited • ABDM Integrated Facility
+                  ABDM Integration Ready (Credentials Required)
                 </div>
                 <div style={{ fontSize: '0.68rem', color: '#64748B' }}>
                   {new Date().toLocaleDateString('en-IN')} • {new Date().toLocaleTimeString('en-IN')}

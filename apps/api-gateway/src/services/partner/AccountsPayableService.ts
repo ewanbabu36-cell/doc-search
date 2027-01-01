@@ -13,8 +13,9 @@ import {
 } from '@docsearch/database';
 import { type SessionContext, ScopeGuard } from '@docsearch/auth';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
 import crypto from 'node:crypto';
+const logger = createLogger('accountspayableservice');
 
 export interface CreatePayableInput {
   vendorId?: string | undefined;
@@ -98,7 +99,7 @@ export class AccountsPayableService {
       if (o) orgId = o.id;
       const [f] = await tx.select({ id: operationalFacilities.id }).from(operationalFacilities).where(eq(operationalFacilities.tenantId, scope.tenantId)).limit(1);
       if (f) branchId = f.id;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in accountspayableservice', { error: String(_err) }); }
 
     let resolvedVendorId = input.vendorId || (input as any).supplierId;
     const vendorName = (input.vendorName || (input as any).supplierName || (input as any).supplierId || 'Medical Supplier').trim();
@@ -121,7 +122,7 @@ export class AccountsPayableService {
             status: 'ACTIVE'
           }).onConflictDoNothing();
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in accountspayableservice', { error: String(_err) }); }
     } else {
       try {
         const [existingVendor] = await tx.select({ id: procurementVendors.id }).from(procurementVendors).where(eq(procurementVendors.tenantId, scope.tenantId)).limit(1);

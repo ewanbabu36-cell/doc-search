@@ -115,7 +115,7 @@ export class PartnerTombstoneService {
       if (hashed && hashed !== norm && !PROTECTED_SYSTEM_TENANTS.has(hashed)) {
         this.purgedTokens.add(hashed);
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnertombstoneservice', { error: String(_err) }); }
   }
 
   private async saveToDisk(): Promise<void> {
@@ -146,7 +146,7 @@ export class PartnerTombstoneService {
       if (hashed && !PROTECTED_SYSTEM_TENANTS.has(hashed) && this.purgedTokens.has(hashed)) {
         return true;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnertombstoneservice', { error: String(_err) }); }
 
     // Check against individual tombstone fields for names or emails
     for (const t of this.tombstones) {

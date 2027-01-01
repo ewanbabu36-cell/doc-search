@@ -20,81 +20,6 @@ export interface FamilyCircleMember {
   isPrimaryAccountHolder: boolean;
 }
 
-const DEFAULT_FAMILY_CIRCLE: FamilyCircleMember[] = [
-  {
-    id: 'fam-self-001',
-    uhid: 'UHID-FAM-001',
-    name: 'Rajesh Sharma',
-    relationship: 'SELF',
-    relationshipLabel: 'Self (Account Holder)',
-    age: 48,
-    gender: 'MALE',
-    bloodGroup: 'B +ve',
-    allergies: ['None Known'],
-    abhaId: '91-8765-4321-9876',
-    abhaAddress: 'rajesh.sharma@abdm',
-    chronicTags: ['Type 2 Diabetes', 'Mild HTN'],
-    activeRxCount: 3,
-    labReportCount: 5,
-    avatarIcon: '👨',
-    isPrimaryAccountHolder: true
-  },
-  {
-    id: 'fam-father-002',
-    uhid: 'UHID-FAM-002',
-    name: 'Rameshwar Sharma',
-    relationship: 'FATHER',
-    relationshipLabel: 'Pita Ji (Father)',
-    age: 74,
-    gender: 'MALE',
-    bloodGroup: 'O +ve',
-    allergies: ['Penicillin'],
-    abhaId: '91-1122-3344-5566',
-    abhaAddress: 'rameshwar.74@abdm',
-    chronicTags: ['Post-CABG Cardiac', 'Hypertension', 'Prostate'],
-    activeRxCount: 5,
-    labReportCount: 12,
-    avatarIcon: '👴',
-    isPrimaryAccountHolder: false
-  },
-  {
-    id: 'fam-mother-003',
-    uhid: 'UHID-FAM-003',
-    name: 'Kamla Devi',
-    relationship: 'MOTHER',
-    relationshipLabel: 'Mata Ji (Mother)',
-    age: 70,
-    gender: 'FEMALE',
-    bloodGroup: 'A +ve',
-    allergies: ['Sulfa Drugs'],
-    abhaId: '91-9988-7766-5544',
-    abhaAddress: 'kamla.devi@abdm',
-    chronicTags: ['Hypothyroidism', 'Osteoarthritis Knees'],
-    activeRxCount: 4,
-    labReportCount: 8,
-    avatarIcon: '👵',
-    isPrimaryAccountHolder: false
-  },
-  {
-    id: 'fam-child-004',
-    uhid: 'UHID-FAM-004',
-    name: 'Ananya Sharma',
-    relationship: 'DAUGHTER',
-    relationshipLabel: 'Beti (Daughter)',
-    age: 12,
-    gender: 'FEMALE',
-    bloodGroup: 'AB +ve',
-    allergies: ['Dust Mites'],
-    abhaId: '91-3344-5566-7788',
-    abhaAddress: 'ananya.child@abdm',
-    chronicTags: ['Pediatric Immunization Vault', 'Allergic Rhinitis'],
-    activeRxCount: 1,
-    labReportCount: 3,
-    avatarIcon: '👧',
-    isPrimaryAccountHolder: false
-  }
-];
-
 export interface FamilyHealthCircleManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -105,48 +30,57 @@ export interface FamilyHealthCircleManagerModalProps {
 export const FamilyHealthCircleManagerModal: React.FC<FamilyHealthCircleManagerModalProps> = ({
   isOpen,
   onClose,
-  activeMemberId = 'fam-self-001',
+  activeMemberId = '',
   onSelectActiveMember
 }) => {
-  const [members, setMembers] = useState<FamilyCircleMember[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = sessionStorage.getItem('docsearch_family_circle');
-        if (saved) return JSON.parse(saved);
-      } catch {}
-    }
-    return DEFAULT_FAMILY_CIRCLE;
-  });
+  const [members, setMembers] = useState<FamilyCircleMember[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const [currentSelectedId, setCurrentSelectedId] = useState<string>(activeMemberId);
   const [showAddForm, setShowAddForm] = useState<boolean>(false);
 
-  // Sync with live server family members
+  // Sync strictly with live server family members (zero fabricated defaults or sessionStorage PHI cache)
   useEffect(() => {
     if (!isOpen) return;
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem('docsearch_family_circle');
+        localStorage.removeItem('docsearch_family_circle');
+      } catch {}
+    }
+    setIsLoading(true);
+    setLoadError(null);
     patientApi.getFamilyMembers().then((serverMembers: any) => {
-      if (Array.isArray(serverMembers) && serverMembers.length > 0) {
+      if (Array.isArray(serverMembers)) {
         const mapped: FamilyCircleMember[] = serverMembers.map((sm: any, idx: number) => ({
           id: sm.id,
           uhid: sm.uhid || `MRN-${String(sm.id).slice(0, 6).toUpperCase()}`,
           name: sm.fullName,
           relationship: (sm.relationship || (idx === 0 ? 'SELF' : 'OTHER')) as any,
           relationshipLabel: sm.relationship || (idx === 0 ? 'Self (Account Holder)' : 'Family Member'),
-          age: sm.age || 35,
-          gender: sm.gender || 'MALE',
+          age: typeof sm.age === 'number' ? sm.age : 0,
+          gender: sm.gender || 'OTHER',
           bloodGroup: sm.bloodGroup || 'Not Set',
           allergies: Array.isArray(sm.allergies) ? sm.allergies : [],
           abhaId: sm.abhaId || '',
           abhaAddress: sm.abhaAddress || '',
-          chronicTags: Array.isArray(sm.allergies) && sm.allergies.length > 0 ? sm.allergies : ['Active Patient Vault'],
+          chronicTags: Array.isArray(sm.allergies) && sm.allergies.length > 0 ? sm.allergies : [],
           activeRxCount: sm.activeRxCount ?? 0,
           labReportCount: sm.labReportCount ?? 0,
-          avatarIcon: sm.gender === 'FEMALE' ? '👵' : '👨',
+          avatarIcon: sm.gender === 'FEMALE' ? '👩' : '👤',
           isPrimaryAccountHolder: idx === 0
         }));
         setMembers(mapped);
+      } else {
+        setMembers([]);
       }
-    }).catch(() => {});
+    }).catch((err: unknown) => {
+      setMembers([]);
+      setLoadError(err instanceof Error ? err.message : 'Unable to load family members from server.');
+    }).finally(() => {
+      setIsLoading(false);
+    });
   }, [isOpen]);
 
   // New member form fields
@@ -156,21 +90,10 @@ export const FamilyHealthCircleManagerModal: React.FC<FamilyHealthCircleManagerM
   const [newGender, setNewGender] = useState<'MALE' | 'FEMALE' | 'OTHER'>('FEMALE');
   const [newAbha, setNewAbha] = useState<string>('');
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem('docsearch_family_circle', JSON.stringify(members));
-        localStorage.removeItem('docsearch_family_circle');
-      } catch {}
-    }
-  }, [members]);
-
   const handleSwitchProfile = (member: FamilyCircleMember) => {
     setCurrentSelectedId(member.id);
     if (typeof window !== 'undefined') {
       try {
-        sessionStorage.setItem('docsearch_active_family_member', JSON.stringify(member));
-        localStorage.removeItem('docsearch_active_family_member');
         window.dispatchEvent(
           new CustomEvent('docsearch:family_member_switched', { detail: member })
         );
@@ -211,33 +134,47 @@ export const FamilyHealthCircleManagerModal: React.FC<FamilyHealthCircleManagerM
       OTHER: { label: 'Family Relative', icon: '🧑' }
     };
 
-    // Call server API for real persistence
-    const currentPhone = patientApi.getCurrentPatient()?.phone || '+91 98765 43210';
-    const serverPat = await patientApi.addFamilyMember({
-      mobileNumber: currentPhone,
-      fullName: newName.trim(),
-      age: parseInt(newAge, 10) || 30,
-      gender: newGender,
-      relationship: newRelation
-    });
+    const currentPhone = patientApi.getCurrentPatient()?.phone;
+    if (!currentPhone) {
+      setLoadError('Sign in with your verified mobile number before adding family members.');
+      return;
+    }
 
-    const newMember: FamilyCircleMember = {
-      id: serverPat?.id || `fam-member-${Date.now()}`,
-      name: newName.trim(),
-      relationship: newRelation,
-      relationshipLabel: relationMap[newRelation].label,
-      age: parseInt(newAge, 10) || 30,
-      gender: newGender,
-      abhaId: newAbha.trim() || `91-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`,
-      abhaAddress: `${newName.toLowerCase().replace(/\s+/g, '.')}.${Math.floor(Math.random() * 99)}@abdm`,
-      chronicTags: ['General Health Vault'],
-      activeRxCount: 0,
-      labReportCount: 0,
-      avatarIcon: relationMap[newRelation].icon,
-      isPrimaryAccountHolder: false
-    };
+    try {
+      setLoadError(null);
+      const serverPat = await patientApi.addFamilyMember({
+        mobileNumber: currentPhone,
+        fullName: newName.trim(),
+        age: parseInt(newAge, 10) || 0,
+        gender: newGender,
+        relationship: newRelation
+      });
+      if (!serverPat?.id) {
+        setLoadError('Server did not persist the family member. Please retry.');
+        return;
+      }
 
-    setMembers((prev) => [...prev, newMember]);
+      const newMember: FamilyCircleMember = {
+        id: serverPat.id,
+        name: newName.trim(),
+        relationship: newRelation,
+        relationshipLabel: relationMap[newRelation].label,
+        age: parseInt(newAge, 10) || 0,
+        gender: newGender,
+        abhaId: newAbha.trim(),
+        abhaAddress: '',
+        chronicTags: [],
+        activeRxCount: 0,
+        labReportCount: 0,
+        avatarIcon: relationMap[newRelation].icon,
+        isPrimaryAccountHolder: false
+      };
+
+      setMembers((prev) => [...prev, newMember]);
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : 'Failed to save family member.');
+      return;
+    }
     setShowAddForm(false);
     setNewName('');
     setNewAge('');
@@ -325,6 +262,21 @@ export const FamilyHealthCircleManagerModal: React.FC<FamilyHealthCircleManagerM
             gap: '12px'
           }}
         >
+          {loadError && (
+            <div role="alert" style={{ padding: '10px 14px', borderRadius: '8px', backgroundColor: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(239, 68, 68, 0.45)', color: '#FCA5A5', fontSize: '0.8rem' }}>
+              {loadError}
+            </div>
+          )}
+          {isLoading && (
+            <div style={{ color: '#94A3B8', fontSize: '0.82rem', padding: '8px 0' }}>
+              Loading verified family circle from server...
+            </div>
+          )}
+          {!isLoading && !loadError && members.length === 0 && (
+            <div style={{ padding: '20px', borderRadius: '10px', border: '1px dashed #334155', color: '#94A3B8', fontSize: '0.82rem', textAlign: 'center' }}>
+              No linked family members found on your account yet. Add a dependent below to create a persisted profile.
+            </div>
+          )}
           {members.map((m) => {
             const isActive = m.id === currentSelectedId;
 

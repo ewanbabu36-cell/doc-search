@@ -438,12 +438,12 @@ export function generateAndDownloadWelcomeKitPdf(data: PartnerWelcomeKitData): v
   contentLines.push('/F2 8 Tf');
   contentLines.push('0.1 0.2 0.35 rg');
   contentLines.push(`1 0 0 1 ${margin} ${footerTop - 14} Tm`);
-  contentLines.push('(Dedicated Relationship Manager:  Dr. Anand Singhal  |  Support Hotline: +91 1800-DOC-SEARCH) Tj');
+  contentLines.push('(Support Desk: Configured in Company Settings  |  Partner Portal Help) Tj');
 
   contentLines.push('/F1 7.5 Tf');
   contentLines.push('0.4 0.5 0.6 rg');
   contentLines.push(`1 0 0 1 ${margin} ${footerTop - 26} Tm`);
-  contentLines.push('(WhatsApp Business Priority Desk: +91 98111 00223  |  Email: partner-support@docsearch.health) Tj');
+  contentLines.push('(Email Support: support@docsearch.health) Tj');
 
   contentLines.push('/F2 8 Tf');
   contentLines.push('0.06 0.72 0.51 rg');
@@ -585,7 +585,7 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
               <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 3px;">Doc Search Platform Private Limited</div>
               <div>Enterprise Partner Relations Dept, HQ Tower 4</div>
               <div>Cyber City / Lucknow Hub, India</div>
-              <div>Toll-Free: +91 1800-DOC-SEARCH</div>
+              <div>Support: support@docsearch.health</div>
             </div>
           </div>
         </div>
@@ -645,8 +645,8 @@ export function openPrintableSpeedPostDossier(data: PartnerWelcomeKitData): void
         <!-- Dedicated Support -->
         <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #64748b; display: flex; justify-content: space-between;">
           <div>
-            <strong>Dedicated Relationship Manager:</strong> Dr. Anand Singhal (+91 1800-DOC-SEARCH)<br/>
-            <strong>WhatsApp Priority Helpdesk:</strong> +91 98111 00223 | support@docsearch.health
+            <strong>Support Desk:</strong> Configured in Company Settings<br/>
+            <strong>Email Support:</strong> support@docsearch.health
           </div>
           <div style="text-align: right;">
             <strong>Doc Search SaaS Platform HQ</strong><br/>

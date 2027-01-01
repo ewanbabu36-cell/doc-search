@@ -60,7 +60,7 @@ export const MediSphereAiCopilotModal: React.FC<MediSphereAiCopilotModalProps> =
     setIsThinking(true);
 
     setTimeout(() => {
-      let aiReply = "I have analyzed platform telemetry across all connected hospitals. All systems are operating normally with 99.98% uptime.";
+      let aiReply = "Preview Copilot only: live platform telemetry and LLM synthesis are not connected in this modal.";
       let buttons: Array<{ label: string; action: string }> | undefined = undefined;
 
       const lower = query.toLowerCase();

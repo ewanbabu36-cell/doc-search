@@ -123,7 +123,7 @@ export class WhatsAppEngagementService {
     }
 
     await this.repo.createAuditTrace(tenantId, {
-      traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+      traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
       action: 'SEND_WHATSAPP_AGENT_MESSAGE',
       entityType: 'WHATSAPP_MESSAGE',
       entityId: message.id,
@@ -156,7 +156,7 @@ export class WhatsAppEngagementService {
     });
 
     await this.repo.createAuditTrace(tenantId, {
-      traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+      traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
       action: 'TOGGLE_BOT_HANDOFF',
       entityType: 'WHATSAPP_CONVERSATION',
       entityId: conv.id,
@@ -257,7 +257,7 @@ export class WhatsAppEngagementService {
     });
 
     await this.repo.createAuditTrace(tenantId, {
-      traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+      traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
       action: fallbackTriggered ? 'DISPATCH_FALLBACK_PORTAL_VAULT' : 'DISPATCH_HEALTH_DOCUMENT',
       entityType: 'HEALTH_DOCUMENT',
       entityId: dispatch.id,
@@ -343,7 +343,7 @@ export class WhatsAppEngagementService {
     }
 
     await this.repo.createAuditTrace(tenantId, {
-      traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+      traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
       action: 'SEND_MEDICATION_REMINDER',
       entityType: 'MEDICATION_REMINDER',
       entityId: reminder.id,
@@ -424,7 +424,7 @@ export class WhatsAppEngagementService {
     // 3. If bot is paused (human handoff active), do not auto-reply
     if (!conv.botActive) {
       await this.repo.createAuditTrace(tenantId, {
-        traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+        traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
         action: 'INBOUND_AGENT_ROUTED',
         entityType: 'WHATSAPP_MESSAGE',
         entityId: conv.id,
@@ -528,7 +528,7 @@ export class WhatsAppEngagementService {
     });
 
     await this.repo.createAuditTrace(tenantId, {
-      traceNumber: `TRACE-WA-${Math.floor(10000 + Math.random() * 90000)}`,
+      traceNumber: `TRACE-WA-${crypto.randomInt(10000, 100000)}`,
       action: 'INBOUND_BOT_INTERACTION',
       entityType: 'WHATSAPP_MESSAGE',
       entityId: replyMsg.id,

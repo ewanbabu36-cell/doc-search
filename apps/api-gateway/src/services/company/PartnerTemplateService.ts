@@ -70,7 +70,7 @@ export async function ensureTenantExists(tenantId: string, name = 'Partner Organ
           status: 'ACTIVE'
         })
         .onConflictDoNothing();
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnertemplateservice', { error: String(_err) }); }
   } catch (err: any) {
     logger.warn('Non-fatal ensureTenantExists error: ' + String(err));
   }
@@ -91,7 +91,7 @@ export async function ensureUserExists(userId: string, email = 'founder@docsearc
         isEmailVerified: true
       })
       .onConflictDoNothing();
-  } catch {}
+  } catch (_err) { logger.warn('Suppressed error in partnertemplateservice', { error: String(_err) }); }
 }
 
 export interface TemplateBlueprint {
@@ -795,7 +795,7 @@ export class PartnerTemplateService {
         if (rows.length > 0) {
           list = rows;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnertemplateservice', { error: String(_err) }); }
     }
 
     // Always merge in master blueprints from memory so system templates are never eclipsed
@@ -832,7 +832,7 @@ export class PartnerTemplateService {
             .orderBy(desc(templateVersions.versionNumber));
           return { ...tpl, versions };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnertemplateservice', { error: String(_err) }); }
     }
 
     const memTpl =
@@ -1138,7 +1138,7 @@ export class PartnerTemplateService {
             monthlyWhatsAppCredits: gov.monthlyWhatsAppCredits || 2000
           };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnertemplateservice', { error: String(_err) }); }
     }
 
     if (activeCaps.length === 0) {

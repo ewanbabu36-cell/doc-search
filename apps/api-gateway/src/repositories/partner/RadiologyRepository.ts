@@ -17,7 +17,8 @@ import {
   radiologyAuditTraces
 } from '@docsearch/database';
 import crypto from 'crypto';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
+const logger = createLogger('radiologyrepository');
 
 export interface FindRadiologyOrdersParams {
   tenantId: string;
@@ -333,7 +334,7 @@ export class RadiologyRepository {
             .limit(1);
           if (order) return order;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in radiologyrepository', { error: String(_err) }); }
     }
     const cached = this.orderCache.get(orderId);
     if (cached && cached.tenantId === tenantId) return cached;
@@ -367,7 +368,7 @@ export class RadiologyRepository {
     if (!branchId) {
       throw AppError.badRequest('Branch context (branchId) is required to create a radiology order');
     }
-    const orderNumber = (d['orderNumber'] as string) || `RAD-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)}`;
+    const orderNumber = (d['orderNumber'] as string) || `RAD-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(0, 1000)}`;
     const patientMrn = (d['patientMrn'] as string) || `MRN-${Date.now().toString(36).toUpperCase()}`;
     const encounterId = (d['encounterId'] as string) || crypto.randomUUID();
     const orderingDoctorName = (d['orderingDoctorName'] as string) || (d['referringDoctorName'] as string) || 'Treating Radiologist';
@@ -439,7 +440,7 @@ export class RadiologyRepository {
           this.orderCache.set(orderId, updated);
           return updated;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in radiologyrepository', { error: String(_err) }); }
     }
     return { id: orderId, tenantId, status: toStatus, updatedAt: new Date() } as any;
   }
@@ -513,7 +514,7 @@ export class RadiologyRepository {
           .where(and(eq(radiologyAppointments.id, id), eq(radiologyAppointments.tenantId, tenantId)))
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in radiologyrepository', { error: String(_err) }); }
     }
     return { id, tenantId, ...updates, updatedAt: new Date() } as any;
   }

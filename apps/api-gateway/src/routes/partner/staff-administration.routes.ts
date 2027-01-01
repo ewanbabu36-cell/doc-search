@@ -364,7 +364,7 @@ export const staffAdministrationRoutes: FastifyPluginAsync = async (fastify) => 
       }
 
       const activeStaff = staff!;
-      const nonce = Math.random().toString(36).substring(2, 10);
+      const nonce = crypto.randomBytes(5).toString('hex').slice(0, 8);
       const activationToken = `actv_${id.slice(0, 8)}_${Date.now()}_${nonce}`;
       const origin = request.headers.origin || 'http://localhost:5173';
       const activationUrl = `${origin}/activate?token=${activationToken}&email=${encodeURIComponent(activeStaff.workEmail || '')}`;

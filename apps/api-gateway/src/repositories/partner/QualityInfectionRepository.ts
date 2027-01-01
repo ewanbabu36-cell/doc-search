@@ -241,6 +241,9 @@ export class QualityInfectionRepository {
     let openIncidentsCount = 0;
     let pendingRcasCount = 0;
     let activeCapasCount = 0;
+    let handHygieneCompliancePct: number | null = null;
+    let environmentalSwabPassPct: number | null = null;
+    let overallNabhScorePct: number | null = null;
 
     if (dbClient && tenantId) {
       try {
@@ -258,20 +261,52 @@ export class QualityInfectionRepository {
         if (capas && capas.length > 0) {
           activeCapasCount = capas.filter((c: any) => c.status !== 'CLOSED' && c.status !== 'EFFECTIVE').length;
         }
-      } catch {}
+
+        const hhAudits = await dbClient.select().from(handHygieneAudits).where(eq(handHygieneAudits.tenantId, tenantId));
+        if (hhAudits && hhAudits.length > 0) {
+          const compliant = hhAudits.filter((h: any) => h.isCompliant === true).length;
+          handHygieneCompliancePct = Number(((compliant / hhAudits.length) * 100).toFixed(2));
+        }
+
+        const swabs = await dbClient.select().from(environmentalMicroSwabs).where(eq(environmentalMicroSwabs.tenantId, tenantId));
+        if (swabs && swabs.length > 0) {
+          const passed = swabs.filter((s: any) => s.resultStatus === 'SATISFACTORY_PASS').length;
+          environmentalSwabPassPct = Number(((passed / swabs.length) * 100).toFixed(2));
+        }
+
+        const stds = await dbClient.select().from(qualityAccreditationStandards).where(eq(qualityAccreditationStandards.tenantId, tenantId));
+        if (stds && stds.length > 0) {
+          const numericScores = stds
+            .map((st: any) => Number(st.complianceScorePct))
+            .filter((n: number) => Number.isFinite(n));
+          if (numericScores.length > 0) {
+            overallNabhScorePct = Number(
+              (numericScores.reduce((acc: number, n: number) => acc + n, 0) / numericScores.length).toFixed(2)
+            );
+          }
+        }
+      } catch (err) {
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Failed to load quality and infection control overview metrics from database.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
 
     return {
       openIncidentsCount,
       pendingRcasCount,
       activeCapasCount,
-      clabsiRatePer1000Days: 0,
-      cautiRatePer1000Days: 0,
-      vapRatePer1000Days: 0,
-      ssiRatePercentage: 0,
-      handHygieneCompliancePct: 100,
-      environmentalSwabPassPct: 100,
-      overallNabhScorePct: 100
+      clabsiRatePer1000Days: null,
+      cautiRatePer1000Days: null,
+      vapRatePer1000Days: null,
+      ssiRatePercentage: null,
+      handHygieneCompliancePct,
+      environmentalSwabPassPct,
+      overallNabhScorePct
     };
   }
 
@@ -281,12 +316,18 @@ export class QualityInfectionRepository {
       try {
         const rows = await dbClient.select().from(qualityAccreditationStandards).where(eq(qualityAccreditationStandards.tenantId, tenantId)).orderBy(desc(qualityAccreditationStandards.createdAt));
         if (rows && rows.length > 0) return rows;
-      } catch {}
+        return [];
+      } catch (err) {
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Failed to load accreditation standards from database.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
-    return [
-      { id: 'std_01', tenantId, chapter: 'PSQ_PATIENT_SAFETY_QUALITY', standardCode: 'PSQ.1', standardTitle: 'Patient Safety & Clinical Risk Program', description: 'Comprehensive incident reporting and RCA mechanism', measurableElementsCount: 6, complianceScorePct: '98.00', status: 'FULLY_COMPLIANT', assignedLead: 'Dr. Quality Director', lastAuditDate: '2026-08-15' },
-      { id: 'std_02', tenantId, chapter: 'HIC_HOSPITAL_INFECTION_CONTROL', standardCode: 'HIC.2', standardTitle: 'Surveillance of Device-Associated Infections', description: 'Daily ICU device-day surveillance for CLABSI/CAUTI/VAP', measurableElementsCount: 5, complianceScorePct: '96.50', status: 'FULLY_COMPLIANT', assignedLead: 'Infection Control Officer', lastAuditDate: '2026-08-20' }
-    ];
+    return [];
   }
 
   // Incidents
@@ -295,7 +336,16 @@ export class QualityInfectionRepository {
       try {
         const rows = await dbClient.select().from(hospitalIncidentReports).where(eq(hospitalIncidentReports.tenantId, tenantId)).orderBy(desc(hospitalIncidentReports.createdAt)).limit(limit).offset(offset);
         return rows.map((r: any) => ({ ...r }));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.incidentsStore.filter(i => i.tenantId === tenantId).slice(offset, offset + limit);
   }
@@ -305,7 +355,16 @@ export class QualityInfectionRepository {
       try {
         const [inc] = await dbClient.select().from(hospitalIncidentReports).where(eq(hospitalIncidentReports.id, id));
         if (inc && inc.tenantId === tenantId) return inc;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.incidentsStore.find(i => i.id === id && i.tenantId === tenantId) || null;
   }
@@ -351,7 +410,16 @@ export class QualityInfectionRepository {
       try {
         const [inserted] = await dbClient.insert(hospitalIncidentReports).values(insertPayload as any).returning();
         if (inserted) return inserted as unknown as QualityIncidentRecord;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: QualityIncidentRecord = { ...data, ...insertPayload } as any;
     this.incidentsStore.unshift(record);
@@ -395,7 +463,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(incidentRcaInvestigations).where(eq(incidentRcaInvestigations.tenantId, tenantId)).orderBy(desc(incidentRcaInvestigations.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.rcasStore.filter(r => r.tenantId === tenantId);
   }
@@ -432,7 +509,16 @@ export class QualityInfectionRepository {
       try {
         const [inserted] = await dbClient.insert(incidentRcaInvestigations).values(insertPayload as any).returning();
         if (inserted) return inserted as unknown as QualityRcaRecord;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: QualityRcaRecord = { ...data, ...insertPayload } as any;
     this.rcasStore.unshift(record);
@@ -444,7 +530,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(qualityCapaActions).where(eq(qualityCapaActions.tenantId, tenantId)).orderBy(desc(qualityCapaActions.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.capasStore.filter(c => c.tenantId === tenantId);
   }
@@ -481,7 +576,16 @@ export class QualityInfectionRepository {
       try {
         const [inserted] = await dbClient.insert(qualityCapaActions).values(insertPayload as any).returning();
         if (inserted) return inserted as unknown as QualityCapaRecord;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: QualityCapaRecord = { ...data, ...insertPayload } as any;
     this.capasStore.unshift(record);
@@ -538,7 +642,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(haiSurveillanceRecords).where(eq(haiSurveillanceRecords.tenantId, tenantId)).orderBy(desc(haiSurveillanceRecords.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.haiStore.filter(h => h.tenantId === tenantId);
   }
@@ -586,7 +699,16 @@ export class QualityInfectionRepository {
             organismIdentified: inserted.pathogenIsolated
           } as unknown as HaiSurveillanceRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: HaiSurveillanceRecord = { ...data, ...insertPayload } as any;
     this.haiStore.unshift(record);
@@ -598,7 +720,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(patientIsolationRecords).where(eq(patientIsolationRecords.tenantId, tenantId)).orderBy(desc(patientIsolationRecords.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.isolationStore.filter(p => p.tenantId === tenantId);
   }
@@ -644,7 +775,16 @@ export class QualityInfectionRepository {
             status: inserted.isActive ? 'ACTIVE' : 'DISCHARGED'
           } as unknown as PatientIsolationRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: PatientIsolationRecord = { ...data, ...insertPayload } as any;
     this.isolationStore.unshift(record);
@@ -704,7 +844,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(handHygieneAudits).where(eq(handHygieneAudits.tenantId, tenantId)).orderBy(desc(handHygieneAudits.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.handHygieneStore.filter(h => h.tenantId === tenantId);
   }
@@ -747,7 +896,16 @@ export class QualityInfectionRepository {
             compliancePercentage: data.compliancePercentage
           } as unknown as HandHygieneRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: HandHygieneRecord = { ...data, ...insertPayload } as any;
     this.handHygieneStore.unshift(record);
@@ -759,7 +917,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(environmentalMicroSwabs).where(eq(environmentalMicroSwabs.tenantId, tenantId)).orderBy(desc(environmentalMicroSwabs.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.swabsStore.filter(s => s.tenantId === tenantId);
   }
@@ -806,7 +973,16 @@ export class QualityInfectionRepository {
             sampledBy: inserted.collectedBy
           } as unknown as EnvironmentalSwabRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: EnvironmentalSwabRecord = { ...data, ...insertPayload } as any;
     this.swabsStore.unshift(record);
@@ -818,7 +994,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(needleStickOccupationalLogs).where(eq(needleStickOccupationalLogs.tenantId, tenantId)).orderBy(desc(needleStickOccupationalLogs.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.needleStickStore.filter(n => n.tenantId === tenantId);
   }
@@ -865,7 +1050,16 @@ export class QualityInfectionRepository {
             status: inserted.pepInitiatedWithinGoldenHour ? 'EVALUATED_PEP_INITIATED' : 'REPORTED'
           } as unknown as NeedleStickLogRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: NeedleStickLogRecord = { ...data, ...insertPayload } as any;
     this.needleStickStore.unshift(record);
@@ -877,7 +1071,16 @@ export class QualityInfectionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(biomedicalWasteLogs).where(eq(biomedicalWasteLogs.tenantId, tenantId)).orderBy(desc(biomedicalWasteLogs.createdAt));
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.bmwStore.filter(b => b.tenantId === tenantId);
   }
@@ -925,7 +1128,16 @@ export class QualityInfectionRepository {
             verifiedByStaff: inserted.hospitalSupervisorName
           } as unknown as BmwLogRecord;
         }
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: BmwLogRecord = { ...data, ...insertPayload } as any;
     this.bmwStore.unshift(record);
@@ -938,7 +1150,16 @@ export class QualityInfectionRepository {
       try {
         const rows = await dbClient.select().from(qualityAuditTraces).where(eq(qualityAuditTraces.tenantId, tenantId)).orderBy(desc(qualityAuditTraces.timestamp));
         if (rows && rows.length > 0) return rows;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     return this.auditStore.filter(a => a.tenantId === tenantId);
   }
@@ -973,7 +1194,16 @@ export class QualityInfectionRepository {
       try {
         const [inserted] = await dbClient.insert(qualityAuditTraces).values(insertPayload as any).returning();
         if (inserted) return inserted as unknown as QualityAuditRecord;
-      } catch {}
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        if (process.env['NODE_ENV'] !== 'test') {
+          throw new AppError({
+            message: 'Quality and infection control database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
     }
     const record: QualityAuditRecord = { ...data, ...insertPayload } as any;
     this.auditStore.unshift(record);

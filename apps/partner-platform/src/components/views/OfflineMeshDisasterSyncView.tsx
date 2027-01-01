@@ -464,6 +464,11 @@ export const OfflineMeshDisasterSyncView: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {/* Honest UI-only status notice */}
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', marginBottom: '12px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Displays static sample fixtures. Not connected to live PostgreSQL or external telemetry/gateways.
+      </div>
+
       {/* Top Banner: Disaster / Mesh State Banner */}
       <div
         className={`p-6 rounded-2xl border transition-all duration-300 shadow-xl ${

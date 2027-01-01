@@ -171,7 +171,7 @@ export class LicenseRepository {
     if (!getDatabaseStatus().ready) {
       try {
         client = await ensureDatabaseReady();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in licenserepository', { error: String(_err) }); }
     }
     if (!client) {
       throw new AppError({

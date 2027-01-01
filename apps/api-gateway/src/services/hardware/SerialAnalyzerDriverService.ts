@@ -680,7 +680,7 @@ try {
     if (this.serialChild) {
       try {
         this.serialChild.kill();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in serialanalyzerdriverservice', { error: String(_err) }); }
       this.serialChild = null;
       this.activeComPort = null;
     }

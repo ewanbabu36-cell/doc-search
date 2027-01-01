@@ -30,7 +30,7 @@ describe('DOC SEARCH Phase 11 — Finance + Commercial Control Layer Verificatio
   let app;
   let testDb;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -118,7 +118,7 @@ describe('DOC SEARCH Phase 11 — Finance + Commercial Control Layer Verificatio
 
   before(async () => {
     testDb = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
 
     const db = getDatabase();

@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { type Language } from '../i18n.js';
 import { patientApiService, type ScannedParchiRecord } from '../services/patient-api.js';
-import { speakAdvice } from '../utils/voice-assistant.js';
+import { secureFetch } from '../utils/secure-fetch.js';
 
 export interface PaperParchiScannerModalProps {
   isOpen: boolean;
@@ -18,21 +18,18 @@ export const PaperParchiScannerModal: React.FC<PaperParchiScannerModalProps> = (
 }) => {
   const [scanStep, setScanStep] = useState<'CAPTURE' | 'PROCESSING' | 'REVIEW'>('CAPTURE');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [scanProgressText, setScanProgressText] = useState<string>('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Extracted record state for doctor/patient review & correction
+  // Extracted record state strictly from backend OCR response (zero fabricated defaults)
   const [extractedDoctor, setExtractedDoctor] = useState('');
   const [extractedClinic, setExtractedClinic] = useState('');
   const [extractedDate, setExtractedDate] = useState('');
   const [extractedDiagnosis, setExtractedDiagnosis] = useState('');
-  const [extractedBp, setExtractedBp] = useState('');
-  const [extractedPulse] = useState('');
-  const [extractedSpo2] = useState('');
-  const [extractedWeight] = useState('');
-  const [confidenceScore, setConfidenceScore] = useState(0);
-
+  const [providerLabel, setProviderLabel] = useState('');
+  const [disclaimer, setDisclaimer] = useState('');
   const [extractedMedicines, setExtractedMedicines] = useState<
-    Array<{ name: string; dosage: string; timing: string; duration: string }>
+    Array<{ name: string; dosage: string; timing: string; duration: string; catalogMatched?: boolean }>
   >([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -40,97 +37,96 @@ export const PaperParchiScannerModal: React.FC<PaperParchiScannerModalProps> = (
 
   if (!isOpen) return null;
 
-  const handleStartProcessing = (imageUri: string, isLabSample: boolean = false, isMessyCursive: boolean = false) => {
-    setSelectedImage(imageUri);
-    setScanStep('PROCESSING');
+  const resetToCapture = () => {
+    setScanStep('CAPTURE');
+    setErrorMsg(null);
+  };
 
-    // Simulate multi-stage AI Vision & Google Med-PaLM OCR pipeline
-    if (isMessyCursive) {
-      setScanProgressText(
+  const handleUploadToRealOcr = async (dataUrl: string, mimeType: string) => {
+    if (!consentAccepted) {
+      setErrorMsg(
         language === 'hi'
-          ? 'Google Med-PaLM 2 न्यूरल लिगेचर (Ligature Analysis) शुरू...'
-          : 'Initializing Google Med-PaLM 2 Clinical Cursive De-ligature Model...'
+          ? 'कृपया पर्ची को AI OCR के लिए भेजने से पहले सहमति (DPDP Consent) चेक करें।'
+          : 'Please accept DPDP consent before uploading your prescription image for AI OCR.'
       );
-      setTimeout(() => {
-        setScanProgressText(
-          language === 'hi'
-            ? 'घसीटी लिखावट (Messy Cursive Doctor Scrawl) के मेडिकल स्ट्रोक्स का विश्लेषण...'
-            : 'Analyzing doctor handwritten medical strokes, cursive ligatures & rx slang...'
-        );
-      }, 1000);
-
-      setTimeout(() => {
-        setScanProgressText(
-          language === 'hi'
-            ? 'ब्रांड मॉलिक्यूल मैपिंग (Drug-Molecule NER matching across 1,20,000 SKUs)...'
-            : 'Cross-referencing Brand & Molecule database with 1,20,000 drug entities...'
-        );
-      }, 2000);
-
-      setTimeout(() => {
-        setExtractedDoctor('Dr. A. K. Banerjee (MBBS, MD Med, DM Card)');
-        setExtractedClinic('Fortis Escorts Heart & Chest Specialty');
-        setExtractedDate('11 Oct 2024');
-        setExtractedDiagnosis('Essential Hypertension with Acute Bronchial Spasm (तीव्र ब्रोंकियल ऐंठन व उच्च रक्तचाप)');
-        setExtractedBp('142/90 mmHg');
-        setConfidenceScore(98.6);
-        setExtractedMedicines([
-          { name: 'Tab Telma 40mg (Telmisartan)', dosage: '1 Tab', timing: 'सुबह नाश्ते के बाद (OD Morning)', duration: '30 Days' },
-          { name: 'Tab Dolo 650 (Paracetamol)', dosage: '1 Tab', timing: 'बुखार / दर्द होने पर (SOS)', duration: '3 Days' },
-          { name: 'Cap Pan-D (Pantoprazole + Domperidone)', dosage: '1 Cap', timing: 'सुबह खाली पेट (Empty Stomach)', duration: '15 Days' },
-          { name: 'Tab Augmentin 625 Duo (Amoxicillin + Clavulanate)', dosage: '1 Tab', timing: 'दिन में 2 बार (BD) खाने के बाद', duration: '5 Days' },
-          { name: 'Syp Ascoril LS (Levosalbutamol + Ambroxol)', dosage: '2 चम्मच (10ml)', timing: 'दिन में 3 बार (TDS)', duration: '7 Days' }
-        ]);
-        setScanStep('REVIEW');
-      }, 3000);
+      return;
+    }
+    const base64Part = dataUrl.includes(',') ? dataUrl.split(',')[1] || '' : dataUrl;
+    if (!base64Part) {
+      setErrorMsg('Invalid image file.');
       return;
     }
 
-    setScanProgressText(language === 'hi' ? 'दस्तावेज़ की पहचान व किनारों को सीधा किया जा रहा है...' : 'Detecting document borders & auto-straightening...');
-    setTimeout(() => {
-      setScanProgressText(language === 'hi' ? 'हैंड-रिटन ओसीआर (Optical Character Recognition) चल रहा है...' : 'Running Clinical OCR & Handwritten Text Recognition...');
-    }, 1000);
+    setSelectedImage(dataUrl);
+    setErrorMsg(null);
+    setScanStep('PROCESSING');
 
-    setTimeout(() => {
-      setScanProgressText(language === 'hi' ? 'दवाइयों और डॉक्टर के नाम की पहचान (NER Entity Extraction)...' : 'Extracting clinical entities, medicines & dosages...');
-    }, 2000);
-
-    setTimeout(() => {
-      if (isLabSample) {
-        setExtractedDoctor('Dr. M. S. Bedi (Chief Biochemist)');
-        setExtractedClinic('Dr. Lal PathLabs - Pathology Division');
-        setExtractedDate('18 Mar 2024');
-        setExtractedDiagnosis('Routine Metabolic & Blood Panel (रक्त जांच रिपोर्ट)');
-        setExtractedBp('');
-        setConfidenceScore(99.2);
-        setExtractedMedicines([]);
-      } else {
-        setExtractedDoctor('Dr. R. K. Sharma (MBBS, MD Med)');
-        setExtractedClinic('City Polyclinic & Diagnostic Centre');
-        setExtractedDate('14 Oct 2023');
-        setExtractedDiagnosis('Acute Viral Bronchitis with Wheezing');
-        setExtractedBp('130/84 mmHg');
-        setConfidenceScore(98.4);
-        setExtractedMedicines([
-          { name: 'Tab Montelukast-LC (10/5mg)', dosage: '1 Tab', timing: 'रात को (Bedtime)', duration: '10 Days' },
-          { name: 'Tab Augmentin 625 Duo', dosage: '1 Tab', timing: 'दिन में 2 बार (BD) खाने के बाद', duration: '5 Days' },
-          { name: 'Syp Ascoril LS', dosage: '2 चम्मच (10ml)', timing: 'दिन में 3 बार (TDS)', duration: '5 Days' }
-        ]);
+    try {
+      const res = await secureFetch('/api/v1/patient/prescriptions/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: base64Part,
+          mimeType,
+          consentAccepted: true
+        })
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success || !json?.data) {
+        const msg =
+          json?.error?.message ||
+          json?.message ||
+          (res.status === 503
+            ? 'Live AI OCR is not configured on this server (missing OCR_VISION_PROVIDER=GEMINI_VISION / GEMINI_API_KEY). No fake prescription was generated.'
+            : `OCR request failed (HTTP ${res.status}).`);
+        setErrorMsg(msg);
+        setScanStep('CAPTURE');
+        return;
       }
+
+      const d = json.data;
+      setExtractedDoctor(String(d.doctorName || ''));
+      setExtractedClinic(String(d.clinicHospital || ''));
+      setExtractedDate(String(d.consultationDate || ''));
+      setExtractedDiagnosis(String(d.diagnosis || ''));
+      setProviderLabel(String(d.provider || 'GEMINI_VISION'));
+      setDisclaimer(
+        String(
+          d.disclaimer ||
+            'AI-assisted extraction only. Verify every medicine and dose against the physical prescription or with your pharmacist/doctor.'
+        )
+      );
+      setExtractedMedicines(
+        Array.isArray(d.medicines)
+          ? d.medicines.map((m: Record<string, unknown>) => ({
+              name: String(m['name'] || ''),
+              dosage: String(m['dosage'] || ''),
+              timing: String(m['timing'] || ''),
+              duration: String(m['duration'] || ''),
+              catalogMatched: Boolean(m['catalogMatched'])
+            }))
+          : []
+      );
       setScanStep('REVIEW');
-    }, 3000);
+    } catch {
+      setErrorMsg('Network error contacting prescription OCR API. No sample prescription was substituted.');
+      setScanStep('CAPTURE');
+    }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        handleStartProcessing(result);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setErrorMsg('Please choose a JPEG, PNG, or WebP image.');
+      return;
     }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result as string;
+      void handleUploadToRealOcr(result, file.type);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveToTimeline = () => {
@@ -138,33 +134,23 @@ export const PaperParchiScannerModal: React.FC<PaperParchiScannerModalProps> = (
       id: `SCAN-${Date.now()}`,
       scannedAt: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       sourceType: 'CAMERA_SCAN',
-      doctorName: extractedDoctor,
-      clinicHospital: extractedClinic,
-      consultationDate: extractedDate,
-      diagnosis: extractedDiagnosis,
-      vitals: extractedBp ? {
-        bp: extractedBp,
-        pulse: extractedPulse,
-        spo2: extractedSpo2,
-        weight: extractedWeight
-      } : undefined,
-      medicines: extractedMedicines,
+      doctorName: extractedDoctor || 'Unverified Doctor',
+      clinicHospital: extractedClinic || 'Unverified Clinic',
+      consultationDate: extractedDate || '',
+      diagnosis: extractedDiagnosis || '',
+      medicines: extractedMedicines.map((m) => ({
+        name: m.name,
+        dosage: m.dosage,
+        timing: m.timing,
+        duration: m.duration
+      })),
       originalImageUri: selectedImage || undefined,
-      confidenceScore,
-      aiNotes: 'Digitized from physical paper parchment using DOC SEARCH Vision AI.'
+      confidenceScore: 0,
+      aiNotes: disclaimer || 'Patient-confirmed extraction from uploaded prescription.'
     };
-
     patientApiService.saveScannedParchi(newRecord);
     onRecordSaved(newRecord);
     onClose();
-  };
-
-  const handleVoiceListen = () => {
-    const medList = extractedMedicines.map((m) => `${m.name}, ${m.dosage}, ${m.timing}`).join('. ');
-    const speech = language === 'hi'
-      ? `${extractedDoctor} का पुराना पर्चा: बीमारी - ${extractedDiagnosis}। लिखी गई दवाइयाँ: ${medList}।`
-      : `Scanned Prescription by ${extractedDoctor}: Diagnosis ${extractedDiagnosis}. Prescribed medicines: ${medList}.`;
-    speakAdvice(speech, language);
   };
 
   return (
@@ -172,481 +158,145 @@ export const PaperParchiScannerModal: React.FC<PaperParchiScannerModalProps> = (
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(5, 7, 14, 0.95)',
-        zIndex: 200,
+        zIndex: 9999,
+        backgroundColor: 'rgba(2, 6, 23, 0.9)',
+        backdropFilter: 'blur(8px)',
         display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
         alignItems: 'center',
-        padding: '16px',
-        overflowY: 'auto'
+        justifyContent: 'center',
+        padding: '16px'
       }}
     >
       <div
         style={{
-          backgroundColor: '#0F172A',
-          border: '1.5px solid #0284C7',
-          borderRadius: '24px',
           width: '100%',
-          maxWidth: '460px',
+          maxWidth: '520px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          backgroundColor: '#0F172A',
+          border: '1px solid #334155',
+          borderRadius: '20px',
           padding: '20px',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.8)',
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: '92vh',
-          overflowY: 'auto'
+          color: '#F8FAFC'
         }}
       >
-        {/* Top Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '1.5rem' }}>📸</span>
-            <div>
-              <div style={{ fontSize: '1rem', fontWeight: 900, color: '#F8FAFC' }}>
-                {language === 'hi' ? 'कागज़ पर्ची व रिपोर्ट स्कैनर' : 'Paper Record Scanner'}
-              </div>
-              <div style={{ fontSize: '0.6875rem', color: '#38BDF8', fontWeight: 700 }}>
-                Smart AI Kagaz Digitize
-              </div>
-            </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+              {language === 'hi' ? 'पर्ची स्कैनर (Server AI OCR)' : 'Prescription Scanner (Server AI OCR)'}
+            </h3>
+            <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: '#94A3B8' }}>
+              Fail-closed • Requires live Gemini Vision config on server
+            </p>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.08)',
-              border: 'none',
-              color: '#94A3B8',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              fontSize: '1rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            style={{ background: '#1E293B', border: '1px solid #334155', color: '#E2E8F0', borderRadius: '8px', padding: '4px 10px', cursor: 'pointer' }}
           >
             ✕
           </button>
         </div>
 
-        {/* STEP 1: CAPTURE / UPLOAD */}
+        {errorMsg && (
+          <div
+            role="alert"
+            style={{
+              padding: '10px 12px',
+              marginBottom: '12px',
+              borderRadius: '10px',
+              border: '1px solid #EF4444',
+              backgroundColor: 'rgba(239,68,68,0.14)',
+              color: '#FCA5A5',
+              fontSize: '0.78rem',
+              lineHeight: 1.4
+            }}
+          >
+            {errorMsg}
+          </div>
+        )}
+
         {scanStep === 'CAPTURE' && (
-          <div>
-            <div style={{ backgroundColor: 'rgba(2, 132, 199, 0.1)', border: '1px solid rgba(2, 132, 199, 0.25)', borderRadius: '14px', padding: '12px 14px', marginBottom: '16px', fontSize: '0.78125rem', color: '#CBD5E1', lineHeight: 1.4 }}>
-              💡 {language === 'hi'
-                ? '5 साल पुराना डॉक्टर का पर्चा या खून की जांच रिपोर्ट हो? फोटो खींचे — हमारा AI तुरंत दवाइयाँ व टेस्ट डिजिटल टाइमलाइन में बदल देगा।'
-                : 'Have 5-year old handwritten prescriptions or lab test papers? Snap a photo — our Vision AI converts them into structured digital records.'}
-            </div>
-
-            {/* Hidden native camera and file inputs */}
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              style={{ display: 'none' }}
-              onChange={handleFileUpload}
-            />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,application/pdf"
-              style={{ display: 'none' }}
-              onChange={handleFileUpload}
-            />
-
-            {/* 2 Big Action Buttons */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                style={{
-                  backgroundColor: '#0284C7',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '16px',
-                  padding: '20px 14px',
-                  fontSize: '0.875rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 14px rgba(2, 132, 199, 0.4)'
-                }}
-              >
-                <span style={{ fontSize: '2rem' }}>📷</span>
-                <span>{language === 'hi' ? 'कैमरा से फोटो लें' : 'Take Camera Photo'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                  color: '#F8FAFC',
-                  border: '1.5px dashed rgba(255, 255, 255, 0.2)',
-                  borderRadius: '16px',
-                  padding: '20px 14px',
-                  fontSize: '0.875rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
-              >
-                <span style={{ fontSize: '2rem' }}>📁</span>
-                <span>{language === 'hi' ? 'गैलरी / फाइल चुनें' : 'Upload File / PDF'}</span>
-              </button>
-            </div>
-
-            {/* Instant Demo Samples */}
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px' }}>
-              <div style={{ fontSize: '0.75rem', color: '#94A3B8', fontWeight: 700, marginBottom: '8px', textTransform: 'uppercase' }}>
-                ⚡ {language === 'hi' ? 'सैंपल पर्चा तुरंत टेस्ट करें (1-क्लिक):' : 'Test with Instant Demo Records:'}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div
-                  onClick={() =>
-                    handleStartProcessing(
-                      'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=600&q=80',
-                      false
-                    )
-                  }
-                  style={{
-                    backgroundColor: '#1E293B',
-                    borderRadius: '12px',
-                    padding: '10px 14px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    border: '1px solid rgba(56, 189, 248, 0.2)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '1.25rem' }}>📄</span>
-                    <div>
-                      <div style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#F8FAFC' }}>
-                        Dr. R.K. Sharma — 3-Year Old Handwritten Parchi
-                      </div>
-                      <div style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>
-                        Oct 2023 • Bronchitis, Inhaler & 3 Medicines
-                      </div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '0.75rem', color: '#38BDF8', fontWeight: 800 }}>Scan ➔</span>
-                </div>
-
-                <div
-                  onClick={() =>
-                    handleStartProcessing(
-                      'https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=600&q=80',
-                      true
-                    )
-                  }
-                  style={{
-                    backgroundColor: '#1E293B',
-                    borderRadius: '12px',
-                    padding: '10px 14px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    border: '1px solid rgba(16, 185, 129, 0.2)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '1.25rem' }}>🧪</span>
-                    <div>
-                      <div style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#F8FAFC' }}>
-                        Dr. Lal PathLabs — Physical Blood Test Report
-                      </div>
-                      <div style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>
-                        Mar 2024 • Fasting Blood Sugar, CBC & Creatinine
-                      </div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '0.75rem', color: '#10B981', fontWeight: 800 }}>Scan ➔</span>
-                </div>
-
-                <div
-                  onClick={() =>
-                    handleStartProcessing(
-                      'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=600&q=80',
-                      false,
-                      true
-                    )
-                  }
-                  style={{
-                    backgroundColor: '#1E293B',
-                    borderRadius: '12px',
-                    padding: '10px 14px',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    border: '1px solid rgba(168, 85, 247, 0.3)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ fontSize: '1.25rem' }}>✍️</span>
-                    <div>
-                      <div style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#F8FAFC' }}>
-                        Dr. A.K. Banerjee — {language === 'hi' ? 'घसीटा पर्चा (Messy Cursive Scrawl)' : 'Messy Cursive Doctor Scrawl'}
-                      </div>
-                      <div style={{ fontSize: '0.6875rem', color: '#C084FC' }}>
-                        Med-PaLM 2 Vision • 98.6% Cursive OCR • Telma, Pan-D, Dolo, Augmentin
-                      </div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: '0.75rem', color: '#C084FC', fontWeight: 800 }}>Scan ➔</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 2: PROCESSING ANIMATION */}
-        {scanStep === 'PROCESSING' && (
-          <div style={{ textAlign: 'center', padding: '30px 10px' }}>
-            <div
-              style={{
-                width: '120px',
-                height: '160px',
-                margin: '0 auto 20px auto',
-                borderRadius: '12px',
-                border: '2px solid #0284C7',
-                position: 'relative',
-                overflow: 'hidden',
-                backgroundColor: '#1E293B'
-              }}
-            >
-              {selectedImage && (
-                <img
-                  src={selectedImage}
-                  alt="Paper record scan"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.6 }}
-                />
-              )}
-              {/* Green Laser Scan Line Animation */}
-              <div
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  height: '3px',
-                  backgroundColor: '#10B981',
-                  boxShadow: '0 0 12px #10B981',
-                  animation: 'scannerMove 1.5s infinite ease-in-out'
-                }}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '0.78rem', color: '#CBD5E1', background: '#1E293B', padding: '10px', borderRadius: '10px' }}>
+              <input
+                type="checkbox"
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
+                style={{ marginTop: '2px' }}
               />
-            </div>
-
-            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '8px' }}>
-              ⚡ {language === 'hi' ? 'AI विज़न कागज़ को पढ़ रहा है...' : 'AI Vision is Reading Document...'}
-            </div>
-            <div style={{ fontSize: '0.8125rem', color: '#38BDF8', fontWeight: 600 }}>
-              {scanProgressText}
-            </div>
-          </div>
-        )}
-
-        {/* STEP 3: REVIEW & CONFIRM */}
-        {scanStep === 'REVIEW' && (
-          <div>
-            {/* Confidence Banner */}
-            <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid #10B981', borderRadius: '12px', padding: '10px 12px', marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '1.25rem' }}>🎯</span>
-                <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#34D399' }}>
-                  {confidenceScore}% {language === 'hi' ? 'सटीक निष्कर्षण (Med-PaLM 2)' : 'Extraction Accuracy (Med-PaLM 2)'}
-                </span>
-              </div>
-              <span style={{ fontSize: '0.6875rem', color: '#CBD5E1', backgroundColor: 'rgba(0,0,0,0.3)', padding: '2px 8px', borderRadius: '6px' }}>
-                🧠 Google Med-PaLM Cursive OCR Active
+              <span>
+                {language === 'hi'
+                  ? 'मैं सहमत हूँ कि मेरी पर्ची की फोटो सुरक्षित सर्वर AI OCR को भेजी जाए। मैं हर दवा और डोज़ की खुद जांच करूँगा/करूँगी।'
+                  : 'DPDP Consent: I consent to sending this prescription image to server-side AI OCR and will manually verify every medicine and dose.'}
               </span>
-            </div>
+            </label>
 
-            {/* Extracted Details Card */}
-            <div style={{ backgroundColor: '#1E293B', borderRadius: '16px', padding: '14px', border: '1px solid rgba(255,255,255,0.08)', marginBottom: '14px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 700 }}>
-                    {language === 'hi' ? 'डॉक्टर का नाम' : 'Doctor Name'}
-                  </label>
-                  <input
-                    type="text"
-                    value={extractedDoctor}
-                    onChange={(e) => setExtractedDoctor(e.target.value)}
-                    style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 8px', color: '#F8FAFC', fontSize: '0.75rem', fontWeight: 700, boxSizing: 'border-box' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 700 }}>
-                    {language === 'hi' ? 'पर्चे की तारीख' : 'Original Date'}
-                  </label>
-                  <input
-                    type="text"
-                    value={extractedDate}
-                    onChange={(e) => setExtractedDate(e.target.value)}
-                    style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 8px', color: '#38BDF8', fontSize: '0.75rem', fontWeight: 700, boxSizing: 'border-box' }}
-                  />
-                </div>
-              </div>
+            <input ref={cameraInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" style={{ display: 'none' }} onChange={handleFileChange} />
+            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={handleFileChange} />
 
-              <div style={{ marginBottom: '10px' }}>
-                <label style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 700 }}>
-                  {language === 'hi' ? 'अस्पताल / क्लीनिक' : 'Hospital / Clinic'}
-                </label>
-                <input
-                  type="text"
-                  value={extractedClinic}
-                  onChange={(e) => setExtractedClinic(e.target.value)}
-                  style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 8px', color: '#F8FAFC', fontSize: '0.75rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ marginBottom: '10px' }}>
-                <label style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 700 }}>
-                  {language === 'hi' ? 'बीमारी / लक्षण' : 'Diagnosis'}
-                </label>
-                <input
-                  type="text"
-                  value={extractedDiagnosis}
-                  onChange={(e) => setExtractedDiagnosis(e.target.value)}
-                  style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '6px 8px', color: '#FCD34D', fontSize: '0.75rem', fontWeight: 800, boxSizing: 'border-box' }}
-                />
-              </div>
-
-              {extractedBp && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-                  <div>
-                    <label style={{ fontSize: '0.625rem', color: '#94A3B8' }}>Recorded BP</label>
-                    <input
-                      type="text"
-                      value={extractedBp}
-                      onChange={(e) => setExtractedBp(e.target.value)}
-                      style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', padding: '4px 6px', color: '#F8FAFC', fontSize: '0.6875rem', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '0.625rem', color: '#94A3B8' }}>Pulse / SpO2</label>
-                    <input
-                      type="text"
-                      value={`${extractedPulse} • ${extractedSpo2}`}
-                      readOnly
-                      style={{ width: '100%', backgroundColor: '#0B0F19', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', padding: '4px 6px', color: '#F8FAFC', fontSize: '0.6875rem', boxSizing: 'border-box' }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Extracted Medicines Table */}
-              {extractedMedicines.length > 0 && (
-                <div>
-                  <div style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, marginBottom: '6px', textTransform: 'uppercase' }}>
-                    💊 {language === 'hi' ? 'निकाली गई दवाइयाँ (Extracted Medicines):' : 'Extracted Medicines:'}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {extractedMedicines.map((m, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          backgroundColor: '#0B0F19',
-                          padding: '8px 10px',
-                          borderRadius: '8px',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          border: '1px solid rgba(255,255,255,0.06)'
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#F8FAFC' }}>
-                            • {m.name}
-                          </div>
-                          <div style={{ fontSize: '0.6875rem', color: '#94A3B8' }}>
-                            {m.timing} • {m.duration}
-                          </div>
-                        </div>
-                        <span style={{ fontSize: '0.6875rem', color: '#38BDF8', fontWeight: 700 }}>
-                          {m.dosage}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Voice Listen Button */}
             <button
               type="button"
-              onClick={handleVoiceListen}
-              style={{
-                width: '100%',
-                backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                color: '#38BDF8',
-                borderRadius: '12px',
-                padding: '10px',
-                fontSize: '0.8125rem',
-                fontWeight: 800,
-                cursor: 'pointer',
-                marginBottom: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}
+              onClick={() => cameraInputRef.current?.click()}
+              style={{ padding: '14px', borderRadius: '12px', border: 'none', backgroundColor: '#0284C7', color: '#FFF', fontWeight: 700, cursor: 'pointer' }}
             >
-              <span>🔊</span>
-              <span>{language === 'hi' ? 'दवा की सलाह सुनें (आवाज़)' : 'Listen Scanned Prescription Voice'}</span>
+              {language === 'hi' ? 'कैमरा से पर्ची फोटो लें' : 'Take Prescription Photo'}
             </button>
 
-            {/* Save Button */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={() => setScanStep('CAPTURE')}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.08)',
-                  color: '#CBD5E1',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '12px',
-                  fontSize: '0.8125rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
-              >
-                ← {language === 'hi' ? 'फिर से लें' : 'Retake'}
-              </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={{ padding: '12px', borderRadius: '12px', border: '1px solid #334155', backgroundColor: '#1E293B', color: '#F8FAFC', fontWeight: 700, cursor: 'pointer' }}
+            >
+              {language === 'hi' ? 'गैलरी से फोटो चुनें (JPEG/PNG/WebP)' : 'Upload Prescription Image (JPEG/PNG/WebP)'}
+            </button>
 
-              <button
-                type="button"
-                onClick={handleSaveToTimeline}
-                style={{
-                  backgroundColor: '#10B981',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '12px',
-                  fontSize: '0.875rem',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 16px rgba(16, 185, 129, 0.4)'
-                }}
-              >
-                ✓ {language === 'hi' ? 'डिजिटल टाइमलाइन में जोड़ें' : 'Save to Meri Parchi'}
+            <p style={{ margin: 0, fontSize: '0.72rem', color: '#94A3B8', textAlign: 'center' }}>
+              No synthetic/demo prescriptions are generated when AI OCR is unconfigured.
+            </p>
+          </div>
+        )}
+
+        {scanStep === 'PROCESSING' && (
+          <div style={{ padding: '36px 16px', textAlign: 'center', color: '#38BDF8', fontWeight: 700 }}>
+            {language === 'hi' ? 'सर्वर OCR प्रोसेसिंग जारी है…' : 'Uploading securely to server OCR provider…'}
+          </div>
+        )}
+
+        {scanStep === 'REVIEW' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#FDE68A', backgroundColor: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.45)', borderRadius: '8px', padding: '8px 10px' }}>
+              {disclaimer} ({providerLabel})
+            </div>
+
+            <input value={extractedDoctor} onChange={(e) => setExtractedDoctor(e.target.value)} placeholder="Doctor Name" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1E293B', color: '#FFF', fontSize: '0.82rem' }} />
+            <input value={extractedClinic} onChange={(e) => setExtractedClinic(e.target.value)} placeholder="Clinic / Hospital" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1E293B', color: '#FFF', fontSize: '0.82rem' }} />
+            <input value={extractedDate} onChange={(e) => setExtractedDate(e.target.value)} placeholder="Consultation Date" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1E293B', color: '#FFF', fontSize: '0.82rem' }} />
+            <input value={extractedDiagnosis} onChange={(e) => setExtractedDiagnosis(e.target.value)} placeholder="Diagnosis" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #334155', background: '#1E293B', color: '#FFF', fontSize: '0.82rem' }} />
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <strong style={{ fontSize: '0.78rem', color: '#CBD5E1' }}>Extracted Medicines ({extractedMedicines.length}) — Verify Manually</strong>
+              {extractedMedicines.length === 0 ? (
+                <div style={{ fontSize: '0.76rem', color: '#94A3B8' }}>No structured medicines extracted.</div>
+              ) : (
+                extractedMedicines.map((m, idx) => (
+                  <div key={idx} style={{ background: '#1E293B', border: '1px solid #334155', borderRadius: '8px', padding: '8px', fontSize: '0.78rem' }}>
+                    <div style={{ fontWeight: 700, color: '#F8FAFC' }}>{m.name}</div>
+                    <div style={{ color: '#94A3B8' }}>{[m.dosage, m.timing, m.duration].filter(Boolean).join(' • ') || 'Verify dose manually'}</div>
+                    <div style={{ color: m.catalogMatched ? '#34D399' : '#FBBF24', fontSize: '0.7rem' }}>
+                      {m.catalogMatched ? 'Matched in medication catalog — confirm visually' : 'Not matched in catalog — pharmacist check required'}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+              <button type="button" onClick={resetToCapture} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid #334155', background: '#1E293B', color: '#E2E8F0', fontWeight: 700, cursor: 'pointer' }}>
+                Scan Again
+              </button>
+              <button type="button" onClick={handleSaveToTimeline} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#059669', color: '#FFF', fontWeight: 700, cursor: 'pointer' }}>
+                Confirm &amp; Save
               </button>
             </div>
           </div>

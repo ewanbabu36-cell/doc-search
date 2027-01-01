@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 /**
  * DOC SEARCH API Gateway - Granular CRDT Field-Level Sync Service
  *
@@ -538,7 +539,7 @@ export class GranularSyncService {
 
         if (!rxHeader) {
           const rxId = randomUUID();
-          const rxNumber = `RX-${Math.floor(100000 + Math.random() * 900000)}`;
+          const rxNumber = `RX-${crypto.randomInt(100000, 1000000)}`;
 
           [rxHeader] = await tx.insert(pharmacyPrescriptions).values({
             id: rxId,
@@ -713,7 +714,7 @@ export class GranularSyncService {
           branchId,
           departmentId,
           patientId,
-          encounterNumber: `ENC-${Math.floor(100000 + Math.random() * 900000)}`,
+          encounterNumber: `ENC-${crypto.randomInt(100000, 1000000)}`,
           encounterType: 'OPD',
           status: 'IN_PROGRESS',
           chiefComplaint: 'OPD Consultation',
@@ -724,7 +725,7 @@ export class GranularSyncService {
     }
 
     const consId = randomUUID();
-    const consNumber = `CON-${Math.floor(100000 + Math.random() * 900000)}`;
+    const consNumber = `CON-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     const topology = await this.resolveTopology(session.tenantId, session.branchId, tx);

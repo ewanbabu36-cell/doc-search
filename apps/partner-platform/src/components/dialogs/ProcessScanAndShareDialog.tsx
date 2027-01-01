@@ -21,15 +21,12 @@ export const ProcessScanAndShareDialog: React.FC<Props> = ({ isOpen, onClose, on
   const [loading, setLoading] = useState(false);
 
   const handleFillSample = () => {
-    setPatientAbhaNumber('91-7721-1122-3344');
-    setPatientAbhaAddress('rajesh.patil@abdm');
-    setPatientName('Rajesh Patil');
-    setGender('M');
-    setDob('1982-03-22');
-    setMobile('+91 9811223344');
-    setScannedCounterName('Counter 01 (Fast-Track OPD)');
-    setAssignedOpdDepartment('General Medicine');
-    setAssignedDoctorName('Dr. Arvind Saxena');
+    // Disabled in production safety pass: do not inject hardcoded fake patient ABHA profiles.
+    setPatientAbhaNumber('');
+    setPatientAbhaAddress('');
+    setPatientName('');
+    setDob('');
+    setMobile('');
   };
 
   if (!isOpen) return null;
@@ -60,8 +57,8 @@ export const ProcessScanAndShareDialog: React.FC<Props> = ({ isOpen, onClose, on
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-teal-900">📲 Scan & Share Fast-Track Registration</h2>
-          <Button variant="outline" size="sm" type="button" onClick={handleFillSample} title="Fill sample patient for demo">
-            ✨ Demo
+          <Button variant="outline" size="sm" type="button" onClick={handleFillSample} title="Clear form fields">
+            Clear Form
           </Button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -71,7 +68,7 @@ export const ProcessScanAndShareDialog: React.FC<Props> = ({ isOpen, onClose, on
               <Input
                 value={patientAbhaNumber}
                 onChange={(e) => setPatientAbhaNumber(e.target.value)}
-                placeholder="e.g. 91-7721-1122-3344"
+                placeholder="91-XXXX-XXXX-XXXX"
                 required
               />
             </div>
@@ -80,7 +77,7 @@ export const ProcessScanAndShareDialog: React.FC<Props> = ({ isOpen, onClose, on
               <Input
                 value={patientAbhaAddress}
                 onChange={(e) => setPatientAbhaAddress(e.target.value)}
-                placeholder="e.g. rajesh.patil@abdm"
+                placeholder="handle@abdm"
                 required
               />
             </div>
@@ -91,7 +88,7 @@ export const ProcessScanAndShareDialog: React.FC<Props> = ({ isOpen, onClose, on
               <Input
                 value={patientName}
                 onChange={(e) => setPatientName(e.target.value)}
-                placeholder="e.g. Rajesh Patil"
+                placeholder="Full name"
                 required
               />
             </div>

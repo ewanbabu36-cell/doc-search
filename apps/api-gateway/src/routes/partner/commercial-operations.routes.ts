@@ -911,11 +911,19 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
     const denialProbability = Math.max(5, 100 - scrubberScore);
     const scrubStatus = scrubberScore >= 80 ? 'CLEAN_SUBMIT_APPROVED' : 'BLOCKED_DENIAL_RISK';
 
+    if (!body.patientUhid || !body.patientName) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'patientUhid and patientName are required to run RCM claim scrubbing.'
+      });
+    }
+
     const [log] = await db.insert(rcmClaimScrubLogs).values({
       tenantId,
       claimNumber,
-      patientUhid: body.patientUhid || 'UHID-8821',
-      patientName: body.patientName || 'Rameshwar Dayal',
+      patientUhid: String(body.patientUhid),
+      patientName: String(body.patientName),
       procedureName: procedure,
       proposedClaimAmount: String(proposedAmount),
       scrubberScore,
@@ -926,6 +934,14 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
       scrubStatus
     }).returning();
 
+    if (!log) {
+      return reply.status(503).send({
+        success: false,
+        error: 'PERSISTENCE_FAILED',
+        message: 'Failed to persist RCM claim scrub log.'
+      });
+    }
+
     return reply.send({
       success: true,
       data: {
@@ -935,7 +951,7 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
         findings,
         leakageAmountPrevented: leakageAmount,
         nhcxReady: scrubStatus === 'CLEAN_SUBMIT_APPROVED',
-        logId: log?.id || 'rcm-log-01'
+        logId: log.id
       }
     });
   });
@@ -1092,12 +1108,28 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/billing/care-passes/abandoned-cart-recovery', async (request, reply) => {
     const body = parseSafeBody<any>(request.body) as any;
-    const phone = body.patientPhone;
+    const phone = body.patientPhone ? String(body.patientPhone).trim() : '';
+    if (!phone) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'patientPhone is required.'
+      });
+    }
     const isConfigured = Boolean(env.MSG91_AUTH_KEY || env.META_WA_ACCESS_TOKEN);
-    return reply.send({
-      success: true,
-      mode: isConfigured ? 'LIVE_DISPATCH' : 'SIMULATED_LOCAL_DISPATCH',
-      message: phone ? `WhatsApp cart recovery prompt queued for ${phone}` : 'No phone specified'
+    if (!isConfigured) {
+      return reply.status(503).send({
+        success: false,
+        error: 'GATEWAY_NOT_CONFIGURED',
+        mode: 'NOT_CONFIGURED',
+        message: 'No live WhatsApp or SMS provider credentials (META_WA_ACCESS_TOKEN / MSG91_AUTH_KEY) are configured.'
+      });
+    }
+    return reply.status(501).send({
+      success: false,
+      error: 'DISPATCH_NOT_WIRED',
+      mode: 'LIVE_CONFIGURED_PENDING_TEMPLATE',
+      message: 'Provider credentials present; DLT/WhatsApp approved recovery template dispatch is not yet wired for this endpoint.'
     });
   });
 
@@ -1107,19 +1139,29 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
     const body = parseSafeBody<any>(request.body) as any;
     const db = getDatabase();
 
+    const vendorName = typeof body.vendorName === 'string' ? body.vendorName.trim() : '';
+    const totalAmount = Number(body.estimatedAmount);
+    const itemsCount = Number(body.itemsCount);
+    if (!vendorName || !Number.isFinite(totalAmount) || totalAmount <= 0 || !Number.isInteger(itemsCount) || itemsCount <= 0) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'vendorName, positive estimatedAmount, and positive integer itemsCount are required.'
+      });
+    }
+
     const poNumber = `PO-B2B-${Date.now().toString().slice(-6)}`;
-    const totalAmount = Number(body.estimatedAmount) || 120000;
     const gstInputCredit = Math.round(totalAmount * 0.12);
 
     const [po] = await db.insert(pharmacyB2bPurchaseOrders).values({
       tenantId,
       poNumber,
-      vendorName: body.vendorName || 'Cipla Wholesale Depot',
+      vendorName,
       paymentTerms: body.paymentTerms || 'NET_30',
-      totalItemsCount: Number(body.itemsCount) || 15,
+      totalItemsCount: itemsCount,
       totalAmount: String(totalAmount),
       gstInputCredit: String(gstInputCredit),
-      expectedGrossMarginPct: '29.50',
+      expectedGrossMarginPct: body.expectedGrossMarginPct !== undefined ? String(Number(body.expectedGrossMarginPct)) : null,
       status: 'PO_GENERATED'
     }).returning();
 
@@ -1128,16 +1170,25 @@ export const commercialOperationsRoutes: FastifyPluginAsync = async (fastify) =>
 
   fastify.post('/api/v1/partner/pharmacy/b2b/inspect-grn', async (request, reply) => {
     const body = parseSafeBody<any>(request.body) as any;
-    const mrp = Number(body.mrp) || 100;
-    const ptr = Number(body.ptr) || 68;
+    const poNumber = typeof body.poNumber === 'string' ? body.poNumber.trim() : '';
+    const batchNumber = typeof body.batchNumber === 'string' ? body.batchNumber.trim() : '';
+    const mrp = Number(body.mrp);
+    const ptr = Number(body.ptr);
+    if (!poNumber || !batchNumber || !Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(ptr) || ptr < 0) {
+      return reply.status(400).send({
+        success: false,
+        error: 'VALIDATION_ERROR',
+        message: 'poNumber, batchNumber, positive mrp, and non-negative ptr are required.'
+      });
+    }
     const marginPct = Number((((mrp - ptr) / mrp) * 100).toFixed(1));
     const isMarginAlert = marginPct < 22.0;
 
     return reply.send({
       success: true,
       data: {
-        poNumber: body.poNumber || 'PO-B2B-2026-001',
-        batchNumber: body.batchNumber || 'BAT-9912',
+        poNumber,
+        batchNumber,
         mrp,
         ptr,
         gstInputCredit: Number((ptr * 0.12).toFixed(2)),

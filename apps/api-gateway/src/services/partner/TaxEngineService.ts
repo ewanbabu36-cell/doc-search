@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('taxengineservice');
 import crypto from 'node:crypto';
 import { getDatabase, gstTaxRates, eq, and } from '@docsearch/database';
 import { type SessionContext, ScopeGuard } from '@docsearch/auth';
@@ -85,7 +87,7 @@ export class TaxEngineService {
           .select()
           .from(gstTaxRates)
           .where(and(eq(gstTaxRates.tenantId, scope.tenantId), eq(gstTaxRates.isActive, true)));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in taxengineservice', { error: String(_err) }); }
     }
 
     return rates;

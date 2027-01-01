@@ -77,29 +77,33 @@ export const AiDrugInteractionMatrixView: React.FC = () => {
       setCheckResult(match);
     } else {
       setCheckResult({
-        id: 'DDI-CUSTOM',
+        id: 'DDI-UNKNOWN',
         drugA: testDrug1,
         drugB: testDrug2,
-        severity: 'SAFE_SYNERGY',
-        clinicalRisk: 'No major pharmacokinetic or pharmacodynamic contraindications detected in CDSCO/FDA clinical index.',
-        recommendedAlternative: 'Safe to prescribe simultaneously under standard clinical monitoring.',
-        evidenceSource: 'AI Real-Time Pharmacology Engine'
+        severity: 'MODERATE_MONITOR',
+        clinicalRisk:
+          'INSUFFICIENT DATA — This UI preview contains only 5 static reference pairs and does NOT screen the full CDSCO/BNF formulary. Do NOT assume this pair is safe.',
+        recommendedAlternative: 'Verify interaction in an authorized clinical pharmacology reference or pharmacist review before prescribing.',
+        evidenceSource: 'Static 5-Pair Preview Table (Not Full Drug Index)'
       });
     }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        STATIC REFERENCE PREVIEW (5 PAIRS ONLY) — Not connected to a live full-formulary DDI database. Unlisted pairs return INSUFFICIENT DATA, never &quot;Safe&quot;.
+      </div>
       {/* Header */}
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--ds-color-text-primary)' }}>
-            💊 Drug-to-Drug Interaction & Clinical Safety Matrix
+            Drug-to-Drug Interaction Reference Preview
           </h2>
-          <Badge variant="danger">100% Prescription Hard-Stop Active</Badge>
+          <Badge variant="warning">5-Pair Reference Only</Badge>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--ds-color-text-muted)' }}>
-          Real-time pharmacological contraindication safety checker enforcing zero hazardous drug combinations during doctor consultation
+          Illustrates contraindication rules; full clinical hard-stop requires integration with a licensed drug-interaction dataset.
         </p>
       </div>
 

@@ -79,7 +79,7 @@ export class SystemObservabilityService {
         if (row.status === 'PENDING') outboxPending++;
         else if (row.status === 'PROCESSING') outboxProcessing++;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in systemobservabilityservice', { error: String(_err) }); }
 
     let dlqBacklog = 0;
     try {
@@ -88,7 +88,7 @@ export class SystemObservabilityService {
         .from(deadLetterJobs)
         .where(eq(deadLetterJobs.status, 'DEAD_LETTERED'));
       dlqBacklog = dlqRows.length;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in systemobservabilityservice', { error: String(_err) }); }
 
     // 3. Fetch reliability & tenant counts
     let totalAuditEvents = 0;
@@ -98,7 +98,7 @@ export class SystemObservabilityService {
         .from(auditEvents)
         .limit(1000);
       totalAuditEvents = auditRows.length;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in systemobservabilityservice', { error: String(_err) }); }
 
     let activeIdempotencyKeys = 0;
     try {
@@ -107,7 +107,7 @@ export class SystemObservabilityService {
         .from(idempotencyRecords)
         .limit(1000);
       activeIdempotencyKeys = idempRows.length;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in systemobservabilityservice', { error: String(_err) }); }
 
     let activeTenantsCount = 0;
     try {
@@ -116,7 +116,7 @@ export class SystemObservabilityService {
         .from(tenants)
         .limit(100);
       activeTenantsCount = tenantRows.length;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in systemobservabilityservice', { error: String(_err) }); }
 
     const overallStatus: 'HEALTHY' | 'DEGRADED' | 'UNHEALTHY' =
       dbStatus === 'DISCONNECTED'

@@ -277,7 +277,7 @@ export class SessionRevocationService {
           try {
             await db.update(users).set({ status: 'SUSPENDED', updatedAt: new Date(now) }).where(eq(users.id, userId));
             await db.update(sessions).set({ revokedAt: new Date(now) }).where(eq(sessions.userId, userId));
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
         }
       } catch (err) {
         logger.error('Failed to persist user revocation to DB:', { userId, error: err instanceof Error ? err.message : String(err) });
@@ -311,7 +311,7 @@ export class SessionRevocationService {
           try {
             await db.update(tenants).set({ status: 'SUSPENDED', updatedAt: new Date(now) }).where(eq(tenants.id, tenantId));
             await db.update(sessions).set({ revokedAt: new Date(now) }).where(eq(sessions.tenantId, tenantId));
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
         }
       } catch (err) {
         logger.error('Failed to persist tenant revocation to DB:', { tenantId, error: err instanceof Error ? err.message : String(err) });
@@ -344,7 +344,7 @@ export class SessionRevocationService {
         if (sessionId.length === 36) {
           try {
             await db.update(sessions).set({ revokedAt: new Date(now) }).where(eq(sessions.id, sessionId));
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
         }
       } catch (err) {
         logger.error('Failed to persist session revocation to DB:', { sessionId, error: err instanceof Error ? err.message : String(err) });
@@ -375,7 +375,7 @@ export class SessionRevocationService {
         if (branchId.length === 36) {
           try {
             await db.update(branches).set({ status: 'SUSPENDED', updatedAt: new Date(now) }).where(eq(branches.id, branchId));
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
         }
       } catch (err) {
         logger.error('Failed to persist branch revocation to DB:', { branchId, error: err instanceof Error ? err.message : String(err) });
@@ -440,7 +440,7 @@ export class SessionRevocationService {
         db.update(tenants).set({ status: 'ACTIVE' }).catch?.(() => {});
         db.update(branches).set({ status: 'ACTIVE' }).catch?.(() => {});
         db.delete(revocations).catch?.(() => {});
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
     }
   }
 
@@ -451,7 +451,7 @@ export class SessionRevocationService {
       try {
         await db.update(tenants).set({ status: 'ACTIVE', updatedAt: new Date() }).where(eq(tenants.id, tenantId));
         await db.delete(revocations).where(and(eq(revocations.targetType, 'TENANT'), eq(revocations.targetId, tenantId)));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
     }
   }
 
@@ -462,7 +462,7 @@ export class SessionRevocationService {
       try {
         await db.update(branches).set({ status: 'ACTIVE', updatedAt: new Date() }).where(eq(branches.id, branchId));
         await db.delete(revocations).where(and(eq(revocations.targetType, 'BRANCH'), eq(revocations.targetId, branchId)));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
     }
   }
 
@@ -475,7 +475,7 @@ export class SessionRevocationService {
           await db.update(users).set({ status: 'ACTIVE', updatedAt: new Date() }).where(eq(users.id, userIdOrEmail));
         }
         await db.delete(revocations).where(and(eq(revocations.targetType, 'USER'), eq(revocations.targetId, userIdOrEmail)));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in sessionrevocationservice', { error: String(_err) }); }
     }
   }
 }

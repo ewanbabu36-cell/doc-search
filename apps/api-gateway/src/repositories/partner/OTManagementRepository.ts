@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   getDatabase,
   operationTheatreRooms,
@@ -502,7 +503,7 @@ export class OTManagementRepository {
       const id = crypto.randomUUID();
       const canonicalEncounterId = crypto.randomUUID();
       const surgeryRequestId = crypto.randomUUID();
-      const scheduleNumber = `SURG-${Math.floor(100000 + Math.random() * 900000)}`;
+      const scheduleNumber = `SURG-${crypto.randomInt(100000, 1000000)}`;
       const now = new Date();
       const scheduledDateParsed = new Date(input.scheduledDate || now);
       const partnerId = input.partnerId || '00000000-0000-4000-8000-000000000001';
@@ -528,7 +529,7 @@ export class OTManagementRepository {
         // Fallback to default
       }
 
-      const encounterNumber = `ENC-SURG-${Math.floor(100000 + Math.random() * 900000)}`;
+      const encounterNumber = `ENC-SURG-${crypto.randomInt(100000, 1000000)}`;
       await tx.insert(encounters).values({
         id: canonicalEncounterId,
         tenantId: input.tenantId,
@@ -582,7 +583,7 @@ export class OTManagementRepository {
         partnerId,
         organizationId,
         branchId,
-        requestNumber: `SR-${Math.floor(100000 + Math.random() * 900000)}`,
+        requestNumber: `SR-${crypto.randomInt(100000, 1000000)}`,
         patientId: input.patientId,
         patientName: 'Surgical Patient',
         patientMrn: 'MRN-AUTO',
@@ -778,7 +779,7 @@ export class OTManagementRepository {
         organizationId: item.organizationId,
         branchId: item.branchId,
         scheduleId: item.id,
-        noteNumber: `OPN-${Math.floor(100000 + Math.random() * 900000)}`,
+        noteNumber: `OPN-${crypto.randomInt(100000, 1000000)}`,
         patientId: item.patientId,
         patientName: 'Surgical Patient',
         patientMrn: 'MRN-AUTO',
@@ -919,7 +920,7 @@ export class OTManagementRepository {
         partnerId: item.partnerId,
         organizationId: item.organizationId,
         branchId: item.branchId,
-        transferNumber: `POT-${Math.floor(100000 + Math.random() * 900000)}`,
+        transferNumber: `POT-${crypto.randomInt(100000, 1000000)}`,
         scheduleId: item.id,
         patientId: item.patientId,
         patientName: 'Surgical Patient',

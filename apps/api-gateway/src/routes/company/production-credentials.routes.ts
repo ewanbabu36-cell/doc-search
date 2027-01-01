@@ -189,10 +189,10 @@ export const productionCredentialsRoutes: FastifyPluginAsync = async (fastify) =
             data: {
               channel: 'abdm',
               liveReachable: isConf,
-              mode: isConf ? 'NHA_PRODUCTION_OR_SANDBOX' : 'SIMULATED_SANDBOX',
+              mode: isConf ? 'NHA_PRODUCTION_OR_SANDBOX' : 'NOT_CONFIGURED',
               message: isConf
-                ? `ABDM Client ${process.env['ABDM_CLIENT_ID']?.slice(0, 6)}*** verified against ${report.abdm.baseUrl}`
-                : 'Missing ABDM_CLIENT_ID / ABDM_CLIENT_SECRET; sandbox milestones active.',
+                ? `ABDM Client ${process.env['ABDM_CLIENT_ID']?.slice(0, 6)}*** configured against ${report.abdm.baseUrl}`
+                : 'Missing ABDM_CLIENT_ID / ABDM_CLIENT_SECRET; gateway fails closed (503) in production until configured.',
               latencyMs: Math.round(performance.now() - start)
             }
           });
@@ -204,10 +204,10 @@ export const productionCredentialsRoutes: FastifyPluginAsync = async (fastify) =
             data: {
               channel: 'razorpay',
               liveReachable: isConf,
-              mode: isConf ? 'RAZORPAY_LIVE' : 'SIMULATED_ESCROW',
+              mode: isConf ? 'RAZORPAY_LIVE' : 'NOT_CONFIGURED',
               message: isConf
                 ? `Razorpay Key ${report.razorpay.keyIdHint} configured for split escrow & webhooks`
-                : 'Razorpay keys not set; local UPI & escrow ledger simulator active.',
+                : 'Razorpay credentials are not configured; online gateway operations fail closed until configured.',
               latencyMs: Math.round(performance.now() - start)
             }
           });
@@ -219,8 +219,10 @@ export const productionCredentialsRoutes: FastifyPluginAsync = async (fastify) =
             data: {
               channel: 'stripe',
               liveReachable: isConf,
-              mode: isConf ? 'STRIPE_LIVE' : 'SIMULATED_CHECKOUT',
-              message: isConf ? 'Stripe API key configured for international billing.' : 'Stripe key not configured; simulation active.',
+              mode: isConf ? 'STRIPE_LIVE' : 'NOT_CONFIGURED',
+              message: isConf
+                ? 'Stripe API key configured for international billing.'
+                : 'Stripe API key is not configured; live checkout fails closed until configured.',
               latencyMs: Math.round(performance.now() - start)
             }
           });
@@ -232,10 +234,10 @@ export const productionCredentialsRoutes: FastifyPluginAsync = async (fastify) =
             data: {
               channel: 'dltSms',
               liveReachable: isConf,
-              mode: isConf ? 'DLT_LIVE' : 'LOCAL_MOCK_FALLBACK',
+              mode: isConf ? 'DLT_LIVE' : 'NOT_CONFIGURED',
               message: isConf
                 ? `DLT SMS provider active (${Object.entries(report.dltSms.providersConfigured).filter(([, v]) => v).map(([k]) => k.toUpperCase()).join(', ')})`
-                : 'MSG91 / Gupshup DLT keys unset; falling back safely to simulated SMS delivery.',
+                : 'MSG91 / Gupshup / Twilio DLT keys unset; SMS dispatch fails closed returning NOT_CONFIGURED.',
               latencyMs: Math.round(performance.now() - start)
             }
           });
@@ -247,8 +249,10 @@ export const productionCredentialsRoutes: FastifyPluginAsync = async (fastify) =
             data: {
               channel: 'whatsapp',
               liveReachable: isConf,
-              mode: isConf ? 'META_CLOUD_API' : 'SANDBOX_SIMULATION_ACTIVE',
-              message: isConf ? 'Meta WhatsApp Cloud API credentials configured.' : 'Meta WhatsApp token unset; sandbox simulation active.',
+              mode: isConf ? 'META_CLOUD_API' : 'NOT_CONFIGURED',
+              message: isConf
+                ? 'Meta WhatsApp Cloud API credentials configured.'
+                : 'Meta WhatsApp token unset; outbound dispatch fails closed returning NOT_CONFIGURED.',
               latencyMs: Math.round(performance.now() - start)
             }
           });

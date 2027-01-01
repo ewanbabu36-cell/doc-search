@@ -51,9 +51,9 @@ export const AbdmNationalHealthStackConsoleView: React.FC = () => {
       {
         resource: {
           resourceType: 'Patient',
-          id: 'pat-91-4289',
-          identifier: [{ system: 'https://healthid.ndhm.gov.in', value: '91-4289-7102-5814' }],
-          name: [{ text: 'Rahul Sharma' }],
+          id: 'pat-sample-preview',
+          identifier: [{ system: 'https://healthid.ndhm.gov.in', value: '91-XXXX-XXXX-XXXX' }],
+          name: [{ text: 'Sample Patient (Preview)' }],
           gender: 'male',
           birthDate: '1988-06-12'
         }
@@ -91,6 +91,11 @@ export const AbdmNationalHealthStackConsoleView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Honest UI-only status notice */}
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', marginBottom: '12px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Displays static sample fixtures. Not connected to live PostgreSQL or external telemetry/gateways.
+      </div>
+
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -99,7 +104,7 @@ export const AbdmNationalHealthStackConsoleView: React.FC = () => {
             <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#F8FAFC' }}>
               ABDM / ABHA M1, M2, M3 National Health Stack Gateway Console
             </h2>
-            <Badge variant="success">● 100% NHA ABDM Certified (M1-M3)</Badge>
+            <Badge variant="warning">● ABDM Adapter Preview (External NHA Cert Pending)</Badge>
           </div>
           <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: '#94A3B8' }}>
             Ayushman Bharat Digital Mission: 14-digit ABHA creation, Aadhaar biometric authentication, FHIR R4 clinical bundles, and patient consent artifacts.

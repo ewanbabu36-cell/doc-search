@@ -7,7 +7,7 @@ import { setupTestDatabase } from '@docsearch/database';
 describe('Operation Theatre & Surgery Vertical Slice: Booking -> PAC -> Intra-Op -> PACU -> Post-Op Transfer -> History', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -44,7 +44,7 @@ describe('Operation Theatre & Surgery Vertical Slice: Booking -> PAC -> Intra-Op
   let testDb;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     testDb = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
     app = await buildApp();

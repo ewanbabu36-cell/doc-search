@@ -1,9 +1,17 @@
+import crypto from 'node:crypto';
 import { type FastifyPluginAsync } from 'fastify';
 import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
 import { createLogger, AppError, ErrorCode } from '@docsearch/shared-core';
 import { authenticate } from '../../plugins/auth-guard.js';
+import { env } from '../../config/env.js';
 
 const logger = createLogger('config-stream-routes');
+
+function isAllowedCorsOrigin(origin: string | undefined): origin is string {
+  if (!origin) return false;
+  const allowlist = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+  return allowlist.includes(origin);
+}
 
 export const configStreamRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/api/v1/realtime/config-stream', { preHandler: [authenticate] }, async (request, reply) => {
@@ -22,16 +30,22 @@ export const configStreamRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const clientId = query.clientId || `client-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const clientId = query.clientId || `client-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
 
-    // Set SSE headers
-    reply.raw.writeHead(200, {
+    // Set SSE headers with strict CORS allowlist (never emit wildcard * on authenticated stream)
+    const origin = request.headers.origin;
+    const sseHeaders: Record<string, string> = {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no',
-      'Access-Control-Allow-Origin': '*'
-    });
+      'X-Accel-Buffering': 'no'
+    };
+    if (isAllowedCorsOrigin(origin)) {
+      sseHeaders['Access-Control-Allow-Origin'] = origin;
+      sseHeaders['Access-Control-Allow-Credentials'] = 'true';
+      sseHeaders['Vary'] = 'Origin';
+    }
+    reply.raw.writeHead(200, sseHeaders);
 
     if (reply.raw.flushHeaders) {
       reply.raw.flushHeaders();

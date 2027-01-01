@@ -1092,7 +1092,7 @@ export const DocSearchLandingPage: React.FC = () => {
             alignItems: 'center',
             gap: '8px'
           }}>
-            <span>🛡️ NABH, HIPAA & NRCES India Compliant</span>
+            <span>🛡️ ABDM / NABH / DPDP Aligned (Pre-Audit)</span>
           </div>
         </div>
 
@@ -1430,12 +1430,12 @@ export const DocSearchLandingPage: React.FC = () => {
             width: '100%'
           }}>
             {[
-              { label: 'NHA ABDM Certified', sub: 'M1 • M2 • M3 Gateway', icon: '🇮🇳', color: '#F59E0B' },
-              { label: 'NABH Digital Standards', sub: 'Clinical Care Ready', icon: '🏥', color: '#10B981' },
-              { label: 'NABL ISO 15189', sub: 'Bidirectional Analyzers', icon: '🧪', color: '#EC4899' },
-              { label: 'HIPAA & GDPR Compliant', sub: 'Zero-Trust PHI Cryptography', icon: '🔒', color: '#38BDF8' },
-              { label: 'ISO/IEC 27001 Certified', sub: 'Multi-Tenant RLS Vault', icon: '🛡️', color: '#8B5CF6' },
-              { label: 'HL7 FHIR R4 & DICOM 3.0', sub: 'NRCES Signed Bundles', icon: '⚡', color: '#06B6D4' }
+              { label: 'ABDM M1–M3 Ready', sub: 'Adapter Pending Live Creds', icon: '🇮🇳', color: '#F59E0B' },
+              { label: 'NABH Digital Aligned', sub: 'Hospital Pilot Pending', icon: '🏥', color: '#10B981' },
+              { label: 'ASTM / HL7 Analyzer Ready', sub: 'On-Site Cabling Pending', icon: '🧪', color: '#EC4899' },
+              { label: 'DPDP-First Controls', sub: 'Consent & RLS Architecture', icon: '🔒', color: '#38BDF8' },
+              { label: 'Security Controls Built', sub: 'External Audit Pending', icon: '🛡️', color: '#8B5CF6' },
+              { label: 'HL7 FHIR R4 & DICOM 3.0', sub: 'Standards-Aligned Schemas', icon: '⚡', color: '#06B6D4' }
             ].map((badge, bidx) => (
               <div
                 key={bidx}
@@ -2028,10 +2028,10 @@ export const DocSearchLandingPage: React.FC = () => {
                       <div style={{ fontSize: '2rem' }}>🧪</div>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#FFFFFF' }}>DocSearch NABL Diagnostics Hub</span>
-                          <span title="NABL ISO 15189 Certified" style={{ color: '#10B981', fontSize: '0.875rem' }}>🛡️</span>
+                          <span style={{ fontSize: '1.0625rem', fontWeight: 700, color: '#FFFFFF' }}>Partner Diagnostics Network (Preview)</span>
+                          <span title="Partner verification required" style={{ color: '#F59E0B', fontSize: '0.875rem' }}>🛡️</span>
                         </div>
-                        <div style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>NABL ISO 15189 Certified Lab • Roche Cobas 8000 Analyzers</div>
+                        <div style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>Partner Accreditation Verified During Onboarding • Live Booking Coming Soon</div>
                         <div style={{ fontSize: '0.75rem', color: '#38BDF8', marginTop: '2px' }}>⚡ Phlebotomist at doorstep in 30 Mins</div>
                       </div>
                     </div>
@@ -2310,9 +2310,9 @@ export const DocSearchLandingPage: React.FC = () => {
                 <div style={{ backgroundColor: 'rgba(30, 41, 59, 0.5)', padding: '12px 16px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.2)' }}>
                   <div style={{ fontSize: '0.75rem', color: '#F59E0B', fontWeight: 700, marginBottom: '4px' }}>NHA TELEMETRY SPEC</div>
                   <div style={{ fontSize: '0.8125rem', color: '#FDE68A', fontFamily: 'monospace' }}>
-                    ABHA: 91-4421-8890-7714 (@abdm)<br/>
-                    CARE CONTEXT: VISIT-OPD-2026-9041 (HIP Linked)<br/>
-                    FHIR: NRCES India DocumentBundle (SHA-256 Signed)
+                    ABHA: [Format: 91-XXXX-XXXX-XXXX @abdm]<br/>
+                    CARE CONTEXT: HIP-Linked Encounter Reference<br/>
+                    FHIR: NRCES DocumentBundle Adapter (Creds Required)
                   </div>
                 </div>
               </div>
@@ -3419,10 +3419,8 @@ export const DocSearchLandingPage: React.FC = () => {
               </div>
 
               {[
-                { name: 'Dr. Alok Verma', role: 'Chief Cardiologist • Apex Heart Institute', badge: '🟢 Active Now', fee: '₹800', organ: 'HEART' as const, avatar: '👨‍⚕️' },
-                { name: 'Dr. Vivek Sengupta', role: 'Senior Neurosurgeon • Metro Neuro Institute', badge: '⚡ Video Ready', fee: '₹1,200', organ: 'BRAIN' as const, avatar: '👨‍⚕️' },
-                { name: 'Dr. Ananya Sen', role: 'Pediatric Specialist • ChildCare Specialty', badge: '🟢 Active Now', fee: '₹650', organ: 'PEDIATRICS' as const, avatar: '👩‍⚕️' },
-                { name: 'DocSearch Diagnostic Hub', role: 'NABL ISO 15189 Molecular Lab', badge: '⚡ 30m Doorstep', fee: '₹499', organ: 'PATHOLOGY' as const, avatar: '🧪' }
+                { name: 'Search Verified Partner Directory', role: 'Live doctors loaded from onboarding registry', badge: 'Live Directory', fee: 'At Clinic', organ: 'HEART' as const, avatar: '🏥' },
+                { name: 'Partner Diagnostics Network', role: 'Accreditation verified per lab profile', badge: 'Preview', fee: 'Varies', organ: 'PATHOLOGY' as const, avatar: '🧪' }
               ].map((doc) => (
                 <div
                   key={doc.name}

@@ -28,7 +28,7 @@ import { documentVerificationRepository } from '../dist/repositories/core/Docume
 describe('DOC SEARCH — P0 & P1 Controlled Remediation & Independent Verification Suite', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -170,7 +170,7 @@ describe('DOC SEARCH — P0 & P1 Controlled Remediation & Independent Verificati
   }
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'test';
     // Explicitly test commercial paywall/seat-quota enforcement when FREE_PLATFORM_MODE=false (paid mode opt-in).
     process.env['FREE_PLATFORM_MODE'] = 'false';

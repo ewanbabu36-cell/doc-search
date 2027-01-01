@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('compliancerepository');
 import { desc } from '@docsearch/database';
 import {
   getDatabase,
@@ -10,7 +12,7 @@ export class ComplianceRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(complianceFrameworks).orderBy(desc(complianceFrameworks.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in compliancerepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -19,7 +21,7 @@ export class ComplianceRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(complianceControls).orderBy(desc(complianceControls.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in compliancerepository', { error: String(_err) }); }
     }
     return [];
   }

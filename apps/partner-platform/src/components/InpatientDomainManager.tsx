@@ -1076,22 +1076,22 @@ export const InpatientDomainManager: React.FC<InpatientDomainManagerProps> = ({
         <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch' }}>
           <PatientStoryboardRail
             patient={selectedAdmission ? {
-              uhid: (selectedAdmission as any).patientMrn || (selectedAdmission as any).patientUhid || 'UHID-IPD-901',
+              uhid: (selectedAdmission as any).patientMrn || (selectedAdmission as any).patientUhid || 'UNASSIGNED',
               name: selectedAdmission.patientName || 'Inpatient Admission',
-              ageGender: (selectedAdmission as any).ageGender || '45Y / Male',
-              bloodGroup: (selectedAdmission as any).bloodGroup || 'O Positive (O+)',
-              allergies: ['PENICILLIN ANAPHYLAXIS'],
-              codeStatus: 'FULL_CODE',
-              fallRisk: 'MODERATE',
-              dvtRisk: 'HIGH',
+              ageGender: (selectedAdmission as any).ageGender || 'Not recorded',
+              bloodGroup: (selectedAdmission as any).bloodGroup || 'Unknown',
+              allergies: Array.isArray((selectedAdmission as any).allergies) ? (selectedAdmission as any).allergies : [],
+              codeStatus: (selectedAdmission as any).codeStatus || 'NOT_RECORDED',
+              fallRisk: (selectedAdmission as any).fallRisk || 'UNASSESSED',
+              dvtRisk: (selectedAdmission as any).dvtRisk || 'UNASSESSED',
               vitals: {
-                bp: '124/82',
-                pulse: 76,
-                spo2: 98,
-                temp: '98.6 °F',
-                weight: '68 kg',
-                bmi: '23.5',
-                painScore: 2
+                bp: (selectedAdmission as any).vitals?.bp || 'Not recorded',
+                pulse: (selectedAdmission as any).vitals?.pulse ?? 0,
+                spo2: (selectedAdmission as any).vitals?.spo2 ?? 0,
+                temp: (selectedAdmission as any).vitals?.temp || 'Not recorded',
+                weight: (selectedAdmission as any).vitals?.weight || 'Not recorded',
+                bmi: (selectedAdmission as any).vitals?.bmi || 'Not recorded',
+                painScore: (selectedAdmission as any).vitals?.painScore ?? 0
               },
               attendingDoctor: (selectedAdmission as any).attendingDoctorName || 'Dr. Meraj Sharif, MD',
               department: (selectedAdmission as any).wardName || 'Inpatient Department',

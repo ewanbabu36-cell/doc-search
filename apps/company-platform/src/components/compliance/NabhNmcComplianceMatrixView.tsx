@@ -61,7 +61,7 @@ export const NabhNmcComplianceMatrixView: React.FC = () => {
           <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--ds-color-text-primary)' }}>
             🏥 NABH 5th Edition & NMC Digital Prescription Compliance Matrix
           </h2>
-          <Badge variant="success">● National Medical Commission & NABH Accredited</Badge>
+          <Badge variant="warning">● Self-Assessment Preview — External Accreditation Pending</Badge>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--ds-color-text-muted)' }}>
           Real-time regulatory audit scoring against Indian healthcare statutory standards and clinical guidelines
@@ -70,22 +70,22 @@ export const NabhNmcComplianceMatrixView: React.FC = () => {
 
       {/* Compliance Score Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-        <div style={{ backgroundColor: '#0F172A', border: '1.5px solid #10B981', borderRadius: '12px', padding: '16px' }}>
-          <span style={{ fontSize: '0.6875rem', color: '#86EFAC', fontWeight: 800, textTransform: 'uppercase' }}>OVERALL REGULATORY SCORE</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>99.8% Pass</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Zero legal non-compliances</span>
+        <div style={{ backgroundColor: '#0F172A', border: '1.5px solid #F59E0B', borderRadius: '12px', padding: '16px' }}>
+          <span style={{ fontSize: '0.6875rem', color: '#FDE68A', fontWeight: 800, textTransform: 'uppercase' }}>OVERALL REGULATORY SCORE</span>
+          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#FBBF24', marginTop: '2px' }}>Pending Audit</div>
+          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Static checklist preview</span>
         </div>
 
         <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
           <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>NMC RMP VERIFICATION</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#38BDF8', marginTop: '2px' }}>100% Verified</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>National Doctor Registry (NDR) Live</span>
+          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#38BDF8', marginTop: '2px' }}>Not Connected</div>
+          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Requires live NMC registry API</span>
         </div>
 
         <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
           <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>NABH 5TH ED. READINESS</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#A855F7', marginTop: '2px' }}>Audit Ready</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>IMS Chapter 100% compliant</span>
+          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#A855F7', marginTop: '2px' }}>Self-Assessment</div>
+          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>External audit required</span>
         </div>
       </div>
 

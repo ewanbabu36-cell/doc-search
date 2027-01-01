@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('supportrepository');
 import { eq, desc } from '@docsearch/database';
 import {
   getDatabase,
@@ -10,7 +12,7 @@ export class SupportRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(supportTickets).orderBy(desc(supportTickets.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in supportrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -20,7 +22,7 @@ export class SupportRepository {
       try {
         const [tkt] = await dbClient.select().from(supportTickets).where(eq(supportTickets.id, ticketId)).limit(1);
         if (tkt) return tkt;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in supportrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -29,7 +31,7 @@ export class SupportRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(partnerHealthProfiles);
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in supportrepository', { error: String(_err) }); }
     }
     return [];
   }

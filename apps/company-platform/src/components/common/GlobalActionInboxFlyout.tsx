@@ -126,6 +126,10 @@ export const GlobalActionInboxFlyout: React.FC<GlobalActionInboxFlyoutProps> = (
           color: '#F8FAFC'
         }}
       >
+        {/* Honest UI-only status notice */}
+        <div role="status" data-preview-only="true" style={{ padding: '10px 14px', width: '100%', boxSizing: 'border-box', borderBottom: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+          PREVIEW UI ONLY — Displays static sample fixtures. Not connected to live PostgreSQL or external telemetry/gateways.
+        </div>
         {/* Header */}
         <div
           style={{

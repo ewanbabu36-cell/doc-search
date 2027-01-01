@@ -6,7 +6,7 @@ import { signJwt } from '@docsearch/auth';
 describe('Blood Bank & Transfusion Vertical Slice: Donor -> Collection -> Separation -> TTI Test -> Crossmatch -> Issue -> Transfusion -> History', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -45,7 +45,7 @@ describe('Blood Bank & Transfusion Vertical Slice: Donor -> Collection -> Separa
   const uniqueBagBarcode = `BAG-O-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     app = await buildApp();
     await app.ready();

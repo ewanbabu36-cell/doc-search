@@ -29,7 +29,7 @@ export class AntiTamperClockService {
           }
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in antitamperclockservice', { error: String(_err) }); }
   }
 
   private persistLedger(ts: number): void {
@@ -37,7 +37,7 @@ export class AntiTamperClockService {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('docsearch_clock_ledger', String(ts));
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in antitamperclockservice', { error: String(_err) }); }
   }
 
   /**

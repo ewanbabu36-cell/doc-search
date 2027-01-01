@@ -31,12 +31,27 @@ export interface EnvelopeKmsConfig {
   masterKeySecret?: string;
 }
 
-// Default simulated AWS KMS / HashiCorp Vault Key Encryption Key (KEK) for local/test environments
-const DEFAULT_SIMULATED_KEK = createHash('sha256')
-  .update(process.env['DOCSEARCH_KMS_MASTER_KEY'] || 'DOCSEARCH_UNIVERSAL_HOSPITAL_KMS_KEK_MASTER_SECRET_2026')
-  .digest();
+// Resolve KEK lazily so production fails closed if DOCSEARCH_KMS_MASTER_KEY is absent.
+// Non-production dev/test uses a deterministic local key only when explicitly outside production.
+function resolveMasterKek(config?: EnvelopeKmsConfig): Buffer {
+  if (config?.masterKeySecret) {
+    return createHash('sha256').update(config.masterKeySecret).digest();
+  }
+  const envKey = process.env['DOCSEARCH_KMS_MASTER_KEY']?.trim();
+  if (envKey && envKey.length >= 16) {
+    return createHash('sha256').update(envKey).digest();
+  }
+  if (process.env['NODE_ENV'] === 'production') {
+    throw new Error(
+      'SECURITY_FATAL: DOCSEARCH_KMS_MASTER_KEY (>=16 chars) is required for envelope encryption in production.'
+    );
+  }
+  return createHash('sha256')
+    .update('DOCSEARCH_DEV_LOCAL_ONLY_NON_PROD_KEK')
+    .digest();
+}
 
-const DEFAULT_KEY_ARN = process.env['AWS_KMS_KEY_ARN'] || 'arn:aws:kms:ap-south-1:docsearch:hospital-phi-master-kek';
+const DEFAULT_KEY_ARN = process.env['AWS_KMS_KEY_ARN'] || 'arn:aws:kms:ap-south-1:docsearch:local-kms-pending';
 
 /**
  * Encrypts a plaintext string using AES-256-GCM envelope encryption.
@@ -50,9 +65,7 @@ export function encryptEnvelopeField(
   if (!plaintext) return plaintext;
 
   const keyId = config?.masterKeyArn || DEFAULT_KEY_ARN;
-  const masterKek = config?.masterKeySecret
-    ? createHash('sha256').update(config.masterKeySecret).digest()
-    : DEFAULT_SIMULATED_KEK;
+  const masterKek = resolveMasterKek(config);
 
   // 1. Generate an ephemeral 256-bit Data Encryption Key (DEK)
   const dek = randomBytes(32);
@@ -105,9 +118,7 @@ export function decryptEnvelopeField(
     throw new Error('Invalid envelope encryption token structure: missing cryptographic fields');
   }
 
-  const masterKek = config?.masterKeySecret
-    ? createHash('sha256').update(config.masterKeySecret).digest()
-    : DEFAULT_SIMULATED_KEK;
+  const masterKek = resolveMasterKek(config);
 
   // 1. Recover the ephemeral DEK by decrypting it using the Master KEK
   const kekDecipher = createDecipheriv(ALGORITHM, masterKek, Buffer.from(kekIvHex, 'hex'));

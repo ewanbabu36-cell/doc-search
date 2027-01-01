@@ -12,7 +12,7 @@ describe('BUG-0002 Verification: GET /api/v1/partner/pharmacy/prescriptions/:id'
   let app;
   let testDb;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -83,7 +83,7 @@ describe('BUG-0002 Verification: GET /api/v1/partner/pharmacy/prescriptions/:id'
 
   before(async () => {
     testDb = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     app = await buildApp();
     await app.ready();

@@ -139,6 +139,9 @@ export const SmartIcuDeteriorationRadarView: React.FC = () => {
 
   return (
     <div className="p-6 bg-slate-900 min-h-screen text-slate-100 font-sans">
+      <div role="status" data-preview-only="true" className="mb-4 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-200 text-xs font-semibold">
+        PREVIEW UI ONLY — Bed cards below are static sample fixtures (not connected to bedside HL7 monitors). Live NEWS2 telemetry ingestion requires valid vitals via API.
+      </div>
       {/* Top Banner */}
       <div className="flex items-center justify-between pb-6 border-b border-slate-800">
         <div>
@@ -146,7 +149,7 @@ export const SmartIcuDeteriorationRadarView: React.FC = () => {
             <h1 className="text-xl font-bold tracking-tight text-white">
               Smart ICU &amp; Ward Deterioration Early Warning Sentinel
             </h1>
-            <Badge variant="primary">Apollo Smart ICU Benchmark</Badge>
+            <Badge variant="warning">NEWS2 Deterministic Rules (No Monitor Bridge)</Badge>
             <Badge variant="danger">NEWS2 &gt;= 7 Sepsis Alert</Badge>
           </div>
           <p className="text-xs text-slate-400 mt-1">

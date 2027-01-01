@@ -250,11 +250,11 @@ export function generateAndDownloadExecutiveBoardPdf(data: ExecutiveReportData =
   contentLines.push('/F1 7.5 Tf');
   contentLines.push('0.2 0.25 0.35 rg');
   contentLines.push(`1 0 0 1 ${margin + 12} ${govBoxY + 44} Tm`);
-  contentLines.push('(System Uptime: 99.98% High Availability • Fastify REST Gateway Active • Neon PostgreSQL Multi-Tenant RLS Enabled) Tj');
+  contentLines.push('(System Status: Pre-Pilot Build • Fastify REST Gateway • PostgreSQL 18 Multi-Tenant FORCE RLS Enabled) Tj');
   contentLines.push(`1 0 0 1 ${margin + 12} ${govBoxY + 28} Tm`);
-  contentLines.push('(Security Auditing: SOC2 Type II Certified • CloudHSM KMS Encryption • Zero Security Breaches in 365 Days) Tj');
+  contentLines.push('(Security Auditing: External SOC2/ISO/Penetration Audits Pending • Do Not Distribute As Certified Report) Tj');
   contentLines.push(`1 0 0 1 ${margin + 12} ${govBoxY + 12} Tm`);
-  contentLines.push('(National Compliance: Ayushman Bharat ABDM M1, M2 & M3 Fully Integrated • HIPAA & ISO 27001 Compliant) Tj');
+  contentLines.push('(National Integrations: ABDM M1-M3 Adapters Built • Live NHA Sandbox/Production Credentials Pending) Tj');
   contentLines.push('ET');
 
   // Sign-off Footer

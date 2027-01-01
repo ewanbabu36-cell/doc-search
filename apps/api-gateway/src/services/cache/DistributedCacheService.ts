@@ -171,10 +171,14 @@ export class DistributedCacheService {
 
     if (this.isRedisConnected && this.redisClient) {
       try {
-        const keys = await this.redisClient.keys(pattern);
-        if (keys.length > 0) {
-          deletedCount = await this.redisClient.del(...keys);
-        }
+        let cursor = '0';
+        do {
+          const [nextCursor, keys] = await this.redisClient.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+          cursor = nextCursor;
+          if (keys.length > 0) {
+            deletedCount += await this.redisClient.del(...keys);
+          }
+        } while (cursor !== '0');
       } catch (err: any) {
         logger.warn(`[CACHE] Redis DEL pattern ${pattern} failed: ${err?.message}`);
       }

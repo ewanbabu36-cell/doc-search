@@ -1084,7 +1084,7 @@ export class RealAuthService {
           if (currentAttempts >= 5) {
             logger.warn('Account temporarily locked due to 5 consecutive failed login attempts', { email: emailNorm });
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
       }
       return null;
     }
@@ -1096,7 +1096,7 @@ export class RealAuthService {
           .update(userCredentials)
           .set({ failedLoginAttempts: 0, lockedUntil: null, updatedAt: new Date() })
           .where(eq(userCredentials.userId, user.id));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
     }
 
     if (db && user.tenantId && user.branchId && user.branchId.length === 36 && user.tenantId.length === 36) {
@@ -1202,7 +1202,7 @@ export class RealAuthService {
     const emailNorm = email.toLowerCase().trim();
     const newPassword = newPlainPassword && newPlainPassword.trim().length >= 6
       ? newPlainPassword.trim()
-      : `DocSearch@${Math.floor(1000 + Math.random() * 9000)}!`;
+      : `DocSearch@${crypto.randomInt(1000, 10000)}!`;
     const newHash = hashPassword(newPassword);
 
     let user = this.getUserByEmail(emailNorm);
@@ -1276,7 +1276,7 @@ export class RealAuthService {
               status: 'ACTIVE'
             })
             .onConflictDoNothing();
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
 
         if (record.branchId && record.branchId.length === 36) {
           try {
@@ -1430,7 +1430,7 @@ export class RealAuthService {
       if (email) {
         await db.update(users).set({ status, updatedAt: new Date() }).where(eq(users.email, email.toLowerCase().trim()));
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
   }
 
   suspendPartnerUserCredential(email: string): boolean {
@@ -1498,7 +1498,7 @@ export class RealAuthService {
           this.userCache.set(emailNorm, rec);
           return rec;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
     }
     return this.getUserByEmail(emailNorm);
   }
@@ -1686,7 +1686,7 @@ export class RealAuthService {
             }
             entry = this.passwordResetTokens.get(tokenHash);
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
       }
     }
 
@@ -1779,7 +1779,7 @@ export class RealAuthService {
         await sessionRevocationService.revokeUserSessions(user.id);
       }
       await sessionRevocationService.revokeUserSessions(emailNorm);
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in realauthservice', { error: String(_err) }); }
 
     return true;
   }

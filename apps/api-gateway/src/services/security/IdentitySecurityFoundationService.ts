@@ -16,11 +16,12 @@ import {
   desc
 } from '@docsearch/database';
 import type { SessionContext } from '@docsearch/auth';
-import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 import { toDeterministicUuid } from '../../repositories/company/PartnerOnboardingRepository.js';
 import { sessionRevocationService } from '../core/SessionRevocationService.js';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
 import { licenseService } from '../company/LicenseService.js';
+const logger = createLogger('identitysecurityfoundationservice');
 
 export type StaffLifecycleStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'DISABLED' | 'PENDING';
 
@@ -737,7 +738,7 @@ export class IdentitySecurityFoundationService {
               if (deptRow?.departmentCode) {
                 departmentCodes.add(String(deptRow.departmentCode).toUpperCase());
               }
-            } catch {}
+            } catch (_err) { logger.warn('Suppressed error in identitysecurityfoundationservice', { error: String(_err) }); }
           }
 
           // Resolve credentials from staffCredentials
@@ -779,7 +780,7 @@ export class IdentitySecurityFoundationService {
             }
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in identitysecurityfoundationservice', { error: String(_err) }); }
     }
 
     // Apply immediate runtime state overrides (staff suspension, reassignment, credential revocation)
@@ -924,7 +925,7 @@ export class IdentitySecurityFoundationService {
             }
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in identitysecurityfoundationservice', { error: String(_err) }); }
     }
 
     const identityCtx: CanonicalIdentityContext = {
@@ -2361,7 +2362,7 @@ export class IdentitySecurityFoundationService {
           isSuperAdmin: false
         }
       );
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in identitysecurityfoundationservice', { error: String(_err) }); }
 
     return fullAuditEntry;
   }
@@ -2390,7 +2391,7 @@ export class IdentitySecurityFoundationService {
           policyVersion: e.metadata?.policyVersion || 'v1.0'
         }));
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in identitysecurityfoundationservice', { error: String(_err) }); }
 
     return this.securityAuditLog
       .filter((e) => {

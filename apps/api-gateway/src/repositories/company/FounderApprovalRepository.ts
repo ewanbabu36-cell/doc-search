@@ -62,7 +62,7 @@ export class FounderApprovalRepository {
 
   async submitRequest(input: SubmitApprovalInput, dbClient = getDatabase()) {
     const isFounder = Boolean(input.isFounder);
-    const reqNumber = `REQ-FND-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const reqNumber = `REQ-FND-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`;
 
     const requiresDualControl = DUAL_CONTROL_FINANCIAL_ENTITIES.has(input.entityType);
     const isAutoApproved = isFounder && !requiresDualControl;

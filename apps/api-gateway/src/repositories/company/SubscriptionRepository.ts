@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('subscriptionrepository');
 ﻿import { eq, desc, or } from '@docsearch/database';
 import { getDatabase, subscriptions, type Subscription, type NewSubscription } from '@docsearch/database';
 
@@ -8,7 +10,7 @@ export class SubscriptionRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(subscriptions).orderBy(desc(subscriptions.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in subscriptionrepository', { error: String(_err) }); }
     }
     return [...memorySubscriptions];
   }
@@ -22,7 +24,7 @@ export class SubscriptionRepository {
           .where(eq(subscriptions.id, subscriptionId))
           .limit(1);
         if (sub) return sub;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in subscriptionrepository', { error: String(_err) }); }
     }
     return memorySubscriptions.find((s) => s.id === subscriptionId) || null;
   }
@@ -37,7 +39,7 @@ export class SubscriptionRepository {
           .orderBy(desc(subscriptions.createdAt))
           .limit(1);
         if (sub) return sub;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in subscriptionrepository', { error: String(_err) }); }
     }
     return memorySubscriptions.filter((s) => s.partnerId === partnerId).pop() || null;
   }
@@ -56,7 +58,7 @@ export class SubscriptionRepository {
               eq(subscriptions.status, 'GRACE_PERIOD')
             )
           );
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in subscriptionrepository', { error: String(_err) }); }
     }
     return memorySubscriptions.filter((s) => ['ACTIVE', 'TRIAL', 'EXPIRING_SOON', 'GRACE_PERIOD'].includes(s.status));
   }

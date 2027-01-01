@@ -216,7 +216,7 @@ export class AuditRepository {
           : [undefined];
 
         resolvedBranch = facility || coreBranch;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in auditrepository', { error: String(_err) }); }
 
       if (!resolvedBranch) {
         if (
@@ -263,7 +263,7 @@ export class AuditRepository {
             branchUuid = tenantFacility.id;
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in auditrepository', { error: String(_err) }); }
     }
 
     const enrichedMetadata: Record<string, unknown> = {

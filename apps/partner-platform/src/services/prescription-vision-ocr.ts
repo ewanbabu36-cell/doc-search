@@ -335,25 +335,30 @@ export const SAMPLE_INDIAN_DOCTOR_PRESCRIPTIONS: ParsedDoctorPrescription[] = [
 ];
 
 /**
- * Executes Computer Vision & OCR on the prescription image, extracts clinical data,
- * and matches all drugs to the Master Formulary.
+ * Executes Prescription Vision OCR.
+ * FAIL-CLOSED: Real image/camera inputs NEVER return hardcoded sample prescriptions.
+ * Sample presets are returned ONLY when explicitly requested in offline preview mode.
  */
 export async function parsePrescriptionWithVisionOcr(
   imageSource: string | File,
-  presetIndex = 0
+  presetIndex = 0,
+  options?: { allowPreviewSample?: boolean }
 ): Promise<ParsedDoctorPrescription> {
-  // Simulate rapid neural network visual processing latency (400 - 800 ms)
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  const isRealImage =
+    imageSource instanceof File ||
+    (typeof imageSource === 'string' &&
+      (imageSource.startsWith('data:image') || imageSource.startsWith('blob:') || imageSource.startsWith('http')));
 
-  // Select base preset or generate dynamic parsed response
+  if (isRealImage || !options?.allowPreviewSample) {
+    throw new Error(
+      'LIVE_OCR_NOT_CONFIGURED: Automated handwritten prescription OCR requires GEMINI_API_KEY and server-side multimodal parsing. Enter medications manually against active FEFO stock — no sample prescription was substituted.'
+    );
+  }
+
   const base = SAMPLE_INDIAN_DOCTOR_PRESCRIPTIONS[presetIndex % SAMPLE_INDIAN_DOCTOR_PRESCRIPTIONS.length]!;
   const parsed = JSON.parse(JSON.stringify(base)) as ParsedDoctorPrescription;
 
-  if (typeof imageSource === 'string' && imageSource.startsWith('data:image')) {
-    parsed.imageUrl = imageSource;
-  }
-
-  // Auto-map every extracted drug through the sub-2ms Indian Formulary search index
+  // Auto-map preview sample drugs through the local Indian Formulary search index
   for (const med of parsed.medicines) {
     const searchMatches = fastPharmacySearchIndex.search(med.drugName, 3);
     const topMatch = searchMatches[0];
@@ -363,7 +368,6 @@ export async function parsePrescriptionWithVisionOcr(
       med.isScheduleH = topMatch.scheduleType === 'SCHEDULE_H' || topMatch.scheduleType === 'SCHEDULE_H1';
       med.hasJanAushadhiAlternative = !!topMatch.janAushadhiEquivalent;
 
-      // Calculate strip pack count
       const packUnits = topMatch.packUnits || 10;
       med.calculatedStrips = Math.max(1, Math.ceil(med.calculatedPills / packUnits));
     }

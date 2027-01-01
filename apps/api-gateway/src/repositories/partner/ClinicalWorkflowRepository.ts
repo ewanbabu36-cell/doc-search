@@ -300,7 +300,7 @@ export class ClinicalWorkflowRepository {
     }
 
     const id = crypto.randomUUID();
-    const mrn = input.mrn || `MRN-${Math.floor(100000 + Math.random() * 900000)}`;
+    const mrn = input.mrn || `MRN-${crypto.randomInt(100000, 1000000)}`;
     const { partnerId, organizationId } = await resolvePartnerAndOrg(db, input.tenantId, input.partnerId, input.organizationId);
     const branchId = await resolveBranchId(db, input.tenantId, input.branchId);
     const record = {
@@ -309,7 +309,7 @@ export class ClinicalWorkflowRepository {
       partnerId,
       organizationId,
       branchId,
-      patientCode: input.patientCode || `PAT-${Math.floor(100000 + Math.random() * 900000)}`,
+      patientCode: input.patientCode || `PAT-${crypto.randomInt(100000, 1000000)}`,
       mrn,
       firstName: input.firstName.trim(),
       lastName: input.lastName && input.lastName.trim().length > 0 ? input.lastName.trim() : (input.firstName.trim() || 'Patient'),
@@ -870,7 +870,7 @@ export class ClinicalWorkflowRepository {
     }
 
     const id = crypto.randomUUID();
-    const encNumber = input.encounterNumber || `ENC-${Math.floor(100000 + Math.random() * 900000)}`;
+    const encNumber = input.encounterNumber || `ENC-${crypto.randomInt(100000, 1000000)}`;
     const { partnerId, organizationId } = await resolvePartnerAndOrg(db, input.tenantId, input.partnerId, input.organizationId);
     const branchId = await resolveBranchId(db, input.tenantId, input.branchId);
     const departmentId = await resolveDepartmentId(db, input.tenantId, input.departmentId, partnerId, organizationId, branchId);
@@ -1689,7 +1689,7 @@ export class ClinicalWorkflowRepository {
     const existing = await this.getConsultationByEncounter(input.tenantId, input.encounterId, db);
 
     let consultationId = existing?.id;
-    const consNumber = existing?.consultationNumber || `CON-${Math.floor(100000 + Math.random() * 900000)}`;
+    const consNumber = existing?.consultationNumber || `CON-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     if (!existing) {
@@ -1802,7 +1802,7 @@ export class ClinicalWorkflowRepository {
       if (existing) {
         try {
           await db.delete(consultationDiagnoses).where(eq(consultationDiagnoses.consultationId, consultationId!));
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
       }
       for (const d of input.diagnoses) {
         try {
@@ -1832,7 +1832,7 @@ export class ClinicalWorkflowRepository {
       if (existing) {
         try {
           await db.delete(consultationMedications).where(eq(consultationMedications.consultationId, consultationId!));
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
       }
       for (const m of medList) {
         try {
@@ -2178,7 +2178,7 @@ export class ClinicalWorkflowRepository {
     }
 
     const prescriptionId = crypto.randomUUID();
-    const prescriptionNumber = `RX-${Math.floor(100000 + Math.random() * 900000)}`;
+    const prescriptionNumber = `RX-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     let encounterId = input.encounterId;
@@ -2270,7 +2270,7 @@ export class ClinicalWorkflowRepository {
           branchId,
           departmentId,
           patientId: input.patientId,
-          encounterNumber: `ENC-RX-${Math.floor(100000 + Math.random() * 900000)}`,
+          encounterNumber: `ENC-RX-${crypto.randomInt(100000, 1000000)}`,
           encounterType: 'OPD',
           status: 'COMPLETED',
           chiefComplaint: 'OPD Prescription Order',
@@ -2536,7 +2536,7 @@ export class ClinicalWorkflowRepository {
       }, db);
 
       // Create Pharmacy Order in Pharmacy Dispensing Queue (status: PENDING)
-      const dispensingNumber = `DISP-${Math.floor(100000 + Math.random() * 900000)}`;
+      const dispensingNumber = `DISP-${crypto.randomInt(100000, 1000000)}`;
       const [newDispensing] = await db.insert(pharmacyDispensing).values({
         id: crypto.randomUUID(),
         tenantId,
@@ -2908,7 +2908,7 @@ export class ClinicalWorkflowRepository {
         continue;
       }
 
-      const orderNumber = `RAD-ORD-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)}`;
+      const orderNumber = `RAD-ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(0, 1000)}`;
       const order = await radiologyRepository.createOrder(
         {
           tenantId,
@@ -3447,7 +3447,7 @@ export class ClinicalWorkflowRepository {
               const allVerified = encLabs.every((o: any) => o.status === 'VERIFIED' || o.status === 'COMPLETED');
               labStatus = allVerified ? 'VERIFIED' : 'PENDING';
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
           let pharmacyStatus: 'PACKED' | 'DISPENSED' | 'OUTSIDE_RX' = 'DISPENSED';
           try {
@@ -3465,7 +3465,7 @@ export class ClinicalWorkflowRepository {
               const allDispensed = encDisp.length > 0 && encDisp.every((d: any) => d.status === 'DISPENSED');
               pharmacyStatus = allDispensed ? 'DISPENSED' : 'PACKED';
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
           let billingStatus: 'PAID' | 'DUE' = 'PAID';
           let amountDue = 0;
@@ -3479,7 +3479,7 @@ export class ClinicalWorkflowRepository {
               billingStatus = 'DUE';
               amountDue = unpaid.reduce((sum: number, i: any) => sum + parseFloat(i.dueAmount || i.totalAmount || '0'), 0);
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
           const tokenNumber = enc.encounterNumber || `T-${enc.id.slice(0, 4).toUpperCase()}`;
           const completedAt = enc.createdAt ? new Date(enc.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now';
@@ -3576,7 +3576,7 @@ export class ClinicalWorkflowRepository {
         if (pendingEncounterLabs.length > 0) {
           violations.push(`Pending diagnostic results: ${pendingEncounterLabs.length} lab order(s) awaiting result verification.`);
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
       try {
         const radOrders = await db
@@ -3589,7 +3589,7 @@ export class ClinicalWorkflowRepository {
         if (pendingRads.length > 0) {
           violations.push(`Pending radiology studies: ${pendingRads.length} imaging order(s) awaiting completion.`);
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
       try {
         const pharmQueue = await db
@@ -3602,7 +3602,7 @@ export class ClinicalWorkflowRepository {
         if (pendingPharm.length > 0) {
           violations.push(`Pending pharmacy dispensing: ${pendingPharm.length} prescription(s) awaiting dispensing.`);
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in clinicalworkflowrepository', { error: String(_err) }); }
 
       if (violations.length > 0 && !options.forceDischarge) {
         throw new AppError({
@@ -4168,7 +4168,7 @@ export class ClinicalWorkflowRepository {
         patientId: encounter.patientId,
         encounterId,
         doctorId: encounter.doctorId || '00000000-0000-4000-8000-000000000005',
-        consultationNumber: `CON-TRIAGE-${Math.floor(100000 + Math.random() * 900000)}`,
+        consultationNumber: `CON-TRIAGE-${crypto.randomInt(100000, 1000000)}`,
         consultationStatus: 'DRAFT',
         chiefComplaint: encounter.chiefComplaint || 'Triage intake',
         createdBy: input.recordedBy || 'Nurse Station',
@@ -4335,7 +4335,7 @@ export class ClinicalWorkflowRepository {
 
     const amountStr = amount.toFixed(2);
     const invoiceId = crypto.randomUUID();
-    const invoiceNumber = `INV-OPD-${Math.floor(100000 + Math.random() * 900000)}`;
+    const invoiceNumber = `INV-OPD-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     await db
@@ -4382,7 +4382,7 @@ export class ClinicalWorkflowRepository {
     } as any);
 
     const paymentId = crypto.randomUUID();
-    const paymentNumber = `RCT-OPD-${Math.floor(100000 + Math.random() * 900000)}`;
+    const paymentNumber = `RCT-OPD-${crypto.randomInt(100000, 1000000)}`;
     await db
       .insert(billingPayments)
       .values({

@@ -31,17 +31,17 @@ export const AbdmMilestoneSandboxSimulatorView: React.FC = () => {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  // M1: Generate Aadhaar OTP
+  // M1: Generate Aadhaar OTP (Offline Preview Simulator Only)
   const handleSendAadhaarOtp = () => {
     setOtpSent(true);
-    setOtpInput('123456');
-    showToast('Aadhaar OTP sent successfully! Demo OTP 123456 auto-filled.');
+    setOtpInput('');
+    showToast('PREVIEW SIMULATOR ONLY: No live Aadhaar OTP sent. Configure NHA ABDM credentials for live e-KYC.');
   };
 
-  // M1: Verify OTP and Mint ABHA
+  // M1: Verify OTP and Mint ABHA (Offline Preview Simulator Only)
   const handleVerifyAadhaarOtp = () => {
     setAbhaGenerated(true);
-    showToast('ABHA ID 91-8765-4321-0987 successfully minted with NHA ABDM Registry!');
+    showToast('PREVIEW ONLY: Sample ABHA card rendered locally. No ABHA ID minted on NHA registry.');
   };
 
   // M1: Simulate Scan and Share QR
@@ -80,7 +80,7 @@ export const AbdmMilestoneSandboxSimulatorView: React.FC = () => {
             type: {
               coding: [{ system: 'https://projecteka.in/snomed', code: 'OPConsultation', display: 'Outpatient Consultation' }]
             },
-            subject: { reference: 'Patient/ABHA-91-8765-4321-0987', display: 'Ramesh Kumar' },
+            subject: { reference: 'Patient/ABHA-91-XXXX-XXXX-XXXX', display: 'Sample Patient (Preview)' },
             author: [{ reference: 'Practitioner/DOC-102', display: 'Dr. Vivek Sharma' }],
             title: 'DocSearch National Health Authority Digital Prescription'
           }
@@ -353,9 +353,9 @@ export const AbdmMilestoneSandboxSimulatorView: React.FC = () => {
                 <div style={{ fontSize: '1.1rem', fontWeight: 900 }}>Ramesh Kumar</div>
                 <div style={{ fontSize: '0.8rem', opacity: 0.9 }}>Gender: Male • Year of Birth: 1974</div>
                 <div style={{ marginTop: '12px', backgroundColor: 'rgba(255,255,255,0.15)', padding: '8px 12px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', opacity: 0.8 }}>ABHA Number:</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 900, letterSpacing: '2px' }}>91-8765-4321-0987</div>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, marginTop: '2px' }}>ABHA Address: ramesh.kumar@abdm</div>
+                  <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', opacity: 0.8 }}>ABHA Number (Sample Placeholder):</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 900, letterSpacing: '2px' }}>91-XXXX-XXXX-XXXX</div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, marginTop: '2px' }}>ABHA Address: sample.preview@abdm</div>
                 </div>
               </div>
             )}

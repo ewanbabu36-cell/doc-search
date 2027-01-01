@@ -16,10 +16,10 @@ export const ScanAndShareCounterView: React.FC<Props> = ({ tokens: initialTokens
   const [tokensList, setTokensList] = useState<AbdmScanAndShareTokenDto[]>(initialTokens);
   const [isScanning, setIsScanning] = useState(false);
   const [scannedPatient, setScannedPatient] = useState({
-    tokenNumber: 'TKN-016',
-    patientName: 'Rahul Verma',
-    patientAbhaAddress: 'rahul.verma@abdm',
-    patientAbhaNumber: '91-8841-2904-8120',
+    tokenNumber: 'PREVIEW',
+    patientName: 'Awaiting Live ABDM Scan',
+    patientAbhaAddress: '',
+    patientAbhaNumber: '91-XXXX-XXXX-XXXX',
     gender: 'MALE',
     dob: '1988-04-12 (38y)',
     mobile: '+91 98765 43210',
@@ -40,21 +40,22 @@ export const ScanAndShareCounterView: React.FC<Props> = ({ tokens: initialTokens
     chamber?: string;
   } | null>(null);
 
-  // Official ABDM Counter QR Code URL
-  const counterQrData = 'https://abdm.gov.in/scan-share/counter?facId=IN0710002148&counter=01&dept=OPD_GENERAL';
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(counterQrData)}&color=059669&bgcolor=060C18`;
+  // Official ABDM Counter QR Code URL (requires configured HFR ID in production)
+  const counterQrData = '';
+  const qrImageUrl = counterQrData
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(counterQrData)}&color=059669&bgcolor=060C18`
+    : '';
 
   // Patient Sample Profiles for simulation
   const patientProfiles = [
-    { name: 'Rahul Verma', abha: 'rahul.verma@abdm', num: '91-8841-2904-8120', gender: 'MALE', age: '38y', mobile: '+91 98765 43210', doc: effectiveDoctor, room: 'Chamber 1' },
-    { name: 'Anjali Gupta', abha: 'anjali.gupta@abdm', num: '91-4421-8890-1123', gender: 'FEMALE', age: '29y', mobile: '+91 98112 33445', doc: effectiveDoctor, room: 'Chamber 2' },
-    { name: 'Mohd. Farooq', abha: 'farooq.health@abdm', num: '91-7712-4432-9011', gender: 'MALE', age: '46y', mobile: '+91 97123 45678', doc: effectiveDoctor, room: 'Chamber 3' }
+    { name: 'Sample Patient A (Preview)', abha: 'sample.a@abdm', num: '91-XXXX-XXXX-0001', gender: 'MALE', age: '—', mobile: '', doc: effectiveDoctor, room: 'Chamber 1' },
+    { name: 'Sample Patient B (Preview)', abha: 'sample.b@abdm', num: '91-XXXX-XXXX-0002', gender: 'FEMALE', age: '—', mobile: '', doc: effectiveDoctor, room: 'Chamber 2' }
   ];
 
   const handleSimulateScan = (profIndex = 0) => {
     setIsScanning(true);
     const prof = patientProfiles[profIndex] ?? patientProfiles[0]!;
-    const nextTokenNum = `TKN-0${Math.floor(16 + Math.random() * 20)}`;
+    const nextTokenNum = `TKN-0${tokensList.length + 1}`;
 
     setTimeout(() => {
       setIsScanning(false);

@@ -659,13 +659,13 @@ export const Tata1mgQuickOrderModal: React.FC<Tata1mgQuickOrderModalProps> = ({
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: '#94A3B8', marginBottom: '16px' }}>
                     {isHindi
-                      ? `स्लॉट: ${selectedSlot} • NABL प्रमाणित फ्लेबोटोमिस्ट टेम्परेचर-कंट्रोल्ड किट के साथ आपके घर पहुंचेंगे।`
-                      : `Slot: ${selectedSlot} • Certified Phlebotomist dispatched with temperature-controlled cold-chain vacutainer kit.`}
+                      ? `स्लॉट: ${selectedSlot} • लाइव बुकिंग के लिए पार्टनर लैब पुष्टि आवश्यक है।`
+                      : `Slot: ${selectedSlot} • Partner lab accreditation & phlebotomist dispatch are confirmed during live onboarding.`}
                   </div>
 
                   <div style={{ backgroundColor: '#1E293B', borderRadius: '16px', padding: '14px', border: '1px solid rgba(255,255,255,0.1)', textAlign: 'left', marginBottom: '16px' }}>
                     <div style={{ fontSize: '0.75rem', color: '#38BDF8', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
-                      🛡️ NABL ISO 15189 {isHindi ? 'क्वालिटी गारंटी' : 'Quality Seal'}
+                      🛡️ {isHindi ? 'क्वालिटी प्रोटोकॉल (पार्टनर सत्यापन आवश्यक)' : 'Quality Protocol (Partner Accreditation Verified Per Lab)'}
                     </div>
                     <div style={{ fontSize: '0.8125rem', color: '#F8FAFC', marginBottom: '4px' }}>
                       • <strong>100% Barcoded Vacutainer Tubes</strong> (Pre-printed labels matched to your UHID)

@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('hardware-bridge-routes');
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { HardwareBridgeService } from '../../services/partner/HardwareBridgeService.js';
@@ -352,7 +354,7 @@ export const hardwareBridgeRoutes: FastifyPluginAsync = async (app) => {
               slipData: receiptJob
             })
           }).catch(() => null);
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in hardware-bridge-routes', { error: String(_err) }); }
 
         return reply.status(200).send({
           success: true,

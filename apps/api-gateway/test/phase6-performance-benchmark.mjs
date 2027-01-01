@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 
 const BENCHMARK_PORT = 4099;
 const BASE_URL = `http://127.0.0.1:${BENCHMARK_PORT}`;
-const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
 const ISSUER = 'docsearch-api';
 const AUDIENCE = 'docsearch-platform';
 

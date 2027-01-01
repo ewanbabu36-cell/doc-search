@@ -127,7 +127,7 @@ export const DocSearchPlusSubscriptionModal: React.FC<Props> = ({
     setActivatedSuccess(true);
     const updated: PatientProfile = {
       ...patient,
-      bloodGroup: patient.bloodGroup || 'B+'
+      bloodGroup: patient.bloodGroup || 'Unknown'
     };
     patientApiService.setPatient(updated);
     onPlanActivated(updated);

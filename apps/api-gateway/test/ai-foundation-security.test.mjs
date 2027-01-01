@@ -11,7 +11,7 @@ import { setupTestDatabase, TEST_SEEDS } from '@docsearch/database';
 describe('STEP 3: Premium AI Foundation — Comprehensive Security & Boundary Test Suite', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 

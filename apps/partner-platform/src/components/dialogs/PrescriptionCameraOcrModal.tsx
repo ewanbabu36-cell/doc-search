@@ -58,11 +58,19 @@ export const PrescriptionCameraOcrModal: React.FC<PrescriptionCameraOcrModalProp
     setIsCapturing(false);
   };
 
-  const runOcr = async (_sourceType: 'PRESET' | 'IMAGE', presetIdx = 0, imgUrl?: string) => {
+  const runOcr = async (sourceType: 'PRESET' | 'IMAGE', presetIdx = 0, imgUrl?: string) => {
     setIsProcessing(true);
+    setImportError(null);
     try {
-      const result = await parsePrescriptionWithVisionOcr(imgUrl || 'PRESET', presetIdx);
+      const result = await parsePrescriptionWithVisionOcr(
+        imgUrl || 'PRESET',
+        presetIdx,
+        { allowPreviewSample: sourceType === 'PRESET' }
+      );
       setParsedRx(result);
+    } catch (err) {
+      setParsedRx(null);
+      setImportError(err instanceof Error ? err.message : 'Live prescription OCR is not configured.');
     } finally {
       setIsProcessing(false);
     }
@@ -146,43 +154,42 @@ export const PrescriptionCameraOcrModal: React.FC<PrescriptionCameraOcrModalProp
     }
     setImportError(null);
 
-    const cartItems = selectedItems.map((item) => {
-      const med = item.matchedMedication;
-      let batch = batches.find((b) => b.medicationId === med.id && b.availableQuantity > 0 && b.status !== 'BLOCKED');
-      if (!batch) {
-        batch = {
-          id: `batch-ocr-${med.id}`,
-          tenantId: '11111111-1111-4111-8111-111111111111',
-          partnerId: '22222222-2222-4222-8222-222222222201',
-          organizationId: '44444444-4444-4444-8444-444444444401',
-          branchId: '88888888-1111-4888-8888-111111111101',
-          medicationId: med.id,
-          medicationCode: med.medicationCode,
-          medicationName: med.brandName,
-          batchNumber: `BTH-${med.medicationCode.slice(-4) || 'RX'}-26`,
-          manufacturer: med.manufacturer,
-          manufacturingDate: '2025-01-01',
-          expiryDate: '2027-12-31',
-          receivedQuantity: 100,
-          availableQuantity: 95,
-          reservedQuantity: 0,
-          daysToExpiry: 400,
-          unitCost: String(med.unitPrice),
-          status: 'ACTIVE',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-      }
+    const unstocked: string[] = [];
+    const cartItems: Array<{
+      medication: IndianMedicationFormularyItem;
+      selectedBatch: PharmacyBatchDto;
+      isLoose: boolean;
+      quantity: number;
+      rate: number;
+      dosageInstructions: string;
+    }> = [];
 
-      return {
+    for (const item of selectedItems) {
+      const med = item.matchedMedication;
+      const batch = batches.find((b) => b.medicationId === med.id && b.availableQuantity > 0 && b.status !== 'BLOCKED');
+      if (!batch) {
+        unstocked.push(med.brandName);
+        continue;
+      }
+      cartItems.push({
         medication: med,
         selectedBatch: batch,
         isLoose: false,
         quantity: item.calculatedStrips,
         rate: med.mrp,
         dosageInstructions: `${item.frequency} • ${item.instructions}`
-      };
-    });
+      });
+    }
+
+    if (cartItems.length === 0) {
+      setImportError(
+        `No active FEFO stock batches found for selected items (${unstocked.join(', ')}). Receive inventory stock before dispensing.`
+      );
+      return;
+    }
+    if (unstocked.length > 0) {
+      setImportError(`Skipped out-of-stock items (no fake batch created): ${unstocked.join(', ')}`);
+    }
 
     onImportPrescription({
       patientName: parsedRx.patientName,
@@ -321,8 +328,8 @@ export const PrescriptionCameraOcrModal: React.FC<PrescriptionCameraOcrModalProp
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Badge variant="success">● 99.2% Handwriting Accuracy</Badge>
-              <Badge variant="neutral">CDSCO Schedule-H Shield</Badge>
+              <Badge variant="warning">Requires GEMINI_API_KEY for Live OCR</Badge>
+              <Badge variant="neutral">Sample Pads = Preview Only</Badge>
             </div>
           </div>
 

@@ -20,7 +20,7 @@ describe('Authoritative OPD Consultation to PostgreSQL & Front Desk Verification
   let app;
   let testDb;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -60,7 +60,7 @@ describe('Authoritative OPD Consultation to PostgreSQL & Front Desk Verification
 
   before(async () => {
     testDb = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     app = await buildApp();
     await app.ready();

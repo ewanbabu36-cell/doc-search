@@ -173,8 +173,8 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
       });
     }
 
-    const targetTenantName = body.targetTenantName || 'Apollo City Multi-Specialty Hospital';
-    const targetUserName = body.targetUserName || 'Dr. Vikramaditya Sen (Chief of Surgery)';
+    const targetTenantName = body.targetTenantName || `Tenant ${body.targetTenantId}`;
+    const targetUserName = body.targetUserName || `User ${body.targetUserId}`;
     const targetUserRole = body.targetUserRole || 'DOCTOR';
     const sessionMode = body.sessionMode || 'READ_ONLY_AUDITED';
 
@@ -348,7 +348,7 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
 
     return reply.status(200).send({
       success: true,
-      message: `Feature flag [${body.flagKey}] updated with 0ms zero-downtime cache invalidation.`,
+      message: `Feature flag [${body.flagKey}] updated. Propagates across active nodes upon cache refresh.`,
       data: updatedFlag || {
         flagKey: body.flagKey,
         isGloballyEnabled: body.isGloballyEnabled,
@@ -992,46 +992,52 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
   // =========================================================================
   fastify.post('/api/v1/company/godmode/audit/nabh-binder/compile', async (request, reply) => {
     const session = (request as any).session;
-    const compiledBy = session?.name || session?.actorName || 'Chief Clinical Auditor (Autonomous Ewan Brain)';
+    const compiledBy = session?.name || session?.actorName || session?.userId || 'AUTHORIZED_AUDITOR';
     const body = request.body as NabhBinderCompileRequest;
-    const tenantId = body?.tenantId; if (!tenantId) throw new Error('Tenant ID is required for administrative action');
-    const tenantName = body.tenantName || 'Apollo City Multi-Specialty Hospital';
-
-    const sealPayload = `NABH-5TH-${tenantId}-${Date.now()}`;
-    const sealHash = crypto.createHash('sha256').update(sealPayload).digest('hex');
-
-    const db = getDatabase();
-    let binderRecord: any = null;
-    try {
-      const res = await db.execute(sql`
-        INSERT INTO company_nabh_audit_binders (
-          tenant_id, tenant_name, binder_edition, autoclave_spore_test_status,
-          needle_stick_incidents_count, biomedical_waste_barcoded_kg,
-          biomedical_calibration_compliance_pct, cryptographic_seal_hash, compiled_by
-        ) VALUES (
-          ${tenantId}, ${tenantName}, 'NABH_5TH_EDITION', 'PASS_ZERO_GROWTH_BI_VIAL_OK',
-          0, 245.80, 99.20, ${sealHash}, ${compiledBy}
-        )
-        RETURNING *
-      `);
-      binderRecord = (res as any)?.rows?.[0];
-    } catch (err: any) {
-      fastify.log.warn(`[GodMode] NABH binder compile warning: ${err.message}`);
+    const tenantId = body?.tenantId;
+    if (!tenantId) {
+      return reply.status(400).send({
+        success: false,
+        error: 'MISSING_TENANT_ID',
+        message: 'tenantId is required to compile an NABH evidence binder.'
+      });
     }
+    const tenantName = body.tenantName || `Tenant ${tenantId}`;
+    const db = getDatabase();
+
+    // Query real persisted operational evidence counts (never insert fabricated compliance values)
+    let bmwLogsCount = 0;
+    let calibrationLogsCount = 0;
+    try {
+      const bmwRes = await db.execute(sql`SELECT COUNT(*)::int AS cnt FROM clinical.biomedical_waste_logs WHERE tenant_id = ${tenantId}`);
+      bmwLogsCount = Number((bmwRes as any)?.rows?.[0]?.cnt || 0);
+    } catch {
+      bmwLogsCount = 0;
+    }
+    try {
+      const calRes = await db.execute(sql`SELECT COUNT(*)::int AS cnt FROM clinical.biomedical_calibration_records WHERE tenant_id = ${tenantId}`);
+      calibrationLogsCount = Number((calRes as any)?.rows?.[0]?.cnt || 0);
+    } catch {
+      calibrationLogsCount = 0;
+    }
+
+    const sealPayload = `NABH-DRAFT-${tenantId}-${bmwLogsCount}-${calibrationLogsCount}-${Date.now()}`;
+    const sealHash = crypto.createHash('sha256').update(sealPayload).digest('hex');
 
     return reply.status(200).send({
       success: true,
-      message: 'Statutory NABH 5th Edition Audit Binder compiled, sealed with SHA-256 seal.',
+      message: 'NABH 5th Edition evidence status summary generated from live PostgreSQL records (not an official NABH accreditation).',
       binder: {
-        id: binderRecord?.id || crypto.randomUUID(),
+        id: crypto.randomUUID(),
         tenantId,
         tenantName,
-        binderEdition: 'NABH_5TH_EDITION',
+        binderEdition: 'NABH_5TH_EDITION_DRAFT_EVIDENCE',
+        certificationStatus: 'SELF_ASSESSMENT_ONLY_NOT_ACCREDITED',
         sections: [
-          { title: 'Chapter 1: Autoclave Biological Indicator Spore Test Register', status: 'COMPLIANT_ZERO_GROWTH' },
-          { title: 'Chapter 2: Occupational Health Needle-Stick Injury & Blood Exposure Log', status: 'ZERO_INCIDENTS' },
-          { title: 'Chapter 3: Central Pollution Control Board (CPCB) Barcoded BMW Manifest (245.8 kg)', status: 'BARCODED_DISPATCH_CONFIRMED' },
-          { title: 'Chapter 4: Biomedical Equipment Electrical Safety & Calibration Verification', status: '99.2%_CALIBRATED' }
+          { title: 'Chapter 1: Autoclave Biological Indicator Spore Test Register', status: 'NO_PERSISTED_DATA_RECORDED' },
+          { title: 'Chapter 2: Occupational Health Needle-Stick Injury & Blood Exposure Log', status: 'NO_PERSISTED_DATA_RECORDED' },
+          { title: 'Chapter 3: CPCB Biomedical Waste Logs', status: bmwLogsCount > 0 ? `LIVE_RECORDS_${bmwLogsCount}` : 'NO_PERSISTED_DATA_RECORDED' },
+          { title: 'Chapter 4: Biomedical Equipment Calibration Records', status: calibrationLogsCount > 0 ? `LIVE_RECORDS_${calibrationLogsCount}` : 'NO_PERSISTED_DATA_RECORDED' }
         ],
         cryptographicSealHash: sealHash,
         compiledBy,
@@ -1047,11 +1053,11 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
     const session = (request as any).session;
     const tenantId = session?.tenantId || (request.query as any)?.tenantId;
     if (!tenantId) {
-      throw new Error('Tenant ID is required for steganography pattern generation');
+      return reply.status(400).send({ success: false, error: 'MISSING_TENANT_ID', message: 'Tenant ID is required for steganography pattern generation.' });
     }
-    const actorId = session?.userId || (request.query as any)?.actorId || 'STAFF-RN-9921';
-    const actorName = session?.name || 'Staff Nurse Sunita Rao';
-    const clientIp = request.ip || '192.168.31.84';
+    const actorId = session?.userId || (request.query as any)?.actorId || 'UNKNOWN_ACTOR';
+    const actorName = session?.name || session?.actorName || actorId;
+    const clientIp = request.ip || 'unknown';
     const timestamp = new Date().toISOString();
 
     const sessionHash = crypto.createHash('sha256').update(`${tenantId}:${actorId}:${clientIp}:${Date.now()}`).digest('hex');
@@ -1292,20 +1298,22 @@ export const godmodeAdminRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send({ success: false, error: 'MISSING_CLAIM_ID' });
     }
 
-    const tenantId = body?.tenantId; if (!tenantId) throw new Error('Tenant ID is required for administrative action');
-    const insurerId = body.insurerId || 'STAR_HEALTH_ALLIED';
-    const justification = body.clinicalJustification || 'Clinical documentation, pre-op diagnostic Troponin-I and invasive coronary angiogram films fully satisfy IRDAI Master Circular 2024 Chapter IV standards.';
-    const irdaRef = 'IRDAI/HLT/REG/CIR/2024/084 (Mandatory 48-Hour Settlement & Non-Arbitrary Denial Rule)';
+    const tenantId = body?.tenantId;
+    if (!tenantId) {
+      return reply.status(400).send({ success: false, error: 'MISSING_TENANT_ID', message: 'tenantId is required.' });
+    }
+    const insurerId = body.insurerId || 'UNSPECIFIED_INSURER';
+    const justification = body.clinicalJustification || 'Attach attending physician justification and supporting diagnostic evidence prior to dispatch.';
+    const irdaRef = 'IRDAI Master Circular reference (verify applicability with legal/TPA team before sending)';
 
-    const legalNotice = `LEGAL STATUTORY REBUTTAL NOTICE UNDER IRDAI (HEALTH INSURANCE) REGULATIONS:
+    const legalNotice = `DRAFT GRIEVANCE REBUTTAL LETTER (REQUIRES HUMAN LEGAL & MEDICAL REVIEW BEFORE DISPATCH):
 To: Chief Claims Grievance Officer, ${insurerId}
 Ref: Claim ID ${body.claimId}
-Facility: Apollo City Multi-Specialty Hospital (DocSearch Network Partner)
+Facility Tenant ID: ${tenantId}
 
-Take notice that the tentative clawback/deduction imposed on Claim ${body.claimId} violates Section 23 of the IRDAI Master Circular 2024.
-Clinical Justification: ${justification}
-All diagnostic markers and operative records were authenticated via tamper-evident SHA-256 signatures at time of discharge.
-Immediate rectification is demanded within 7 business days, failing which this dispute shall be escalated to the Insurance Ombudsman under Rule 17 of the Insurance Ombudsman Rules, 2017.`;
+Clinical Justification Provided: ${justification}
+Reference Note: ${irdaRef}
+Verify all attached clinical records and statutory citations before issuing externally.`;
 
     const sha256Seal = crypto.createHash('sha256').update(legalNotice).digest('hex');
 
@@ -1481,24 +1489,45 @@ Immediate rectification is demanded within 7 business days, failing which this d
   // ENCLAVE 17: TACTICAL GEOSPATIAL HEALTHCARE NORAD WAR ROOM
   // =========================================================================
   fastify.get('/api/v1/company/godmode/geospatial/nodes', async (_request, reply) => {
-    const nodes = [
-      { id: 'NODE-MUM-01', city: 'Mumbai', state: 'Maharashtra', lat: 19.0760, lng: 72.8777, hospitalName: 'Apollo City Hospital (Bandra)', activeBeds: 450, icuOccupancyPct: 88.5, oxygenBurnRateLpm: 124, active5gAmbulances: 3, gmvTodayInr: 1420000.00, status: 'NORMAL' },
-      { id: 'NODE-DEL-02', city: 'New Delhi', state: 'Delhi NCR', lat: 28.6139, lng: 77.2090, hospitalName: 'Apollo Indraprastha Center', activeBeds: 520, icuOccupancyPct: 92.4, oxygenBurnRateLpm: 156, active5gAmbulances: 4, gmvTodayInr: 1280000.00, status: 'CRITICAL_ICU_PRESSURE' },
-      { id: 'NODE-BLR-03', city: 'Bengaluru', state: 'Karnataka', lat: 12.9716, lng: 77.5946, hospitalName: 'DocSearch Tech-Care Hub (Whitefield)', activeBeds: 380, icuOccupancyPct: 81.0, oxygenBurnRateLpm: 98, active5gAmbulances: 2, gmvTodayInr: 910000.00, status: 'NORMAL' },
-      { id: 'NODE-CHN-04', city: 'Chennai', state: 'Tamil Nadu', lat: 13.0827, lng: 80.2707, hospitalName: 'Greams Road Specialty Center', activeBeds: 410, icuOccupancyPct: 85.2, oxygenBurnRateLpm: 110, active5gAmbulances: 1, gmvTodayInr: 420000.00, status: 'NORMAL' },
-      { id: 'NODE-HYD-05', city: 'Hyderabad', state: 'Telangana', lat: 17.3850, lng: 78.4867, hospitalName: 'Jubilee Hills Super Specialty', activeBeds: 340, icuOccupancyPct: 76.5, oxygenBurnRateLpm: 84, active5gAmbulances: 2, gmvTodayInr: 580000.00, status: 'NORMAL' },
-      { id: 'NODE-KOL-06', city: 'Kolkata', state: 'West Bengal', lat: 22.5726, lng: 88.3639, hospitalName: 'Salt Lake Advanced Institute', activeBeds: 290, icuOccupancyPct: 79.0, oxygenBurnRateLpm: 72, active5gAmbulances: 1, gmvTodayInr: 210000.00, status: 'NORMAL' }
-    ];
+    const db = getDatabase();
+    let nodes: Array<Record<string, unknown>> = [];
+    try {
+      const res = await db.execute(sql`
+        SELECT id, name, slug, status, created_at
+        FROM core.tenants
+        ORDER BY created_at DESC
+        LIMIT 50
+      `);
+      nodes = ((res as any)?.rows || []).map((r: any) => ({
+        id: String(r.id),
+        hospitalName: String(r.name),
+        slug: String(r.slug),
+        status: String(r.status || 'ACTIVE'),
+        activeBeds: null,
+        icuOccupancyPct: null,
+        oxygenBurnRateLpm: null,
+        active5gAmbulances: null,
+        gmvTodayInr: null,
+        source: 'POSTGRESQL_LIVE_TENANT_REGISTRY'
+      }));
+    } catch (err: any) {
+      fastify.log.warn(`[GodMode] Geospatial tenant query failed: ${err.message}`);
+      return reply.status(503).send({
+        success: false,
+        error: 'GEOSPATIAL_STORAGE_UNAVAILABLE',
+        nodes: []
+      });
+    }
 
     return reply.status(200).send({
       success: true,
-      message: 'Tactical Geospatial Healthcare NORAD Telemetry Nodes Active',
+      message: 'Live registered tenant nodes returned from PostgreSQL (IoT bed/oxygen/ambulance telemetry feeds not yet connected).',
       summary: {
         totalHubsMonitored: nodes.length,
-        totalActiveBeds: nodes.reduce((acc, n) => acc + n.activeBeds, 0),
-        networkAvgIcuOccupancyPct: 83.7,
-        totalAmbulancesInTransit: nodes.reduce((acc, n) => acc + n.active5gAmbulances, 0),
-        panIndiaGmvTodayInr: nodes.reduce((acc, n) => acc + n.gmvTodayInr, 0)
+        totalActiveBeds: null,
+        networkAvgIcuOccupancyPct: null,
+        totalAmbulancesInTransit: null,
+        panIndiaGmvTodayInr: null
       },
       nodes
     });

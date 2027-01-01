@@ -141,7 +141,7 @@ export class PartnerOnboardingRepository {
             .onConflictDoNothing();
           validTenantDraftId = input.tenantDraftId;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
     }
 
     let validAssignedReviewerId: string | null = null;
@@ -155,7 +155,7 @@ export class PartnerOnboardingRepository {
         if (reviewerExists) {
           validAssignedReviewerId = reviewerExists.id;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
     }
 
     const sanitizedDocs = this.sanitizeKycDocuments(input.kycDocuments);
@@ -668,7 +668,7 @@ export class PartnerOnboardingRepository {
           if (userExists) {
             approverUuid = userExists.id;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
 
       // 3. Update Record atomically inside transaction
@@ -915,7 +915,7 @@ export class PartnerOnboardingRepository {
           if (userExists) {
             approverUuid = userExists.id;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
 
       // 3. Update Record atomically with automatic refund processing
@@ -1098,7 +1098,7 @@ export class PartnerOnboardingRepository {
           if (userExists) {
             reviewerUuid = userExists.id;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
 
       const reviewerName = reviewer.name || reviewer.email.split('@')[0];
@@ -1227,7 +1227,7 @@ export class PartnerOnboardingRepository {
           if (userExists) {
             reviewerUuid = userExists.id;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
 
       const assignedAt = new Date();
@@ -1363,7 +1363,7 @@ export class PartnerOnboardingRepository {
           if (userExists) {
             reviewerUuid = userExists.id;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
 
       const infoRequestedAt = new Date();
@@ -1630,7 +1630,7 @@ export class PartnerOnboardingRepository {
       for (const b of baseline) {
         try {
           await this.createStagedRegistration(b as any, undefined, dbClient);
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
       }
       return;
     }
@@ -1661,7 +1661,7 @@ export class PartnerOnboardingRepository {
         await tx
           .delete(partnerProfiles)
           .where(eq(partnerProfiles.id, targetId));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partneronboardingrepository', { error: String(_err) }); }
 
       const deleted = await tx
         .delete(partnerOnboardingStagedRegistrations)

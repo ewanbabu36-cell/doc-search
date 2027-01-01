@@ -78,7 +78,7 @@ export const GlobalCommandPalette: React.FC<Props> = ({
           age: 42,
           gender: 'MALE',
           phone: '+91 98765 43210',
-          bloodGroup: 'B+',
+          bloodGroup: 'Unknown',
           doctorName: 'Dr. Aryan Sharma (Consultant Physician)',
           diagnosis: 'Viral Fever & Upper Respiratory Symptoms'
         };

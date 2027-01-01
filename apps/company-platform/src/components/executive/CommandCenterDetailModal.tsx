@@ -414,7 +414,7 @@ export const CommandCenterDetailModal: React.FC<CommandCenterDetailModalProps> =
                             ACTIVE
                           </span>
                         </td>
-                        <td style={{ padding: '12px 14px', color: '#38BDF8', fontWeight: 700 }}>99.9% Uptime</td>
+                        <td style={{ padding: '12px 14px', color: '#38BDF8', fontWeight: 700 }}>No SLA Guarantee (Pre-Pilot)</td>
                       </tr>
                     )}
                   </tbody>
@@ -640,8 +640,8 @@ export const CommandCenterDetailModal: React.FC<CommandCenterDetailModalProps> =
                     {modalType === 'database-telemetry' && 'PostgreSQL Cluster & 442 Synchronized Tables'}
                     {modalType === 'storage-telemetry' && 'S3 Object Storage & Encrypted Local Backup'}
                   </strong>
-                  <div style={{ fontSize: '0.75rem', color: '#34D399', marginTop: '2px', fontWeight: 700 }}>
-                    ● Operating within 99.98% SLA threshold (ap-south-1 Mumbai)
+                  <div style={{ fontSize: '0.75rem', color: '#FDE68A', marginTop: '2px', fontWeight: 700 }}>
+                    ● Telemetry snapshot (no external uptime SLA measured yet)
                   </div>
                 </div>
 

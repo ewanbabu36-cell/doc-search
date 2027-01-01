@@ -295,6 +295,9 @@ export const SurgicalCareConciergeView: React.FC = () => {
         </aside>
       )}
       {/* Top Banner - Zero Aggregator Commission Promise */}
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Initial surgical cases shown as fallback fixtures until live leads load from API.
+      </div>
       <div
         style={{
           background: 'linear-gradient(135deg, rgba(30, 27, 75, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%)',

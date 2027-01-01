@@ -8,7 +8,7 @@ import { setupTestDatabase, TEST_SEEDS, planEntitlements } from '@docsearch/data
 describe('Domain 3.1 — Hospital Executive Command Center & MIS Vertical Slice Test Suite', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -48,8 +48,9 @@ describe('Domain 3.1 — Hospital Executive Command Center & MIS Vertical Slice 
   let tenantBToken;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'test';
+    process.env['ALLOW_DEV_SIMULATION'] = 'true';
     const { db } = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
     await db
       .insert(planEntitlements)

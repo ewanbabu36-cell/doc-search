@@ -112,6 +112,9 @@ export const CorporateB2bHealthDeskView: React.FC = () => {
 
   return (
     <div className="p-6 bg-slate-900 min-h-screen text-slate-100 font-sans">
+      <div role="status" data-preview-only="true" className="mb-4 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-200 text-xs font-semibold">
+        PREVIEW UI ONLY — Default corporate rows (TCS/Infosys/Reliance) and KPI figures are static sample fixtures. Actions post to backend APIs when authenticated.
+      </div>
       {/* Top Banner */}
       <div className="flex items-center justify-between pb-6 border-b border-slate-800">
         <div>

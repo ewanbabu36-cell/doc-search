@@ -4,6 +4,7 @@ import { createLogger, AppError, ErrorCode } from '@docsearch/shared-core';
 import { authenticate, requireRoles } from '../../plugins/auth-guard.js';
 import { parseSafeBody } from '../../plugins/request-validation.js';
 import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
+import { env } from '../../config/env.js';
 
 const logger = createLogger('hospital-events-hub');
 
@@ -122,13 +123,14 @@ export const hospitalEventsRoutes: FastifyPluginAsync = async (app) => {
 
     // Do NOT emit wildcard Access-Control-Allow-Origin on authenticated SSE streams.
     const origin = request.headers.origin;
+    const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
     const headers: Record<string, string> = {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no'
     };
-    if (origin) {
+    if (origin && allowedOrigins.includes(origin)) {
       headers['Access-Control-Allow-Origin'] = origin;
       headers['Access-Control-Allow-Credentials'] = 'true';
       headers['Vary'] = 'Origin';

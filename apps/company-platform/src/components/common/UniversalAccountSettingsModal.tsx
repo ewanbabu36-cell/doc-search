@@ -1341,7 +1341,7 @@ export const UniversalAccountSettingsModal: React.FC<UniversalAccountSettingsMod
                 <div style={{ margin: '16px 0', padding: '12px', backgroundColor: '#0F172A', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', fontSize: '0.75rem', textAlign: 'left' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ color: '#94A3B8' }}>Compliance Tier:</span>
-                    <strong style={{ color: '#4ADE80' }}>NABL ISO 15189 & ABDM 2.0 Level 3</strong>
+                    <strong style={{ color: '#FDE68A' }}>Self-Declared (External Verification Pending)</strong>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ color: '#94A3B8' }}>Registration License:</span>

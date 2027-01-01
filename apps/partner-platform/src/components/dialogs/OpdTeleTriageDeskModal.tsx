@@ -137,6 +137,9 @@ export const OpdTeleTriageDeskModal: React.FC<OpdTeleTriageDeskModalProps> = ({
         }}
         onClick={(e) => e.stopPropagation()}
       >
+        <div role="status" data-preview-only="true" style={{ padding: '8px 16px', width: '100%', boxSizing: 'border-box', borderBottom: '1px solid rgba(245, 158, 11, 0.45)', backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#FDE68A', fontSize: '0.78rem', fontWeight: 700 }}>
+          PREVIEW UI ONLY — Displays static sample WhatsApp queries. Not connected to live Meta WhatsApp webhook inbox.
+        </div>
         {/* Header */}
         <div
           style={{

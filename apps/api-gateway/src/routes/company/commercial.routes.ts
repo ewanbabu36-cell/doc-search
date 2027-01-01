@@ -262,6 +262,15 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
 
       await db.insert(commercialOrderSnapshots).values(newSnapshot as any);
 
+      const razorpayKeyId = process.env['RAZORPAY_KEY_ID'] || '';
+      if (!razorpayKeyId && process.env['NODE_ENV'] === 'production') {
+        return reply.status(503).send({
+          success: false,
+          error: 'GATEWAY_NOT_CONFIGURED',
+          message: 'Live Razorpay checkout key (RAZORPAY_KEY_ID) is not configured in production.'
+        });
+      }
+
       return reply.status(201).send({
         success: true,
         data: {
@@ -272,7 +281,7 @@ export const commercialRoutes: FastifyPluginAsync = async (fastify) => {
           currency: 'INR',
           calculation,
           partnerTradeName: partner[0].tradeName,
-          keyId: process.env['RAZORPAY_KEY_ID'] || 'rzp_test_docsearch_mock',
+          keyId: razorpayKeyId || null,
           notes: {
             snapshotId,
             partnerId: input.partnerId

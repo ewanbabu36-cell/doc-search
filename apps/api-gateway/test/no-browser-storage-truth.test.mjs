@@ -7,7 +7,7 @@ import { setupTestDatabase } from '@docsearch/database';
 describe('Source of Truth Verification: PostgreSQL/API without Browser Storage', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -37,7 +37,7 @@ describe('Source of Truth Verification: PostgreSQL/API without Browser Storage',
   }
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
     app = await buildApp();

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   getDatabase,
   inpatientWards,
@@ -726,8 +727,8 @@ export class InpatientManagementRepository {
       const now = new Date();
       const admissionId = crypto.randomUUID();
       const encounterId = crypto.randomUUID();
-      const admissionNumber = `ADM-${Math.floor(100000 + Math.random() * 900000)}`;
-      const encounterNumber = `ENC-IPD-${Math.floor(100000 + Math.random() * 900000)}`;
+      const admissionNumber = `ADM-${crypto.randomInt(100000, 1000000)}`;
+      const encounterNumber = `ENC-IPD-${crypto.randomInt(100000, 1000000)}`;
 
       const { partnerId, organizationId } = await resolvePartnerAndOrg(tx, input.tenantId, input.partnerId, input.organizationId);
       const branchId = await resolveBranchId(tx, input.tenantId, input.branchId);
@@ -912,7 +913,7 @@ export class InpatientManagementRepository {
 
       const now = new Date();
       const transferId = crypto.randomUUID();
-      const transferNumber = `TRF-${Math.floor(100000 + Math.random() * 900000)}`;
+      const transferNumber = `TRF-${crypto.randomInt(100000, 1000000)}`;
 
       const { partnerId, organizationId } = await resolvePartnerAndOrg(tx, input.tenantId, input.partnerId, input.organizationId);
       const branchId = await resolveBranchId(tx, input.tenantId, input.branchId);
@@ -1175,7 +1176,7 @@ export class InpatientManagementRepository {
         partnerId,
         organizationId,
         branchId,
-        summaryNumber: `DIS-${Math.floor(100000 + Math.random() * 900000)}`,
+        summaryNumber: `DIS-${crypto.randomInt(100000, 1000000)}`,
         admissionId: input.admissionId,
         patientId: input.patientId || admission.patientId,
         patientName: admission.patientName || 'Discharged Patient',
@@ -1211,7 +1212,7 @@ export class InpatientManagementRepository {
             partnerId,
             organizationId,
             branchId,
-            turnaroundNumber: `CLN-${Math.floor(100000 + Math.random() * 900000)}`,
+            turnaroundNumber: `CLN-${crypto.randomInt(100000, 1000000)}`,
             bedId: admission.bedId,
             bedCode: admission.bedCode || 'BED',
             wardId: admission.wardId,
@@ -1758,7 +1759,7 @@ export class InpatientManagementRepository {
 
       const now = new Date();
       const invoiceId = crypto.randomUUID();
-      const invoiceNumber = `INV-IPD-${Math.floor(100000 + Math.random() * 900000)}`;
+      const invoiceNumber = `INV-IPD-${crypto.randomInt(100000, 1000000)}`;
 
       const [createdInvoice] = await tx.insert(billingInvoices).values({
         id: invoiceId,
@@ -1961,7 +1962,7 @@ export class InpatientManagementRepository {
     const branchId = await resolveBranchId(db, input.tenantId, input.branchId);
 
     const taskId = crypto.randomUUID();
-    const turnaroundNumber = `CLN-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+    const turnaroundNumber = `CLN-${Date.now().toString().slice(-6)}-${crypto.randomInt(100, 1000)}`;
 
     const newRecord = {
       id: taskId,

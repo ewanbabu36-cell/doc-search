@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@docsearch/ui-kit';
 import { getUnifiedPartnerProfile } from '../../utils/roleProfileResolver.js';
-import { hospitalEventBus } from '../../services/hospital-event-bus.js';
+import { secureFetch } from '../../services/api-client.js';
 
 export interface NhcxDischargeCase {
   id: string;
@@ -175,8 +175,8 @@ const SAMPLE_DISCHARGE_CASES: NhcxDischargeCase[] = [
 export const InstantNhcxAutoAdjudicationView: React.FC = () => {
   const [selectedCaseId, setSelectedCaseId] = useState<string>('CASE-APPENDICITIS-01');
 
-  // Persistent Settled Claims Record
-  const [settledClaimsHistory, setSettledClaimsHistory] = useState<Record<string, {
+  // Settled Claims Record (Server-confirmed only — never persisted in localStorage)
+  const [settledClaimsHistory] = useState<Record<string, {
     nhcxClaimId: string;
     approvedAmount: number;
     copayAmount: number;
@@ -184,19 +184,7 @@ export const InstantNhcxAutoAdjudicationView: React.FC = () => {
     adjudicationDurationSec: number;
     approvalAuthCode: string;
     settledAt: string;
-  }>>(() => {
-    try {
-      const saved = localStorage.getItem('nhcx_settled_claims');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return {};
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('nhcx_settled_claims', JSON.stringify(settledClaimsHistory));
-    } catch {}
-  }, [settledClaimsHistory]);
+  }>>({});
 
   // Adjudication Simulation States
   const [isAdjudicating, setIsAdjudicating] = useState(false);
@@ -232,88 +220,64 @@ export const InstantNhcxAutoAdjudicationView: React.FC = () => {
     }
   }, [selectedCaseId, settledClaimsHistory]);
 
-  // Live Adjudication Runner
-  const handlePushToNhcx = () => {
+  // Live NHCX Pre-Auth / Adjudication Request (Fail-Closed — zero simulated approvals or fake payment broadcasts)
+  const handlePushToNhcx = async () => {
     setIsAdjudicating(true);
     setAdjudicationPhase(1);
     setElapsedSeconds(0);
     setIsSettled(false);
-
-    // Timer tick
-    const timerInterval = setInterval(() => {
-      setElapsedSeconds((prev) => +(prev + 0.5).toFixed(1));
-    }, 500);
-
-    // Phase 1: Schematron & FHIR R4 Bundle Validation
-    setTimeout(() => {
-      setAdjudicationPhase(2);
-    }, 2500);
-
-    // Phase 2: TPA Auto-Adjudication Engine Rules Execution
-    setTimeout(() => {
-      setAdjudicationPhase(3);
-    }, 5200);
-
-    // Phase 3: Final Settlement Sanction Generated
-    setTimeout(() => {
-      clearInterval(timerInterval);
-      setIsAdjudicating(false);
-      setIsSettled(true);
-
-      const copay = activeCase.pharmacySummary.gipsaNonPayableConsumables;
-      const approved = activeCase.totalHospitalBill - copay;
-
-      const details = {
-        nhcxClaimId: `NHCX-${new Date().getFullYear()}-CLAIM-${Math.floor(100000 + Math.random() * 900000)}`,
-        approvedAmount: approved,
-        copayAmount: copay,
-        deductionAmount: 0,
-        adjudicationDurationSec: 8.4,
-        approvalAuthCode: `AUTH-STAMP-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-        settledAt: new Date().toLocaleTimeString()
-      };
-      setSettlementDetails(details);
-      setSettledClaimsHistory((prev) => ({ ...prev, [activeCase.id]: details }));
-
-      // Broadcast to Hospital Event Bus for Soundbox, Cashless Desk & IPD Billing
-      hospitalEventBus.publish(
-        'NHCX_CLAIM_SANCTIONED',
-        'InstantNhcxAutoAdjudicationView',
-        {
-          ...details,
-          caseId: activeCase.id,
+    setNotificationToast(null);
+    const startMs = Date.now();
+    try {
+      const res = await secureFetch('/api/v1/partner/insurance/nhcx/pre-auth/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientName: activeCase.patientName,
           uhid: activeCase.uhid,
           ipdNumber: activeCase.ipdNumber,
-          patientName: activeCase.patientName,
           payerName: activeCase.payerName,
-          tpaName: activeCase.tpaName,
           policyNumber: activeCase.policyNumber,
-          totalHospitalBill: activeCase.totalHospitalBill
-        },
-        `⚡ NHCX Zero-Wait Claim Sanctioned for ${activeCase.patientName} (${activeCase.payerName}): ₹${approved.toLocaleString('en-IN')}`
-      );
-
-      hospitalEventBus.publish(
-        'PAYMENT_RECEIVED',
-        'InstantNhcxAutoAdjudicationView',
-        {
-          amount: approved,
-          mode: 'TPA_INSURANCE',
-          reference: details.approvalAuthCode,
-          patientName: activeCase.patientName,
-          invoiceId: details.nhcxClaimId,
-          timestamp: new Date().toISOString()
-        },
-        `💰 NHCX Cashless Settlement: ₹${approved.toLocaleString('en-IN')} approved by ${activeCase.payerName}`
-      );
-
-      setNotificationToast(`⚡ NHCX Zero-Wait Settlement Sanctioned in 8.4s! TPA Approved: ₹${approved.toLocaleString('en-IN')}`);
-      setTimeout(() => setNotificationToast(null), 8000);
-    }, 8400);
+          estimatedAmount: activeCase.totalHospitalBill,
+          primaryDiagnosis: activeCase.primaryDiagnosis,
+          icd10Code: activeCase.icd10Code
+        })
+      });
+      const json = await res.json().catch(() => null);
+      setElapsedSeconds(+((Date.now() - startMs) / 1000).toFixed(1));
+      if (!res.ok || !json?.success) {
+        setAdjudicationPhase(0);
+        setNotificationToast(
+          `⚠️ NHCX gateway blocked (HTTP ${res.status}): ${json?.error?.message || json?.message || 'Live NHCX credentials are not configured. No approval or payment was recorded.'}`
+        );
+        return;
+      }
+      setAdjudicationPhase(3);
+      setNotificationToast(`NHCX submission accepted by gateway (Ref: ${json?.data?.claimId || 'PENDING'}). Awaiting payer adjudication response.`);
+    } catch {
+      setAdjudicationPhase(0);
+      setNotificationToast('⚠️ Network error contacting NHCX backend gateway. No approval was recorded.');
+    } finally {
+      setIsAdjudicating(false);
+    }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div
+        role="status"
+        style={{
+          padding: '10px 14px',
+          borderRadius: '10px',
+          border: '1px solid rgba(245, 158, 11, 0.45)',
+          backgroundColor: 'rgba(245, 158, 11, 0.12)',
+          color: '#FDE68A',
+          fontSize: '0.82rem',
+          fontWeight: 600
+        }}
+      >
+        Preview Fixtures Only — Live NHCX Adjudication Requires <code>HCX_BASE_URL</code>, <code>HCX_PARTICIPANT_CODE</code> &amp; <code>HCX_AUTH_TOKEN</code>. Fake approvals and Soundbox payment broadcasts are disabled.
+      </div>
       {/* Top Banner */}
       <div
         style={{

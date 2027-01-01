@@ -364,7 +364,7 @@ export class FirebaseIntegrationService {
       };
     }
 
-    const messageId = `sim_fcm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const messageId = `sim_fcm_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex').slice(0, 5)}`;
     logger.info(`[FCM_SIMULATED] Push Notification to ${target}: [${req.notification.title}]`);
 
     return {

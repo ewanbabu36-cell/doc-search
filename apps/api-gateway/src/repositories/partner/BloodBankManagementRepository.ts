@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   getDatabase,
   bloodDonors,
@@ -286,7 +287,7 @@ export class BloodBankManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const now = new Date();
-    const donorNumber = `DNR-${Math.floor(100000 + Math.random() * 900000)}`;
+    const donorNumber = `DNR-${crypto.randomInt(100000, 1000000)}`;
 
     const record: StoredDonor = {
       id,
@@ -353,7 +354,7 @@ export class BloodBankManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const now = new Date();
-    const donationNumber = `DON-${Math.floor(100000 + Math.random() * 900000)}`;
+    const donationNumber = `DON-${crypto.randomInt(100000, 1000000)}`;
 
     const record: StoredDonation = {
       id,
@@ -609,7 +610,7 @@ export class BloodBankManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const now = new Date();
-    const requestNumber = `BLD-REQ-${Math.floor(100000 + Math.random() * 900000)}`;
+    const requestNumber = `BLD-REQ-${crypto.randomInt(100000, 1000000)}`;
 
     let encounterId = input.encounterId;
     if (!encounterId) {

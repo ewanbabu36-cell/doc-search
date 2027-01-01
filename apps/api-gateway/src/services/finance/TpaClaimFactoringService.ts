@@ -26,43 +26,7 @@ export interface FactoredClaimRecord {
   reconciliationAuditSignature: string;
 }
 
-const DEFAULT_CLAIMS: FactoredClaimRecord[] = [
-  {
-    id: 'FCT-2026-001',
-    claimNumber: 'CLM-STAR-88192',
-    hospitalPartnerId: 'PARTNER-001',
-    hospitalName: 'Metropolitan Multispecialty Hospital',
-    patientName: 'Kishore Kumar',
-    patientUhid: 'UHID-2026-102',
-    insurancePayer: 'STAR_HEALTH',
-    totalClaimAmountInr: 125000,
-    advancedPercent: 80,
-    advancedAmountInr: 100000,
-    factoringFeePercent: 2.0,
-    factoringFeeInr: 2500,
-    escrowReserveInr: 22500,
-    status: 'ADVANCED_DAY_0',
-    disbursedAt: '2026-11-01T10:30:00.000Z',
-    reconciliationAuditSignature: 'sig_fct_88192_verified'
-  },
-  {
-    id: 'FCT-2026-002',
-    claimNumber: 'CLM-HDFC-99301',
-    hospitalPartnerId: 'PARTNER-001',
-    hospitalName: 'Metropolitan Multispecialty Hospital',
-    patientName: 'Sunita Deshmukh',
-    patientUhid: 'UHID-2026-108',
-    insurancePayer: 'HDFC_ERGO',
-    totalClaimAmountInr: 85000,
-    advancedPercent: 80,
-    advancedAmountInr: 68000,
-    factoringFeePercent: 2.0,
-    factoringFeeInr: 1700,
-    escrowReserveInr: 15300,
-    status: 'PENDING_ADVANCE',
-    reconciliationAuditSignature: 'sig_fct_99301_pending'
-  }
-];
+const DEFAULT_CLAIMS: FactoredClaimRecord[] = [];
 
 const claimsLedger = new Map<string, FactoredClaimRecord>(
   DEFAULT_CLAIMS.map((c) => [c.id, c])
@@ -70,7 +34,14 @@ const claimsLedger = new Map<string, FactoredClaimRecord>(
 
 export class TpaClaimFactoringService {
   private computeSignature(claimId: string, amount: number, status: string): string {
-    const secret = process.env['FACTORING_SIGN_SECRET'] || 'docsearch-factoring-vault-2026';
+    const secret = process.env['FACTORING_SIGN_SECRET'] || '';
+    if (!secret || secret.length < 16) {
+      throw new AppError({
+        message: 'TPA factoring signing secret (FACTORING_SIGN_SECRET, >=16 chars) is not configured.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
+    }
     return crypto.createHmac('sha256', secret).update(`${claimId}|${amount}|${status}`).digest('hex');
   }
 
@@ -122,13 +93,22 @@ export class TpaClaimFactoringService {
       });
     }
 
+    if (!process.env['NBFC_FACTORING_API_URL'] || !process.env['NBFC_FACTORING_API_KEY']) {
+      throw new AppError({
+        message: 'Live NBFC/IMPS factoring payout gateway is not configured (NBFC_FACTORING_API_URL / NBFC_FACTORING_API_KEY missing). No disbursement executed.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
+    }
+
+    const nextSig = this.computeSignature(claim.id, Math.round(claim.totalClaimAmountInr * 0.8), 'ADVANCED_DAY_0');
     claim.factoringFeePercent = customFeePercent;
     claim.factoringFeeInr = Math.round(claim.totalClaimAmountInr * (customFeePercent / 100));
     claim.advancedAmountInr = Math.round(claim.totalClaimAmountInr * 0.8);
     claim.escrowReserveInr = claim.totalClaimAmountInr - claim.advancedAmountInr - claim.factoringFeeInr;
     claim.status = 'ADVANCED_DAY_0';
     claim.disbursedAt = new Date().toISOString();
-    claim.reconciliationAuditSignature = this.computeSignature(claim.id, claim.advancedAmountInr, claim.status);
+    claim.reconciliationAuditSignature = nextSig;
 
     claimsLedger.set(claim.id, claim);
     logger.info(`T-0 Advance Disbursed for Claim ${claim.claimNumber}: ₹${claim.advancedAmountInr} (Fee: ₹${claim.factoringFeeInr})`);

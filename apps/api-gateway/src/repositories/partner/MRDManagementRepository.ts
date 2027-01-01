@@ -331,7 +331,7 @@ export class MRDManagementRepository {
           coderNotes: d.coderNotes || undefined,
           createdAt: d.createdAt ? new Date(d.createdAt) : new Date()
         }));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in mrdmanagementrepository', { error: String(_err) }); }
 
       let reviews: StoredCodingReview[] = [];
       try {
@@ -353,7 +353,7 @@ export class MRDManagementRepository {
           codingAccuracyScorePercent: rw.codingAccuracyScorePercent,
           reviewedAt: rw.reviewedAt ? new Date(rw.reviewedAt) : new Date()
         }));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in mrdmanagementrepository', { error: String(_err) }); }
 
       let amendments: StoredAmendment[] = [];
       try {
@@ -374,7 +374,7 @@ export class MRDManagementRepository {
           additionalNotes: ((a.newState as any)?.additionalNotes) || '',
           amendedAt: a.timestamp ? new Date(a.timestamp) : new Date()
         }));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in mrdmanagementrepository', { error: String(_err) }); }
 
       return {
         id: r.id,
@@ -417,13 +417,13 @@ export class MRDManagementRepository {
     const db = requireDb(dbClient);
     const id = crypto.randomUUID();
     const now = new Date();
-    const recordNumber = `MRD-REC-${Math.floor(100000 + Math.random() * 900000)}`;
+    const recordNumber = `MRD-REC-${crypto.randomInt(100000, 1000000)}`;
     const partnerId = input.partnerId || '00000000-0000-4000-8000-000000000001';
     const organizationId = input.organizationId || '00000000-0000-4000-8000-000000000002';
     const branchId = input.branchId || '00000000-0000-4000-8000-000000000003';
     const patientName = input.patientName || 'Patient';
     const patientMrn = input.patientMrn || 'MRN-001';
-    const encounterNumber = input.encounterNumber || `ENC-${Math.floor(100000 + Math.random() * 900000)}`;
+    const encounterNumber = input.encounterNumber || `ENC-${crypto.randomInt(100000, 1000000)}`;
     const encounterType = input.encounterType || 'IPD';
     const admissionDate = input.admissionDate ? new Date(input.admissionDate) : now;
     const primaryAttendingDoctor = input.primaryAttendingDoctor || 'Attending Physician';
@@ -583,7 +583,7 @@ export class MRDManagementRepository {
 
     const now = new Date();
     const reviewId = crypto.randomUUID();
-    const reviewNumber = `REV-${Math.floor(100000 + Math.random() * 900000)}`;
+    const reviewNumber = `REV-${crypto.randomInt(100000, 1000000)}`;
 
     const reviewItem: StoredCodingReview = {
       id: reviewId,

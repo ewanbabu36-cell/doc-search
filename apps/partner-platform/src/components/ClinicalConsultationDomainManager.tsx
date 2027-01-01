@@ -1132,22 +1132,22 @@ export const ClinicalConsultationDomainManager: React.FC<ClinicalConsultationDom
       <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch' }}>
         <PatientStoryboardRail
           patient={selectedConsultation ? {
-            uhid: selectedConsultation.patientMrn || 'UHID-2026-102',
-            name: selectedConsultation.patientName || 'Kishore Kumar',
-            ageGender: (selectedConsultation as any).ageGender || '52Y / Male',
-            bloodGroup: (selectedConsultation as any).bloodGroup || 'B Positive (B+)',
-            allergies: ['PENICILLIN ANAPHYLAXIS', 'SULFA DRUGS'],
-            codeStatus: 'FULL_CODE',
-            fallRisk: 'HIGH',
-            dvtRisk: 'MODERATE',
+            uhid: selectedConsultation.patientMrn || 'UNASSIGNED',
+            name: selectedConsultation.patientName || 'Patient',
+            ageGender: (selectedConsultation as any).ageGender || 'Not recorded',
+            bloodGroup: (selectedConsultation as any).bloodGroup || 'Unknown',
+            allergies: Array.isArray((selectedConsultation as any).allergies) ? (selectedConsultation as any).allergies : [],
+            codeStatus: (selectedConsultation as any).codeStatus || 'NOT_RECORDED',
+            fallRisk: (selectedConsultation as any).fallRisk || 'UNASSESSED',
+            dvtRisk: (selectedConsultation as any).dvtRisk || 'UNASSESSED',
             vitals: {
               bp: selectedConsultation.vitals?.systolicBp && selectedConsultation.vitals?.diastolicBp
                 ? `${selectedConsultation.vitals.systolicBp}/${selectedConsultation.vitals.diastolicBp}`
-                : '138/88',
-              pulse: selectedConsultation.vitals?.pulseBpm || 78,
-              spo2: selectedConsultation.vitals?.oxygenSaturationPercent || 98,
-              temp: selectedConsultation.vitals?.temperatureCelsius ? `${selectedConsultation.vitals.temperatureCelsius}°C` : '99.2 °F',
-              weight: selectedConsultation.vitals?.weightKg ? `${selectedConsultation.vitals.weightKg} kg` : '72 kg',
+                : 'Not recorded',
+              pulse: selectedConsultation.vitals?.pulseBpm ?? 0,
+              spo2: selectedConsultation.vitals?.oxygenSaturationPercent ?? 0,
+              temp: selectedConsultation.vitals?.temperatureCelsius ? `${selectedConsultation.vitals.temperatureCelsius}°C` : 'Not recorded',
+              weight: selectedConsultation.vitals?.weightKg ? `${selectedConsultation.vitals.weightKg} kg` : 'Not recorded',
               bmi: '24.9',
               painScore: selectedConsultation.vitals?.painScore || 3
             },

@@ -318,7 +318,7 @@ async function resolveDoctorId(db: any, tenantId: string, providedDoctorId?: str
       partnerId: hierarchy.partnerId,
       organizationId: hierarchy.organizationId,
       branchId,
-      doctorCode: `DOC-AUTO-${Math.floor(1000 + Math.random() * 9000)}`,
+      doctorCode: `DOC-AUTO-${crypto.randomInt(1000, 10000)}`,
       status: 'ACTIVE'
     });
     return autoDocId;
@@ -388,7 +388,7 @@ async function resolveEncounterId(
     departmentId: d.id,
     patientId,
     doctorId,
-    encounterNumber: `ENC-LAB-${Math.floor(100000 + Math.random() * 900000)}`,
+    encounterNumber: `ENC-LAB-${crypto.randomInt(100000, 1000000)}`,
     encounterType: 'OPD',
     status: 'IN_CONSULTATION',
     chiefComplaint: 'Diagnostic laboratory investigation'
@@ -746,7 +746,16 @@ export class LabDiagnosticsRepository {
           arr.push(s);
           specimensMap[s.orderId] = arr;
         });
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Batch load patient demographics
       let patientsMap: Record<string, any> = {};
@@ -765,7 +774,16 @@ export class LabDiagnosticsRepository {
         (patRows || []).forEach((p: any) => {
           patientsMap[p.id] = p;
         });
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Batch load reports
       let reportsMap: Record<string, any> = {};
@@ -777,7 +795,16 @@ export class LabDiagnosticsRepository {
         (repRows || []).forEach((r: any) => {
           if (r.orderId) reportsMap[r.orderId] = r;
         });
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Batch load results from authoritative investigationResults table
       let resultsMap: Record<string, any[]> = {};
@@ -792,7 +819,16 @@ export class LabDiagnosticsRepository {
           arr.push(r);
           resultsMap[r.orderId] = arr;
         });
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       let list = (rows || []).map((row: any) => {
         const meta = (typeof row.metadata === 'object' && row.metadata !== null) ? row.metadata : {};
@@ -819,7 +855,7 @@ export class LabDiagnosticsRepository {
           patientMrn: pat ? pat.mrn : (meta.patientMrn || 'MRN-UNKNOWN'),
           patientGender: pat ? pat.gender : (meta.patientGender || 'MALE'),
           patientDob: pat?.dateOfBirth ? new Date(pat.dateOfBirth).toISOString() : (meta.patientDob || undefined),
-          orderingDoctorName: meta.orderingDoctorName || 'Dr. Rajesh Sharma, MD',
+          orderingDoctorName: meta.orderingDoctorName || 'Unassigned Physician',
           encounterNumber: meta.encounterNumber || 'ENC-LAB-01',
           orderedAt: row.orderedAt || row.createdAt,
           specimen: primarySpec,
@@ -864,7 +900,16 @@ export class LabDiagnosticsRepository {
           .select()
           .from(investigationSpecimens)
           .where(and(eq(investigationSpecimens.tenantId, tenantId), eq(investigationSpecimens.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Try fetching patient demographics
       let pat: any = null;
@@ -882,7 +927,16 @@ export class LabDiagnosticsRepository {
           .where(and(eq(patients.tenantId, tenantId), eq(patients.id, (found as any).patientId)))
           .limit(1);
         pat = p;
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Try fetching report if present
       let rep: any = null;
@@ -893,7 +947,16 @@ export class LabDiagnosticsRepository {
           .where(and(eq(investigationReports.tenantId, tenantId), eq(investigationReports.orderId, orderId)))
           .limit(1);
         rep = r;
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       // Try fetching results from investigationResults table
       let resultRows: any[] = [];
@@ -903,7 +966,16 @@ export class LabDiagnosticsRepository {
           .from(investigationResults)
           .where(and(eq(investigationResults.tenantId, tenantId), eq(investigationResults.orderId, orderId)))
           .orderBy(asc(investigationResults.createdAt));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const meta = (typeof (found as any).metadata === 'object' && (found as any).metadata !== null) ? (found as any).metadata : {};
       const testName = meta.testName || (found as any).clinicalIndication || 'Investigation';
@@ -928,7 +1000,7 @@ export class LabDiagnosticsRepository {
         patientMrn: pat ? pat.mrn : (meta.patientMrn || 'MRN-UNKNOWN'),
         patientGender: pat ? pat.gender : (meta.patientGender || 'MALE'),
         patientDob: pat?.dateOfBirth ? new Date(pat.dateOfBirth).toISOString() : (meta.patientDob || undefined),
-        orderingDoctorName: meta.orderingDoctorName || 'Dr. Rajesh Sharma, MD',
+        orderingDoctorName: meta.orderingDoctorName || 'Unassigned Physician',
         encounterNumber: meta.encounterNumber || 'ENC-LAB-01',
         orderedAt: (found as any).orderedAt || (found as any).createdAt,
         specimen: primarySpec,
@@ -961,7 +1033,7 @@ export class LabDiagnosticsRepository {
   ): Promise<StoredLabOrder> {
     const db = requireDb(dbClient);
     const id = input.id || crypto.randomUUID();
-    const orderNumber = `ORD-INV-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+    const orderNumber = `ORD-INV-2026-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     const testName = input.testName || (Array.isArray(input.tests) ? input.tests.join(', ') : 'Complete Blood Count (CBC)');
@@ -1014,7 +1086,16 @@ export class LabDiagnosticsRepository {
         patientMrn = pat.mrn || patientMrn;
         patientGender = pat.gender || patientGender;
       }
-    } catch {}
+    } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
     const resolvedDept =
       (input as any).departmentId ||
@@ -1047,7 +1128,7 @@ export class LabDiagnosticsRepository {
       clinicalIndication: input.clinicalIndication || input.clinicalNotes || 'Routine diagnostic workup',
       instructions: input.instructions,
       orderingDoctorId: validDoctorId,
-      orderingDoctorName: input.orderingDoctorName || 'Dr. Rajesh Sharma, MD',
+      orderingDoctorName: input.orderingDoctorName || 'Unassigned Physician',
       orderedAt: now,
       updatedAt: now,
       specimens: [],
@@ -1148,7 +1229,7 @@ export class LabDiagnosticsRepository {
       }
     }
 
-    const accessionNumber = `ACC-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
+    const accessionNumber = `ACC-${new Date().getFullYear()}-${crypto.randomInt(10000, 100000)}`;
     const now = new Date();
     const specimenData = {
       id: crypto.randomUUID(),
@@ -1395,7 +1476,16 @@ export class LabDiagnosticsRepository {
             metadata: { hasCritical, hasAbnormal, count: itemsToInsert.length },
             occurredAt: now
           } as any);
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
         return await this.getOrderById(input.tenantId, input.orderId, tx);
       });
@@ -1458,7 +1548,16 @@ export class LabDiagnosticsRepository {
               updatedAt: now
             } as any)
             .where(and(eq(investigationResults.tenantId, tenantId), eq(investigationResults.orderId, orderId)));
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
         // 2. Create official diagnostic report in investigationReports table
         const reportNumber = `REP-${order.orderNumber}`;
@@ -1581,7 +1680,16 @@ export class LabDiagnosticsRepository {
             updatedAt: now
           } as any)
           .where(and(eq(investigationReports.tenantId, tenantId), eq(investigationReports.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       await db
         .update(investigationOrders)
@@ -1793,7 +1901,16 @@ export class LabDiagnosticsRepository {
           arr.push(it);
           itemsMap[it.panelId] = arr;
         });
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return (panels || []).map((p: any) => ({
         ...p,
@@ -1913,7 +2030,16 @@ export class LabDiagnosticsRepository {
               displayOrder: i + 1,
               createdAt: now
             } as any);
-          } catch {}
+          } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
         }
       }
 
@@ -1954,7 +2080,16 @@ export class LabDiagnosticsRepository {
             updatedAt: now
           } as any)
           .where(and(eq(investigationSpecimens.tenantId, tenantId), eq(investigationSpecimens.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const orderMeta = (typeof (order as any).metadata === 'object' && (order as any).metadata !== null) ? (order as any).metadata : {};
       await tx
@@ -1993,7 +2128,16 @@ export class LabDiagnosticsRepository {
           metadata: { workstationId: input.workstationId },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2028,7 +2172,16 @@ export class LabDiagnosticsRepository {
             updatedAt: now
           } as any)
           .where(and(eq(investigationSpecimens.tenantId, tenantId), eq(investigationSpecimens.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const orderMeta = (typeof (order as any).metadata === 'object' && (order as any).metadata !== null) ? (order as any).metadata : {};
       await tx
@@ -2068,7 +2221,16 @@ export class LabDiagnosticsRepository {
           metadata: { analyzerId: input.analyzerId, workstationId: input.workstationId },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2097,7 +2259,16 @@ export class LabDiagnosticsRepository {
             updatedAt: now
           } as any)
           .where(and(eq(investigationSpecimens.tenantId, tenantId), eq(investigationSpecimens.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const orderMeta = (typeof (order as any).metadata === 'object' && (order as any).metadata !== null) ? (order as any).metadata : {};
       await tx
@@ -2138,7 +2309,16 @@ export class LabDiagnosticsRepository {
           metadata: { remarks: input.remarks },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2181,7 +2361,16 @@ export class LabDiagnosticsRepository {
           createdAt: now,
           updatedAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const orderMeta = (typeof (order as any).metadata === 'object' && (order as any).metadata !== null) ? (order as any).metadata : {};
       await tx
@@ -2221,7 +2410,16 @@ export class LabDiagnosticsRepository {
           metadata: { previousSpecimenId: input.previousSpecimenId, newBarcode, newSpecimenId },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2267,7 +2465,16 @@ export class LabDiagnosticsRepository {
               updatedAt: now
             } as any)
             .where(and(eq(investigationResults.tenantId, tenantId), eq(investigationResults.orderId, orderId)));
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
         await tx
           .update(investigationOrders)
@@ -2308,7 +2515,16 @@ export class LabDiagnosticsRepository {
           metadata: { isAccepted: input.isAccepted },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2343,7 +2559,16 @@ export class LabDiagnosticsRepository {
             updatedAt: now
           } as any)
           .where(and(eq(investigationResults.tenantId, tenantId), eq(investigationResults.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const reportNumber = `REP-${order.orderNumber}`;
       const reportId = crypto.randomUUID();
@@ -2379,7 +2604,16 @@ export class LabDiagnosticsRepository {
             .update(investigationReports)
             .set(reportPayload as any)
             .where(and(eq(investigationReports.tenantId, tenantId), eq(investigationReports.orderId, orderId)));
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
       }
 
       await tx
@@ -2427,7 +2661,16 @@ export class LabDiagnosticsRepository {
           metadata: { digitalSignature: input.digitalSignature, reportNumber },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const updated = await this.getOrderById(tenantId, orderId, tx);
       if (updated) {
@@ -2474,7 +2717,16 @@ export class LabDiagnosticsRepository {
             })}::jsonb)`
           } as any)
           .where(and(eq(investigationReports.tenantId, tenantId), eq(investigationReports.orderId, orderId)));
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       const orderMeta = (typeof (order as any).metadata === 'object' && (order as any).metadata !== null) ? (order as any).metadata : {};
       await tx
@@ -2517,7 +2769,16 @@ export class LabDiagnosticsRepository {
           metadata: { channel: input.deliveryChannel, recipient: input.recipient },
           occurredAt: now
         } as any);
-      } catch {}
+      } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
       return await this.getOrderById(tenantId, orderId, tx);
     });
@@ -2622,7 +2883,16 @@ export class LabDiagnosticsRepository {
               acknowledgementTimestamp: now
             } as any)
             .where(and(eq(criticalPanicValueAlerts.tenantId, tenantId), eq(criticalPanicValueAlerts.patientMrn, order.patientMrn || '')));
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
         await tx
           .update(investigationOrders)
@@ -2654,7 +2924,16 @@ export class LabDiagnosticsRepository {
             metadata: intimationRecord,
             occurredAt: now
           } as any);
-        } catch {}
+        } catch (err) {
+        logger.warn('Lab diagnostics optional sub-query/trace error', { error: String(err) });
+        if (process.env['NODE_ENV'] === 'production') {
+          throw new AppError({
+            message: 'Lab diagnostics database operation failed.',
+            code: ErrorCode.DATABASE_ERROR,
+            statusCode: 500
+          });
+        }
+      }
 
         return await this.getOrderById(tenantId, orderId, tx);
       });

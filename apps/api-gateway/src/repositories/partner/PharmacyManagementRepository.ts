@@ -293,7 +293,7 @@ async function resolveDepartmentId(db: any, tenantId: string, providedDeptId?: s
       } as any)
       .returning();
     if (createdDept?.id) return createdDept.id;
-  } catch {}
+  } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
 
   throw new AppError({
     code: ErrorCode.NOT_FOUND,
@@ -753,7 +753,7 @@ export class PharmacyManagementRepository {
               patientName = `${pt.firstName || ''} ${pt.lastName || ''}`.trim() || (pt as any).fullName || 'Patient';
               patientMrn = pt.mrn || '';
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
         }
 
         if (p.prescribingDoctorId) {
@@ -765,7 +765,7 @@ export class PharmacyManagementRepository {
             if (doc) {
               doctorName = (doc as any).fullName || (doc as any).displayName || (doc as any).name || doctorName;
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
         }
 
         const isCompleted = p.status === 'COMPLETED' || p.status === 'DISPENSED';
@@ -827,7 +827,7 @@ export class PharmacyManagementRepository {
               if (pt) {
                 patientName = `${pt.firstName || ''} ${pt.lastName || ''}`.trim() || 'Walk-in Patient';
               }
-            } catch {}
+            } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
           }
 
           list.push({
@@ -898,7 +898,7 @@ export class PharmacyManagementRepository {
             patientName = `${pt.firstName || ''} ${pt.lastName || ''}`.trim() || (pt as any).fullName || 'Patient';
             patientMrn = pt.mrn || '';
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
       }
 
       if (p.prescribingDoctorId) {
@@ -910,7 +910,7 @@ export class PharmacyManagementRepository {
           if (doc) {
             doctorName = (doc as any).fullName || (doc as any).displayName || (doc as any).name || doctorName;
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
       }
 
       const isCompleted = p.status === 'COMPLETED' || p.status === 'DISPENSED';
@@ -1274,8 +1274,8 @@ export class PharmacyManagementRepository {
     const db = requireDb(dbClient);
     const now = new Date();
     const dispensingId = crypto.randomUUID();
-    const dispensingNumber = `DISP-${Math.floor(100000 + Math.random() * 900000)}`;
-    const invoiceNumber = `INV-PHARM-${Math.floor(100000 + Math.random() * 900000)}`;
+    const dispensingNumber = `DISP-${crypto.randomInt(100000, 1000000)}`;
+    const invoiceNumber = `INV-PHARM-${crypto.randomInt(100000, 1000000)}`;
     const isUuid = (val?: string): boolean => !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
 
     const dispensedItems: StoredDispensing['items'] = [];
@@ -1433,7 +1433,7 @@ export class PharmacyManagementRepository {
             resolvedPatientId = existingPt.id;
           } else {
             resolvedPatientId = crypto.randomUUID();
-            const ptCode = `WALKIN-${Math.floor(100000 + Math.random() * 900000)}`;
+            const ptCode = `WALKIN-${crypto.randomInt(100000, 1000000)}`;
             try {
               await tx.insert(patients).values({
                 id: resolvedPatientId,
@@ -1485,7 +1485,7 @@ export class PharmacyManagementRepository {
               branchId,
               departmentId: deptId,
               patientId: resolvedPatientId,
-              encounterNumber: `ENC-PHARM-${Math.floor(100000 + Math.random() * 900000)}`,
+              encounterNumber: `ENC-PHARM-${crypto.randomInt(100000, 1000000)}`,
               encounterType: 'OPD',
               status: 'COMPLETED',
               chiefComplaint: 'Walk-in Pharmacy Dispensing',
@@ -1534,7 +1534,7 @@ export class PharmacyManagementRepository {
           if (!resolvedPrescriptionId) {
             resolvedPrescriptionId = crypto.randomUUID();
           }
-          const rxNumber = `RX-POS-${Math.floor(100000 + Math.random() * 900000)}`;
+          const rxNumber = `RX-POS-${crypto.randomInt(100000, 1000000)}`;
           const resolvedDoctorId = await resolveDoctorId(tx, input.tenantId, (input as any).doctorId);
 
           await tx.insert(pharmacyPrescriptions).values({
@@ -1643,7 +1643,7 @@ export class PharmacyManagementRepository {
 
         // Generate authoritative receipt and payment record
         const paymentId = crypto.randomUUID();
-        const receiptNumber = `REC-PHARM-${Math.floor(100000 + Math.random() * 900000)}`;
+        const receiptNumber = `REC-PHARM-${crypto.randomInt(100000, 1000000)}`;
         await tx.insert(billingPayments).values({
           id: paymentId,
           tenantId: dispensingRecord.tenantId,
@@ -1652,7 +1652,7 @@ export class PharmacyManagementRepository {
           branchId: dispensingRecord.branchId,
           invoiceId: pharmacyInvoiceId,
           patientId: dispensingRecord.patientId,
-          paymentNumber: `PMT-${Math.floor(100000 + Math.random() * 900000)}`,
+          paymentNumber: `PMT-${crypto.randomInt(100000, 1000000)}`,
           amount: totalBillAmount.toFixed(2),
           paymentMethod: 'CASH',
           currency: 'INR',
@@ -1698,7 +1698,7 @@ export class PharmacyManagementRepository {
     const db = requireDb(dbClient);
     const now = new Date();
     const returnId = crypto.randomUUID();
-    const returnNumber = `RTN-${Math.floor(100000 + Math.random() * 900000)}`;
+    const returnNumber = `RTN-${crypto.randomInt(100000, 1000000)}`;
 
     const runInTx = typeof (db as any).transaction === 'function' ? (fn: (tx: any) => Promise<any>) => (db as any).transaction(fn) : (fn: (tx: any) => Promise<any>) => fn(db);
 
@@ -1910,7 +1910,7 @@ export class PharmacyManagementRepository {
     const db = requireDb(dbClient);
     const now = new Date();
     const adjustmentId = crypto.randomUUID();
-    const adjustmentNumber = `ADJ-${Math.floor(100000 + Math.random() * 900000)}`;
+    const adjustmentNumber = `ADJ-${crypto.randomInt(100000, 1000000)}`;
 
     const runInTx = typeof (db as any).transaction === 'function' ? (fn: (tx: any) => Promise<any>) => (db as any).transaction(fn) : (fn: (tx: any) => Promise<any>) => fn(db);
 
@@ -2368,7 +2368,7 @@ export class PharmacyManagementRepository {
               )
               .limit(1);
             existingInDb = !!(existing && existing.length > 0);
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
         }
 
         if (isDuplicateInMemory || existingInDb) {
@@ -2459,7 +2459,7 @@ export class PharmacyManagementRepository {
         try {
           const [foundPt] = await db.select({ id: patients.id }).from(patients).where(eq(patients.tenantId, tenantId)).limit(1);
           if (foundPt?.id) patientId = foundPt.id;
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
         if (!patientId) {
           const newPtId = crypto.randomUUID();
           await db.insert(patients).values({
@@ -3027,7 +3027,7 @@ export class PharmacyManagementRepository {
               )
             );
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in pharmacymanagementrepository', { error: String(_err) }); }
     }
 
     // 5. Delete test-created medication catalog items ONLY (never delete real medicines!)

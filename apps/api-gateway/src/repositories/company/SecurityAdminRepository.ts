@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('securityadminrepository');
 import crypto from 'node:crypto';
 import { desc, eq } from '@docsearch/database';
 import {
@@ -37,7 +39,7 @@ export class SecurityAdminRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(securityRoles).orderBy(desc(securityRoles.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -46,7 +48,7 @@ export class SecurityAdminRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(securityPermissions).orderBy(desc(securityPermissions.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -55,7 +57,7 @@ export class SecurityAdminRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(securityPolicies).orderBy(desc(securityPolicies.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -84,7 +86,7 @@ export class SecurityAdminRepository {
             metadata: (r.metadata as Record<string, unknown>) || {}
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -166,7 +168,7 @@ export class SecurityAdminRepository {
             metadata: (r.metadata as Record<string, unknown>) || {}
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -293,7 +295,7 @@ export class SecurityAdminRepository {
             updatedAt: r.updatedAt instanceof Date ? r.updatedAt.toISOString() : String(r.updatedAt)
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -428,7 +430,7 @@ export class SecurityAdminRepository {
             createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt)
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -459,7 +461,7 @@ export class SecurityAdminRepository {
           notes: data.notes,
           createdAt: now
         });
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in securityadminrepository', { error: String(_err) }); }
     }
 
     return {

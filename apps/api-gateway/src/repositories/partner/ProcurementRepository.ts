@@ -432,7 +432,7 @@ export class ProcurementRepository {
           .from(procurementVendors)
           .where(and(eq(procurementVendors.tenantId, tenantId), eq(procurementVendors.id, id)));
         if (row) return row;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in procurementrepository', { error: String(_err) }); }
     }
     return this.vendorsStore.find(v => v.id === id && v.tenantId === tenantId) || null;
   }
@@ -469,7 +469,7 @@ export class ProcurementRepository {
     }
 
     const record: ProcurementVendorRecord = {
-      id: data.id || 'vnd_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'vnd_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'ACTIVE',
       createdAt: new Date(),
@@ -502,7 +502,7 @@ export class ProcurementRepository {
           .where(eq(procurementVendors.id, id))
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in procurementrepository', { error: String(_err) }); }
     }
 
     const idx = this.vendorsStore.findIndex(v => v.id === id);
@@ -561,7 +561,7 @@ export class ProcurementRepository {
     }
 
     const record: ProcurementItemRecord = {
-      id: data.id || 'itm_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'itm_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date(),
       updatedAt: new Date()
@@ -617,7 +617,7 @@ export class ProcurementRepository {
     }
 
     const record: PurchaseRequisitionRecord = {
-      id: data.id || 'pr_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'pr_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'PENDING_APPROVAL',
       createdAt: new Date(),
@@ -637,7 +637,7 @@ export class ProcurementRepository {
           .where(eq(purchaseRequisitions.id, id))
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in procurementrepository', { error: String(_err) }); }
     }
 
     const idx = this.requisitionsStore.findIndex(r => r.id === id);
@@ -796,7 +796,7 @@ export class ProcurementRepository {
           .from(purchaseOrders)
           .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.id, id)));
         if (row) return row;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in procurementrepository', { error: String(_err) }); }
     }
     return this.poStore.find(p => p.id === id && p.tenantId === tenantId) || null;
   }
@@ -829,7 +829,7 @@ export class ProcurementRepository {
     }
 
     const record: PurchaseOrderRecord = {
-      id: data.id || 'po_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'po_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'DRAFT',
       createdAt: new Date(),
@@ -854,7 +854,7 @@ export class ProcurementRepository {
           .where(eq(purchaseOrders.id, id))
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in procurementrepository', { error: String(_err) }); }
     }
 
     const idx = this.poStore.findIndex(p => p.id === id);
@@ -916,7 +916,7 @@ export class ProcurementRepository {
     }
 
     const record: GoodsReceiptRecord = {
-      id: data.id || 'grn_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'grn_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'RECEIVED_PENDING_INSPECTION',
       createdAt: new Date()
@@ -972,7 +972,7 @@ export class ProcurementRepository {
     }
 
     const record: ProcurementInspectionRecord = {
-      id: data.id || 'insp_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'insp_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date()
     };
@@ -1000,7 +1000,7 @@ export class ProcurementRepository {
 
   async createInvoice(data: PurchaseInvoiceRecord) {
     const record: PurchaseInvoiceRecord = {
-      id: data.id || 'inv_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'inv_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'ENTERED_PENDING_MATCH',
       createdAt: new Date()
@@ -1029,7 +1029,7 @@ export class ProcurementRepository {
 
   async createInvoiceMatch(data: InvoiceMatchRecord) {
     const record: InvoiceMatchRecord = {
-      id: data.id || 'mat_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'mat_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date()
     };
@@ -1057,7 +1057,7 @@ export class ProcurementRepository {
 
   async createVendorReturn(data: VendorReturnRecord) {
     const record: VendorReturnRecord = {
-      id: data.id || 'ret_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'ret_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'RETURN_REQUESTED',
       createdAt: new Date()
@@ -1127,7 +1127,7 @@ export class ProcurementRepository {
       try {
         const { partnerId, organizationId } = await resolvePartnerAndOrg(db, data.tenantId, data.partnerId, data.organizationId);
         await db.insert(procurementAuditTraces).values({
-          traceId: `TRACE-PROC-${Date.now()}-${Math.floor(Math.random() * 899 + 100)}`,
+          traceId: `TRACE-PROC-${Date.now()}-${crypto.randomInt(100, 999)}`,
           tenantId: data.tenantId,
           partnerId,
           organizationId,
@@ -1144,7 +1144,7 @@ export class ProcurementRepository {
     }
 
     const record: ProcurementAuditRecord = {
-      id: data.id || 'aud_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'aud_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       integrityHash,
       timestamp: new Date()

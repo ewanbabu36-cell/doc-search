@@ -30,6 +30,11 @@ export const PitrRansomwareSnapshotView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Honest UI-only status notice */}
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', marginBottom: '12px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Displays static sample fixtures. Not connected to live PostgreSQL or external telemetry/gateways.
+      </div>
+
       {/* Simulation Notice Banner */}
       <Alert type="warning" title="Administrative Simulation Console — Not Live Cloud Telemetry">
         This view displays simulated target architecture fixtures for AWS S3 WORM Compliance Lock. No live cloud credentials are currently configured. Real production certification requires live AWS IAM integration.

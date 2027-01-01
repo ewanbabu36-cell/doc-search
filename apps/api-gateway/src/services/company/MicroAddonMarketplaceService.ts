@@ -38,8 +38,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 1999,
     marketCompetitorPriceMonthlyInr: 2500,
     icon: '🎙️',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 142
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   },
   {
     id: 'ADDON-WHATSAPP-BOT',
@@ -51,8 +51,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 999,
     marketCompetitorPriceMonthlyInr: 1500,
     icon: '💬',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 310
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   },
   {
     id: 'ADDON-SMART-KIOSK',
@@ -64,8 +64,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 999,
     marketCompetitorPriceMonthlyInr: 1200,
     icon: '📺',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 88
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   },
   {
     id: 'ADDON-OT-SURGERY',
@@ -77,8 +77,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 4999,
     marketCompetitorPriceMonthlyInr: 5000,
     icon: '🏥',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 34
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   },
   {
     id: 'ADDON-BLOOD-BANK',
@@ -90,8 +90,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 4999,
     marketCompetitorPriceMonthlyInr: 5000,
     icon: '🩸',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 22
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   },
   {
     id: 'ADDON-TELE-CONSULT',
@@ -103,8 +103,8 @@ const DEFAULT_CATALOG: MicroAddonCatalogItem[] = [
     yearlyPriceInr: 1499,
     marketCompetitorPriceMonthlyInr: 1800,
     icon: '📹',
-    includedInFreeLaunch: false,
-    activeSubscriberCount: 95
+    includedInFreeLaunch: true,
+    activeSubscriberCount: 0
   }
 ];
 

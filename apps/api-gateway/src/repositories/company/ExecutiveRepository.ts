@@ -21,9 +21,9 @@ export interface CompanyExecutiveSummary {
     totalTenants: number;
     activeTenants: number;
     totalBranches: number;
-    targetPlatformUptimePercent: number;
+    targetPlatformUptimePercent: number | null;
     activeSubscribers: number;
-    monthlyRecurringRevenueEst: number;
+    monthlyRecurringRevenueEst: number | null;
     complianceStatus: string;
   };
   kpis: Array<{
@@ -40,7 +40,7 @@ export interface CompanyExecutiveSummary {
     id: string;
     tenantCategory: string;
     partnerCount: number;
-    utilizationRate: number;
+    utilizationRate: number | null;
     growthStatus: 'accelerating' | 'steady' | 'attention';
   }>;
   alerts: Array<{
@@ -128,6 +128,7 @@ export class ExecutiveRepository {
     }
 
     const now = new Date().toISOString();
+    const isFreeMode = process.env['FREE_PLATFORM_MODE'] !== 'false';
 
     return {
       dataSource: 'live',
@@ -142,10 +143,10 @@ export class ExecutiveRepository {
         totalTenants: totalPartners,
         activeTenants: activePartners,
         totalBranches,
-        targetPlatformUptimePercent: 99.99,
+        targetPlatformUptimePercent: null,
         activeSubscribers: totalSubs,
-        monthlyRecurringRevenueEst: totalSubs * 15000,
-        complianceStatus: 'Active HIPAA & SOC2 Compliant'
+        monthlyRecurringRevenueEst: isFreeMode ? 0 : null,
+        complianceStatus: 'PRE_PILOT_EXTERNAL_AUDIT_PENDING'
       },
       kpis: [
         {
@@ -153,8 +154,8 @@ export class ExecutiveRepository {
           label: 'Active Healthcare Tenants',
           value: String(activePartners),
           subtext: 'Live PostgreSQL Database Scope',
-          trend: 'up',
-          trendPercent: 12,
+          trend: 'neutral',
+          trendPercent: 0,
           category: 'growth',
           isSampleData: false
         },
@@ -163,16 +164,16 @@ export class ExecutiveRepository {
           label: 'Facility Branches Scoped',
           value: String(totalBranches),
           subtext: 'Real-time Branch Topology',
-          trend: 'up',
-          trendPercent: 8,
+          trend: 'neutral',
+          trendPercent: 0,
           category: 'growth',
           isSampleData: false
         },
         {
           id: 'kpi-3',
-          label: 'Platform Availability',
-          value: '99.99% Live',
-          subtext: 'Gateway & Database Probes Healthy',
+          label: 'Platform Operating Mode',
+          value: isFreeMode ? 'Free Mode (₹0)' : 'Standard',
+          subtext: 'External SLA probe not connected',
           trend: 'neutral',
           trendPercent: 0,
           category: 'infrastructure',
@@ -192,16 +193,9 @@ export class ExecutiveRepository {
       businessPerformance: activePartners > 0 ? [
         {
           id: 'perf-1',
-          tenantCategory: 'Multi-Specialty Hospital Networks',
+          tenantCategory: 'Registered Healthcare Tenants',
           partnerCount: activePartners,
-          utilizationRate: 94,
-          growthStatus: 'accelerating'
-        },
-        {
-          id: 'perf-2',
-          tenantCategory: 'Diagnostic & Pathology Labs',
-          partnerCount: totalPartners > 1 ? 1 : 0,
-          utilizationRate: 88,
+          utilizationRate: null,
           growthStatus: 'steady'
         }
       ] : [],

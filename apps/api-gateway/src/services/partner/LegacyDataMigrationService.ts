@@ -412,7 +412,7 @@ export class LegacyDataMigrationService {
         this.migrationHistory.set(tenantId, list);
         return list;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in legacydatamigrationservice', { error: String(_err) }); }
     return this.migrationHistory.get(tenantId) || [];
   }
 

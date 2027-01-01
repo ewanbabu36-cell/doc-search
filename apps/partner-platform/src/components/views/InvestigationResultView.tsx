@@ -224,10 +224,10 @@ export const InvestigationResultView: React.FC<InvestigationResultViewProps> = (
                     <span style={{ fontSize: '1.4rem' }}>✍️</span>
                     <div>
                       <div style={{ fontWeight: 800, color: '#34D399' }}>
-                        ✓ Digitally Signed & Locked under NABL ISO 15189:2022
+                        ✓ Verified by Pathologist (ISO 15189 Workflow)
                       </div>
                       <div style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
-                        Verifying Pathologist: <strong style={{ color: '#F8FAFC' }}>{ord.results[0]?.verifiedBy || 'Authorized Pathologist'}</strong> · Reg No: <strong style={{ color: '#38BDF8' }}>NMC-MCI-2018-847291</strong> · Hash: <span style={{ fontFamily: 'monospace', color: '#CBD5E1' }}>SHA256:8f4a1c...b29e</span>
+                        Verifying Pathologist: <strong style={{ color: '#F8FAFC' }}>{ord.results[0]?.verifiedBy || 'Authorized Pathologist'}</strong> · Reg No: <strong style={{ color: '#38BDF8' }}>{(ord as any).verifiedByRegNo || 'See Lab Profile'}</strong>
                       </div>
                     </div>
                   </div>

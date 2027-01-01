@@ -3,6 +3,7 @@ import { z } from 'zod';
 import crypto from 'node:crypto';
 import {
   getDatabase,
+  withSecurityContext,
   tenants,
   operationalPartners,
   operationalFacilities,
@@ -508,5 +509,90 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
         bookedAt: new Date().toISOString()
       }
     });
+  });
+
+  /**
+   * 4. GET /api/v1/public/marketplace/doctors
+   * Public read-only listing of real published doctors from PostgreSQL (zero mock rows).
+   */
+  app.get('/api/v1/public/marketplace/doctors', async (request: FastifyRequest, reply: FastifyReply) => {
+    const db = getDatabase();
+    const query = (request.query as Record<string, string | undefined>) || {};
+    const search = (query['q'] || '').trim().toLowerCase();
+
+    try {
+      const rows = await withSecurityContext(
+        db,
+        {
+          tenantId: '00000000-0000-4000-8000-000000000000',
+          userId: 'public-marketplace-directory',
+          isSuperAdmin: true
+        },
+        async (tx) => {
+          const result = await tx.execute(sql`
+            SELECT
+              dp.id,
+              os."fullName" AS display_name,
+              dp.primary_specialty AS specialization,
+              dp.qualification,
+              dp.experience_years,
+              dp.telehealth_eligible,
+              dp.metadata AS doctor_metadata,
+              t.name AS hospital_name,
+              t.slug AS portal_slug
+            FROM clinical.doctor_profiles dp
+            INNER JOIN clinical.operational_staff os ON os.id = dp.staff_id AND os.tenant_id = dp.tenant_id
+            INNER JOIN core.tenants t ON t.id = dp.tenant_id
+            WHERE dp.status = 'ACTIVE'
+            ORDER BY os."fullName" ASC
+            LIMIT 50
+          `);
+          return (result.rows || []) as Array<Record<string, unknown>>;
+        }
+      );
+
+      const doctors = rows
+        .map((r) => {
+          const meta = (r['doctor_metadata'] && typeof r['doctor_metadata'] === 'object')
+            ? (r['doctor_metadata'] as Record<string, unknown>)
+            : {};
+          const rawFee = meta['consultationFee'] ?? meta['consultation_fee'];
+          const feeNum = rawFee !== null && rawFee !== undefined && Number.isFinite(Number(rawFee)) ? Number(rawFee) : null;
+          return {
+            id: String(r['id'] || ''),
+            name: String(r['display_name'] || '').trim(),
+            degree: String(r['qualification'] || '').trim() || 'Qualification on file',
+            specialty: String(r['specialization'] || '').trim() || 'General Medicine',
+            experienceYears: typeof r['experience_years'] === 'number' ? r['experience_years'] : null,
+            hospitalName: String(r['hospital_name'] || '').trim() || 'Partner Facility',
+            portalSlug: r['portal_slug'] ? String(r['portal_slug']) : null,
+            consultationFee: feeNum,
+            isOnlineForVideo: String(r['telehealth_eligible'] || '').toUpperCase() === 'TRUE'
+          };
+        })
+        .filter((d) => {
+          if (!d.name) return false;
+          if (!search) return true;
+          return (
+            d.name.toLowerCase().includes(search) ||
+            d.specialty.toLowerCase().includes(search) ||
+            d.hospitalName.toLowerCase().includes(search)
+          );
+        });
+
+      return reply.status(200).send({
+        success: true,
+        data: doctors,
+        source: 'POSTGRESQL_LIVE'
+      });
+    } catch (err) {
+      logger.warn('Public marketplace doctors query unavailable', { error: String(err) });
+      return reply.status(503).send({
+        success: false,
+        error: 'MARKETPLACE_UNAVAILABLE',
+        message: 'Public doctor directory is temporarily unavailable.',
+        data: []
+      });
+    }
   });
 }

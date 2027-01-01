@@ -16,8 +16,7 @@ import { sessionRevocationService } from '../services/core/SessionRevocationServ
 import { mfaService } from '../services/security/MfaService.js';
 import { realAuthService } from '../services/core/RealAuthService.js';
 import { auditRepository } from '../repositories/core/AuditRepository.js';
-import {
-  AppError,
+import { AppError,
   ErrorCode,
   normalizeFacilityProfile,
   isHospitalFreeTier,
@@ -25,8 +24,7 @@ import {
   HOSPITAL_PRO_TIER_NAME,
   FREE_HOSPITAL_FEATURES,
   PRO_HOSPITAL_FEATURES,
-  resolveIndustryPreset
-} from '@docsearch/shared-core';
+  resolveIndustryPreset, createLogger } from '@docsearch/shared-core';
 import { activationMailerService } from '../services/mail/ActivationMailerService.js';
 import type { RoleType } from '@docsearch/api-contracts';
 import { env } from '../config/env.js';
@@ -37,6 +35,7 @@ import { partnerOnboardingRepository } from '../repositories/company/PartnerOnbo
 import { registrationFormPolicyService, resolveCanonicalRequestedPlan } from '../services/core/RegistrationFormPolicyService.js';
 import { launchOfferCampaignService } from '../services/core/LaunchOfferCampaignService.js';
 import { getDatabase, withSecurityContext, partnerProfiles, partnerOnboardingStagedRegistrations, operationalStaff, platformSettings, eq, or } from '@docsearch/database';
+const logger = createLogger('auth-routes');
 
 export async function getApprovedPartnersFromDisk(): Promise<any[]> {
   try {
@@ -1875,7 +1874,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
           roles: assignedRoles,
           status: 'PENDING_APPROVAL'
         });
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in auth-routes', { error: String(_err) }); }
     }
 
     const { password: _strippedPassword, ...safeRegistrationPayload } = p;
@@ -2808,7 +2807,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.status(400).send({ success: false, message: 'Hospital Name and Phone are required.' });
     }
 
-    const demoToken = 'VIP-HOSP-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+    const demoToken = 'VIP-HOSP-' + crypto.randomBytes(3).toString('hex').slice(0, 4).toUpperCase();
     const demoLead = {
       id: 'demo-' + Date.now(),
       demoToken,
@@ -2870,7 +2869,7 @@ export const authRoutes: FastifyPluginAsync = async (fastify) => {
             if (row && Array.isArray(row.value)) {
               GLOBAL_DEMO_REQUESTS.push(...(row.value as any[]));
             }
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in auth-routes', { error: String(_err) }); }
         }
       }
       return reply.status(200).send({ success: true, data: GLOBAL_DEMO_REQUESTS });

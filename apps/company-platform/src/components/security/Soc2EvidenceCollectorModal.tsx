@@ -23,7 +23,7 @@ export const Soc2EvidenceCollectorModal: React.FC<Props> = ({
 
     setTimeout(() => {
       setIsCollecting(false);
-      const title = standard === 'SOC2_TYPE_II' ? 'AICPA SOC2 Type II Master Evidence Pack (2026)' : 'ISO 27001:2022 ISMS Evidence Pack';
+      const title = standard === 'SOC2_TYPE_II' ? 'SOC2 Readiness Self-Assessment Checklist Draft' : 'ISO 27001 Readiness Checklist Draft';
       onCollectSuccess(title);
       onClose();
     }, 500);
@@ -54,7 +54,7 @@ export const Soc2EvidenceCollectorModal: React.FC<Props> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #334155', paddingBottom: '12px' }}>
           <div>
             <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#10B981', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              📑 Automated SOC2 Type II & ISO 27001 Evidence Collector
+              📑 Compliance Readiness Checklist Exporter (Preview — Not Certified)
             </h3>
             <span style={{ fontSize: '0.75rem', color: '#94A3B8' }}>
               Compile cryptographically sealed security controls for legal and regulatory audits
@@ -77,7 +77,7 @@ export const Soc2EvidenceCollectorModal: React.FC<Props> = ({
               onChange={(e) => setStandard(e.target.value as any)}
               style={{ width: '100%', backgroundColor: '#1E293B', border: '1px solid #475569', borderRadius: '6px', padding: '8px 10px', color: '#FFF' }}
             >
-              <option value="SOC2_TYPE_II">AICPA SOC 2 Type II (Security, Availability, Confidentiality)</option>
+              <option value="SOC2_TYPE_II">SOC 2 Readiness Self-Assessment (Audit Pending)</option>
               <option value="ISO_27001">ISO/IEC 27001:2022 Information Security Management</option>
               <option value="HIPAA_SECURITY">HIPAA Security & Privacy Rule (HHS / OCR)</option>
               <option value="DPDP_INDIA">India Digital Personal Data Protection (DPDP Act 2023)</option>

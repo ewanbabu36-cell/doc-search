@@ -45,12 +45,13 @@ export const AbdmScanAndShareModal: React.FC<AbdmScanAndShareModalProps> = ({
     const unsub = hospitalEventBus.subscribe('ABDM_INBOUND_SCAN', (payload: any) => {
       if (payload?.data) {
         const scan = payload.data;
+        if (!scan.abhaNumber && !scan.abhaAddress) return;
         const newProfile: AbdmScanProfile = {
-          abhaNumber: scan.abhaNumber || '91-0000-0000-0000',
-          abhaAddress: scan.abhaAddress || 'patient@abdm',
+          abhaNumber: scan.abhaNumber || '',
+          abhaAddress: scan.abhaAddress || '',
           name: scan.name || `${scan.firstName || ''} ${scan.lastName || ''}`.trim() || 'Scanned Patient',
-          gender: scan.gender || 'MALE',
-          dob: scan.dob || '1990-01-01',
+          gender: scan.gender || 'OTHER',
+          dob: scan.dob || '',
           mobile: scan.mobile || '',
           address: scan.address || '',
           pinCode: scan.pinCode || '',
@@ -68,29 +69,8 @@ export const AbdmScanAndShareModal: React.FC<AbdmScanAndShareModalProps> = ({
   if (!isOpen) return null;
 
   const handleSimulateInboundScan = () => {
-    const demoNames = [
-      { name: 'Amitabh Sen', abha: 'amitabh.sen@sbx', num: '91-5502-1194-8201', gender: 'MALE', dob: '1976-02-19', mob: '+91 98111 22334', addr: 'Greater Kailash, New Delhi' },
-      { name: 'Ananya Deshmukh', abha: 'ananya.d@abdm', num: '91-8819-3301-7729', gender: 'FEMALE', dob: '1995-11-03', mob: '+91 97222 44556', addr: 'Bandra West, Mumbai' },
-      { name: 'Kavita Sundaram', abha: 'kavita.s@ehealth', num: '91-3310-7744-9918', gender: 'FEMALE', dob: '1988-08-25', mob: '+91 96333 66778', addr: 'T. Nagar, Chennai' }
-    ];
-    const picked = demoNames[Math.floor(Math.random() * demoNames.length)]!;
-    const newProfile: AbdmScanProfile = {
-      abhaNumber: picked.num,
-      abhaAddress: picked.abha,
-      name: picked.name,
-      gender: picked.gender as any,
-      dob: picked.dob,
-      mobile: picked.mob,
-      address: picked.addr,
-      pinCode: '110001',
-      scanTime: new Date().toLocaleTimeString(),
-      status: 'PENDING_REGISTRATION'
-    };
-
-    setScannedProfiles((prev) => [newProfile, ...prev]);
-    setSelectedProfile(newProfile);
-    setSuccessToast(`New ABHA Scan Received: ${newProfile.name} (${newProfile.abhaAddress})`);
-    setTimeout(() => setSuccessToast(null), 4000);
+    setSuccessToast('Live ABDM Scan & Share webhook requires configured NHA HFR/HIP credentials. No simulated patient injected.');
+    setTimeout(() => setSuccessToast(null), 5000);
   };
 
   const handleGenerateTokenForProfile = async (profile: AbdmScanProfile) => {
@@ -147,11 +127,11 @@ export const AbdmScanAndShareModal: React.FC<AbdmScanAndShareModalProps> = ({
       age: patientAge,
       gender: profile.gender,
       phone: profile.mobile,
-      bloodGroup: 'B+',
+      bloodGroup: 'Unknown',
       opdToken: token,
       doctorName: docName,
       diagnosis: 'OPD Consultation (ABDM Fast-Track)',
-      insuranceProvider: 'ABHA Linked • PM-JAY Verified',
+      insuranceProvider: 'Unverified',
       isAbhaLinked: true,
       abhaAddress: profile.abhaAddress,
       abhaNumber: profile.abhaNumber
@@ -300,7 +280,7 @@ export const AbdmScanAndShareModal: React.FC<AbdmScanAndShareModalProps> = ({
                   ABDM 2.0 "Scan & Share" 5-Second Check-In Counter
                 </strong>
                 <span>
-                  NHA MILESTONE 1 CERTIFIED
+                  ABDM M1 ADAPTER (CONFIG REQUIRED)
                 </span>
               </div>
               <div style={{ fontSize: '0.75rem', color: '#94A3B8' }}>
@@ -411,7 +391,9 @@ export const AbdmScanAndShareModal: React.FC<AbdmScanAndShareModalProps> = ({
               <div style={{ fontSize: '0.95rem', fontWeight: 900, color: '#F8FAFC', marginTop: '4px' }}>
                 {hospitalName}
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#64748B' }}>HFR ID: IN0710001892 (NHA Registered)</div>
+              <div style={{ fontSize: '0.7rem', color: '#64748B' }}>
+                {partnerProfile.abdmFacilityId ? `HFR ID: ${partnerProfile.abdmFacilityId}` : 'HFR ID: Not Configured'}
+              </div>
             </div>
 
             {/* Visual Simulated QR Code */}

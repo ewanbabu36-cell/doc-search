@@ -190,7 +190,7 @@ export const DEFAULT_PUBLIC_PLANS: DynamicRegistrationPlan[] = [
     tag: '🔥 Free for Now • Limited Pioneer Launch Tier',
     description: 'Free for all Diagnostic Laboratories, Pathologists & Phlebotomy Collection Centers across India',
     features: [
-      'Full NABL ISO 15189:2022 LIMS Workbench',
+      'ISO 15189-Aligned LIMS Workbench',
       'Vacutainer Thermal Barcode Sticker Generation (50x25mm / 50x30mm)',
       'Direct WhatsApp Digital PDF Lab Reports',
       'B2B Doctor Referral & Commission Ledger',

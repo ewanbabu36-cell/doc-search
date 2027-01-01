@@ -75,7 +75,7 @@ export class StaffAdministrationRepository {
           .where(eq(partnerProfiles.tenantId, tenantId))
           .limit(1);
         profileRow = foundProfile || null;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
 
       const rawType = String(profileRow?.partnerType || 'CLINIC').toUpperCase();
       const legalName = String(profileRow?.legalName || profileRow?.companyName || 'Partner Healthcare Facility');
@@ -128,7 +128,7 @@ export class StaffAdministrationRepository {
             })
             .onConflictDoNothing();
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
 
       const resolvedOperatingModel = String(
         profileRow?.operatingModel ||
@@ -169,7 +169,7 @@ export class StaffAdministrationRepository {
               metadata: { sourcePartnerProfileId: profileRow?.id || null, rawPartnerType: rawType, operatingModel: resolvedOperatingModel }
             })
             .onConflictDoNothing();
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
       }
 
       const [o] = await dbClient
@@ -197,7 +197,7 @@ export class StaffAdministrationRepository {
               metadata: { rawPartnerType: rawType, operatingModel: resolvedOperatingModel }
             })
             .onConflictDoNothing();
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
       }
 
       const [b] = await dbClient
@@ -230,7 +230,7 @@ export class StaffAdministrationRepository {
               metadata: { isPrimaryLocation: true, rawPartnerType: rawType }
             })
             .onConflictDoNothing();
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
       }
 
       // Ensure Lead Doctor exists for CLINIC and HOSPITAL facilities
@@ -263,7 +263,7 @@ export class StaffAdministrationRepository {
                 .where(eq(operationalDepartments.tenantId, tenantId))
                 .limit(1);
               docDeptId = firstDept?.id || null;
-            } catch {}
+            } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
 
             if (docDeptId) {
               await dbClient
@@ -322,7 +322,7 @@ export class StaffAdministrationRepository {
               .onConflictDoNothing();
             }
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
       }
     } catch {
       // Keep deterministic tenant-isolated IDs
@@ -420,7 +420,7 @@ export class StaffAdministrationRepository {
             dbClient
           );
           return [baseDept];
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
       }
 
       return rows.map((r: any) => ({
@@ -1450,7 +1450,7 @@ export class StaffAdministrationRepository {
 
     try {
       identitySecurityFoundationService.invalidateSecurityCache(req.tenantId, undefined, req.staffId);
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in staffadministrationrepository', { error: String(_err) }); }
 
     return {
       id: created.id,

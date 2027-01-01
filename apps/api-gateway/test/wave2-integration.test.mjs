@@ -7,7 +7,7 @@ import { realAuthService } from '../dist/services/core/RealAuthService.js';
 
 describe('Wave 2 — API Gateway, Repositories, & Real Database Persistence', () => {
   let app;
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 

@@ -691,7 +691,7 @@ export const DynamicUpiInvoiceView: React.FC = () => {
             {partnerProfile.entityLegalName || 'DOC SEARCH HEALTHCARE PARTNER'}
           </div>
           <div style={{ textAlign: 'center', fontSize: '0.6875rem', color: '#475569' }}>
-            GSTIN: {partnerProfile.gstin || '07AAAAA0000A1Z5'} | NABH Accredited
+            GSTIN: {partnerProfile.gstin || 'UNCONFIGURED'} | Partner Facility
           </div>
           <div style={{ textAlign: 'center', fontSize: '0.6875rem', margin: '4px 0', borderBottom: '1px dashed #000', paddingBottom: '4px' }}>
             TAX INVOICE / RECEIPT

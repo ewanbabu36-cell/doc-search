@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('salesmarketingrepository');
 import { eq, desc } from '@docsearch/database';
 import {
   getDatabase,
@@ -14,7 +16,7 @@ export class SalesMarketingRepository {
       try {
         const q = dbClient.select().from(salesLeads);
         return status ? await q.where(eq(salesLeads.status, status)).orderBy(desc(salesLeads.createdAt)) : await q.orderBy(desc(salesLeads.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -24,7 +26,7 @@ export class SalesMarketingRepository {
       try {
         const [lead] = await dbClient.select().from(salesLeads).where(eq(salesLeads.id, leadId)).limit(1);
         return lead || null;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -99,7 +101,7 @@ export class SalesMarketingRepository {
       try {
         const q = dbClient.select().from(salesOpportunities);
         return stage ? await q.where(eq(salesOpportunities.stage, stage)).orderBy(desc(salesOpportunities.createdAt)) : await q.orderBy(desc(salesOpportunities.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -109,7 +111,7 @@ export class SalesMarketingRepository {
       try {
         const q = dbClient.select().from(marketingCampaigns);
         return status ? await q.where(eq(marketingCampaigns.status, status)).orderBy(desc(marketingCampaigns.createdAt)) : await q.orderBy(desc(marketingCampaigns.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -137,7 +139,7 @@ export class SalesMarketingRepository {
           duplicates.push({ id: p.id, source: 'PARTNER', name: p.tradeName, email: p.primaryContactEmail, phone: p.primaryContactPhone || undefined, matchReason: 'Matching organization name with existing Partner' });
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
 
     // 2. Check partner_onboarding_staged_registrations
     try {
@@ -151,7 +153,7 @@ export class SalesMarketingRepository {
           duplicates.push({ id: s.id, source: 'STAGED_REGISTRATION', name: s.organizationName, email: s.contactEmail, phone: s.contactPhone || undefined, matchReason: 'Matching organization name in KYC verification queue' });
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in salesmarketingrepository', { error: String(_err) }); }
 
     return {
       hasDuplicate: duplicates.length > 0,

@@ -7,7 +7,7 @@ import { setupTestDatabase, TEST_SEEDS } from '@docsearch/database';
 describe('Emergency & Trauma Vertical Slice: Registration -> Triage -> Encounter -> Orders -> Treatment -> Disposition -> History', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -45,7 +45,7 @@ describe('Emergency & Trauma Vertical Slice: Registration -> Triage -> Encounter
   let testEmergencyEncounterId;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     const dbInstance = await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
     await dbInstance.pool.query(`

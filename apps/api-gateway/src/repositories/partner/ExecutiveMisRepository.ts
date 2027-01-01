@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('executivemisrepository');
 import crypto from 'crypto';
 import type {
   ExecutiveCommandSnapshotDto,
@@ -53,11 +55,18 @@ export class ExecutiveMisRepository {
   private runtimeAuditTraces = new Map<string, ExecutiveAuditTraceDto[]>();
 
   constructor() {
-    this.seedTenant('11111111-1111-4111-8111-111111111111');
+    if (process.env['NODE_ENV'] === 'test' && process.env['ALLOW_DEV_SIMULATION'] === 'true') {
+      this.seedTenant('11111111-1111-4111-8111-111111111111');
+    }
   }
 
   private ensureTenantInitialized(tenantId: string): void {
-    if (tenantId === '11111111-1111-4111-8111-111111111111' && !this.runtimeDeptBilling.has(tenantId)) {
+    if (
+      process.env['NODE_ENV'] === 'test' &&
+      process.env['ALLOW_DEV_SIMULATION'] === 'true' &&
+      tenantId === '11111111-1111-4111-8111-111111111111' &&
+      !this.runtimeDeptBilling.has(tenantId)
+    ) {
       this.seedTenant(tenantId);
     }
   }
@@ -611,7 +620,7 @@ export class ExecutiveMisRepository {
             criticalConsumablesStockoutRiskCount: row.criticalConsumablesStockoutRiskCount
           };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     const cached = this.runtimeSnapshots.get(tenantId);
@@ -692,7 +701,7 @@ export class ExecutiveMisRepository {
           criticalBloodUnitsAlertCount: dynamicBaseline.criticalBloodUnitsAlertCount,
           criticalConsumablesStockoutRiskCount: dynamicBaseline.criticalConsumablesStockoutRiskCount
         }).onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     this.runtimeSnapshots.set(tenantId, dynamicBaseline);
@@ -742,7 +751,7 @@ export class ExecutiveMisRepository {
             activeEmergencyCodes: snap.activeEmergencyCodes as any
           })
           .where(eq(executiveCommandSnapshots.tenantId, tenantId));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     await this.appendAuditTrace(tenantId, {
@@ -790,7 +799,7 @@ export class ExecutiveMisRepository {
             activeEmergencyCodes: snap.activeEmergencyCodes as any
           })
           .where(eq(executiveCommandSnapshots.tenantId, tenantId));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     await this.appendAuditTrace(tenantId, {
@@ -831,7 +840,7 @@ export class ExecutiveMisRepository {
             recommendedAction: r.recommendedAction
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     const cached = this.runtimeBedForecasts.get(tenantId);
@@ -880,21 +889,45 @@ export class ExecutiveMisRepository {
     dbClient = getDatabase()
   ): Promise<WhatIfScenarioResultDto> {
     const scenarioId = crypto.randomUUID();
-    const isMass = payload.surgeType === 'MASS_CASUALTY_SURGE_50_PTS';
+    const snap = await this.getCommandSnapshot(tenantId, dbClient);
+    const hasBaselineBeds = snap.totalBeds > 0;
+    const incomingPts = payload.surgeType === 'MASS_CASUALTY_SURGE_50_PTS'
+      ? 50
+      : payload.surgeType === 'EPIDEMIC_RESPIRATORY_SURGE_30_PCT'
+      ? Math.max(1, Math.round(snap.occupiedBeds * 0.3))
+      : payload.surgeType === 'ICU_BED_CONVERSION_ISOLATION_15_BEDS'
+      ? 15
+      : 0;
+    const freedElectiveBeds = payload.divertElectiveSurgeries ? Math.round(snap.otSuitesActive * 1.5) : 0;
+    const freedDischargeBeds = payload.fastTrackDischargeBonus ? Math.round(snap.occupiedBeds * 0.05) : 0;
+    const projectedOccupied = Math.max(0, snap.occupiedBeds + incomingPts - freedElectiveBeds - freedDischargeBeds);
+    const projectedOccupancyPct = hasBaselineBeds
+      ? Number(((projectedOccupied / snap.totalBeds) * 100).toFixed(2))
+      : 0;
+    const projectedIcuNeeded = hasBaselineBeds ? Math.ceil(incomingPts * 0.2) : 0;
+    const icuAvailable = Math.max(0, snap.icuBedsTotal - snap.icuBedsOccupied);
+    const icuDeficit = Math.max(0, projectedIcuNeeded - icuAvailable);
+    const ventAvailable = Math.max(0, snap.ventilatorsTotal - snap.ventilatorsInUse);
+    const ventShortage = Math.max(0, Math.ceil(projectedIcuNeeded * 0.5) - ventAvailable);
+    const edWaitPeak = hasBaselineBeds ? Math.max(0, 15 + incomingPts * 2 - freedDischargeBeds * 2) : 0;
     const simResult: WhatIfScenarioResultDto = {
       scenarioId,
       scenarioName: payload.scenarioName,
-      simulatedOccupancyPeakPct: isMass ? 104.2 : 95.6,
-      simulatedIcuDeficitBeds: isMass ? 8 : 2,
-      simulatedVentilatorShortageCount: isMass ? 5 : 1,
-      simulatedEdWaitTimePeakMins: isMass ? 135 : 75,
-      simulatedDailyFinancialImpactInr: isMass ? 3400000.0 : 1200000.0,
-      aiRecommendations: [
-        `Activate protocol for ${payload.surgeType}.`,
-        payload.divertElectiveSurgeries ? 'Elective OT schedules suspended.' : 'Elective OT buffer active.',
-        payload.fastTrackDischargeBonus ? 'Fast-track discharge incentives applied (+12 beds freed).' : 'Standard discharge turnaround.',
-        'Mobilize reserve medical supplies and off-duty surgical backup.'
-      ],
+      simulatedOccupancyPeakPct: projectedOccupancyPct,
+      simulatedIcuDeficitBeds: icuDeficit,
+      simulatedVentilatorShortageCount: ventShortage,
+      simulatedEdWaitTimePeakMins: edWaitPeak,
+      simulatedDailyFinancialImpactInr: 0,
+      aiRecommendations: hasBaselineBeds
+        ? [
+            `Deterministic capacity estimate only (not an ML prediction) for ${payload.surgeType} (+${incomingPts} arrivals vs ${snap.totalBeds} baseline beds).`,
+            payload.divertElectiveSurgeries ? `Elective OT diversion modeled (~${freedElectiveBeds} beds buffered).` : 'Elective OT buffer remains active.',
+            payload.fastTrackDischargeBonus ? `Fast-track discharge modeled (~${freedDischargeBeds} beds freed).` : 'Standard discharge turnaround assumed.',
+            'Daily financial impact is reported as ₹0 until real department tariff data is linked.'
+          ]
+        : [
+            'INSUFFICIENT DATA: No live bed inventory snapshot exists for this tenant. Configure ward/ICU beds before running surge projections.'
+          ],
       generatedAt: new Date().toISOString()
     };
 
@@ -919,7 +952,7 @@ export class ExecutiveMisRepository {
           aiRecommendations: simResult.aiRecommendations,
           runBy: 'Chief Medical Officer'
         }).onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     const list = this.runtimeSimulations.get(tenantId) || [];
@@ -931,9 +964,9 @@ export class ExecutiveMisRepository {
       entityType: 'WHAT_IF_SCENARIO',
       entityId: simResult.scenarioId,
       entityCode: payload.surgeType,
-      actorName: 'Dr. Alok Verma (CMO)',
+      actorName: 'Authorized Executive User',
       actorRole: 'EXECUTIVE_ADMIN',
-      justification: `What-If simulation executed for ${payload.scenarioName}`
+      justification: `Deterministic capacity estimate executed for ${payload.scenarioName}`
     });
     return simResult;
   }
@@ -960,7 +993,7 @@ export class ExecutiveMisRepository {
             generatedAt: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString()
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     return this.runtimeSimulations.get(tenantId) || [];
@@ -1002,7 +1035,7 @@ export class ExecutiveMisRepository {
     const traces = this.runtimeAuditTraces.get(tenantId) || [];
     const prevHash = traces[0]?.integrityHash || '0000000000000000000000000000000000000000000000000000000000000000';
     const timestamp = new Date().toISOString();
-    const traceNumber = `TRACE-EXEC-${Math.floor(10000 + Math.random() * 90000)}`;
+    const traceNumber = `TRACE-EXEC-${crypto.randomInt(10000, 100000)}`;
 
     const hashPayload = `${prevHash}:${tenantId}:${traceNumber}:${params.action}:${params.entityType}:${params.entityId}:${timestamp}`;
     const integrityHash = crypto.createHash('sha256').update(hashPayload).digest('hex');
@@ -1042,7 +1075,7 @@ export class ExecutiveMisRepository {
           integrityHash,
           timestamp: new Date(timestamp)
         }).onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     traces.unshift(trace);
@@ -1075,7 +1108,7 @@ export class ExecutiveMisRepository {
             timestamp: r.timestamp ? new Date(r.timestamp).toISOString() : new Date().toISOString()
           }));
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in executivemisrepository', { error: String(_err) }); }
     }
 
     return this.runtimeAuditTraces.get(tenantId) || [];

@@ -206,7 +206,291 @@ test('HTTP route-level fail-closed verification + PG 18 persistence checks', asy
     assert.ok([401, 503].includes(ocr.statusCode), `patient OCR expected 503 (or 401 if separate patient token signer), got ${ocr.statusCode}`);
     assert.ok(!ocr.body.includes('Alok Sharma'), 'Must never return hardcoded Dr. Alok Sharma OCR mock');
 
-    // 9. Persistent services round-trip against PG 18 (cleaned up immediately)
+    // 8b. Wave 2 checks: KMS envelope fail-closed in prod, Executive honesty, GodMode NABH/geospatial, Public Marketplace, Cart Recovery
+    const { encryptEnvelopeField } = await import('../../packages/shared-core/dist/security/envelope-encryption.js');
+    const prevNodeEnv = process.env['NODE_ENV'];
+    const prevKms = process.env['DOCSEARCH_KMS_MASTER_KEY'];
+    try {
+      process.env['NODE_ENV'] = 'production';
+      delete process.env['DOCSEARCH_KMS_MASTER_KEY'];
+      assert.throws(() => encryptEnvelopeField('secret-clinical-note'), /DOCSEARCH_KMS_MASTER_KEY/, 'Envelope encryption MUST fail closed in prod without KMS key');
+    } finally {
+      if (prevNodeEnv !== undefined) process.env['NODE_ENV'] = prevNodeEnv; else delete process.env['NODE_ENV'];
+      if (prevKms !== undefined) process.env['DOCSEARCH_KMS_MASTER_KEY'] = prevKms; else delete process.env['DOCSEARCH_KMS_MASTER_KEY'];
+    }
+
+    const nabhRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/company/godmode/audit/nabh-binder/compile',
+      headers,
+      payload: { tenantId: TEST_TENANT, tenantName: 'Verify Clinic' }
+    });
+    assert.equal(nabhRes.statusCode, 200);
+    assert.ok(!nabhRes.body.includes('245.80') && !nabhRes.body.includes('PASS_ZERO_GROWTH_BI_VIAL_OK') && !nabhRes.body.includes('99.2%_CALIBRATED'));
+    assert.ok(nabhRes.body.includes('SELF_ASSESSMENT_ONLY_NOT_ACCREDITED'));
+
+    const geoRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/company/godmode/geospatial/nodes',
+      headers
+    });
+    assert.equal(geoRes.statusCode, 200);
+    assert.ok(!geoRes.body.includes('Apollo Indraprastha Center') && !geoRes.body.includes('active5gAmbulances":3'));
+
+    const mktRes = await app.inject({
+      method: 'GET',
+      url: '/api/v1/public/marketplace/doctors'
+    });
+    assert.equal(mktRes.statusCode, 200, `public/marketplace/doctors expected 200, got ${mktRes.statusCode}: ${mktRes.body}`);
+    const mktJson = JSON.parse(mktRes.body);
+    assert.equal(mktJson.source, 'POSTGRESQL_LIVE');
+    assert.ok(!mktRes.body.includes('Dr. Vikram Malhotra'));
+
+    const cartRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/partner/billing/care-passes/abandoned-cart-recovery',
+      headers,
+      payload: { patientPhone: '9876543210' }
+    });
+    assert.ok([501, 503].includes(cartRes.statusCode), `abandoned-cart-recovery expected 503/501, got ${cartRes.statusCode}`);
+    assert.ok(!cartRes.body.includes('SIMULATED_LOCAL_DISPATCH'));
+
+    // Wave 2 static honesty check on critical clinical/public UIs
+    const wave2UiChecks = [
+      ['apps/patient-app/src/components/PaperParchiScannerModal.tsx', ['/api/v1/patient/prescriptions/upload', 'consentAccepted'], ['Med-PaLM 2', 'Fortis Escorts', 'Dr. A. K. Banerjee']],
+      ['apps/partner-platform/src/components/views/RadiologyAiHeatmapTriageView.tsx', ['secureFetch', 'RADIOLOGY_AI_ENDPOINT'], ['Pneumothorax 98.7%', 'Subdural Bleed 97.4%', 'VisionGemma-Rad-v4', 'Rameshwar Dayal']],
+      ['apps/landing-page/src/components/LiveEmergencyBedRadarWidget.tsx', ['tel:112', 'tel:108'], ['MOCK_HOSPITALS_BY_CITY', 'Fortis Escorts']],
+      ['apps/landing-page/src/components/MeritDoctorMarketplaceModal.tsx', ['/api/v1/public/marketplace/doctors'], ['MOCK_DOCTORS', 'Bookings Boost']],
+      ['apps/company-platform/src/components/supply-chain/ThreeWayPoMatchingEngineView.tsx', ['/api/v1/supply-chain/matching/discrepancies'], ['INITIAL_DISCREPANCIES', '94.8%']],
+      ['apps/company-platform/src/components/ai/AiHallucinationBenchmarkView.tsx', ['Not Measured'], ['0.038%', 'CMO Certified']],
+      ['apps/company-platform/src/components/ai/AiDrugInteractionMatrixView.tsx', ['INSUFFICIENT DATA'], ["id: 'DDI-CUSTOM'", '100% Prescription Hard-Stop Active']],
+      ['apps/company-platform/src/components/analytics/NaturalLanguageBiQueryModal.tsx', ['PostgreSQL 18'], ['db.tenants.aggregate', 'Apollo Delhi']],
+      ['apps/company-platform/src/components/crm/AiWhatsAppEngagementBroadcasterView.tsx', ['META_WA_ACCESS_TOKEN'], ['99.8%', '97.4%']],
+      ['apps/partner-platform/src/components/views/InstantNhcxAutoAdjudicationView.tsx', ['/api/v1/partner/insurance/nhcx/pre-auth/initiate'], ['nhcx_settled_claims', 'PAYMENT_RECEIVED']]
+    ];
+    for (const [rel, mustHave, mustNotHave] of wave2UiChecks) {
+      const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const s of mustHave) assert.ok(txt.includes(s), `${rel} must contain '${s}'`);
+      for (const bad of mustNotHave) assert.ok(!txt.includes(bad), `${rel} must NOT contain '${bad}'`);
+    }
+
+    // 8c. Wave 3 checks: MFA prod fail-closed, DoubleEntry rollback/throw, ExecutiveMis no fake seed, NMC no fake doctors, Quality no hardcoded 100%
+    const { MfaService } = await import('../../apps/api-gateway/dist/services/security/MfaService.js');
+    const { DoubleEntryAccountingService } = await import('../../apps/api-gateway/dist/services/finance/DoubleEntryAccountingService.js');
+    const { ExecutiveMisRepository } = await import('../../apps/api-gateway/dist/repositories/partner/ExecutiveMisRepository.js');
+    const { NmcPhysicianVerificationService } = await import('../../apps/api-gateway/dist/services/compliance/NmcPhysicianVerificationService.js');
+    const { QualityInfectionRepository } = await import('../../apps/api-gateway/dist/repositories/partner/QualityInfectionRepository.js');
+
+    const prevNodeW3 = process.env['NODE_ENV'];
+    const prevSimW3 = process.env['ALLOW_DEV_SIMULATION'];
+    try {
+      delete process.env['ALLOW_DEV_SIMULATION'];
+      process.env['NODE_ENV'] = 'test';
+
+      // ExecutiveMisRepository without ALLOW_DEV_SIMULATION must NOT seed fake Apex hospital
+      const misRepo = new ExecutiveMisRepository();
+      const misSnap = await misRepo.getCommandSnapshot('11111111-1111-4111-8111-111111111111', null);
+      assert.equal(misSnap.totalBeds, 0, 'ExecutiveMisRepository must not fabricate 450 beds');
+      assert.ok(!misSnap.hospitalName.includes('Apex Multi-Specialty'), 'Must not fabricate Apex hospital name');
+      const misBilling = await misRepo.getDepartmentWiseBilling('11111111-1111-4111-8111-111111111111');
+      assert.equal(misBilling.length, 0);
+
+      // NmcPhysicianVerificationService must NOT return fake Dr. Rohan Sethi or auto-verify
+      const nmcSvc = new NmcPhysicianVerificationService();
+      assert.equal(nmcSvc.listPhysicians().length, 0);
+      const nmcLookup = nmcSvc.verifyPhysician('DMC-44120');
+      assert.equal(nmcLookup.found, false);
+      const nmcReg = nmcSvc.registerDoctorVerification({
+        registrationNumber: 'TEST-REG-001',
+        stateMedicalCouncil: 'DMC_DELHI',
+        doctorFullName: 'Pending Review Doctor',
+        fatherName: 'N/A',
+        gender: 'OTHER',
+        dateOfBirth: '1990-01-01',
+        yearOfRegistration: 2020,
+        primaryQualification: 'MBBS',
+        primaryUniversity: 'Test Univ',
+        primaryPassingYear: 2019
+      });
+      assert.equal(nmcReg.verificationStatus, 'UNREGISTERED');
+      assert.notEqual(nmcReg.disciplinaryStatus, 'CLEAR');
+
+      // QualityInfectionRepository must return null rates (never 100%) and empty standards
+      const qualRepo = new QualityInfectionRepository();
+      const qualMetrics = await qualRepo.getOverviewMetrics('11111111-1111-4111-8111-111111111111', null);
+      assert.equal(qualMetrics.handHygieneCompliancePct, null);
+      assert.equal(qualMetrics.environmentalSwabPassPct, null);
+      assert.equal(qualMetrics.overallNabhScorePct, null);
+      const qualStds = await qualRepo.getStandards('11111111-1111-4111-8111-111111111111', null);
+      assert.equal(qualStds.length, 0);
+
+      // DoubleEntryAccountingService must throw and roll back RAM journal on DB insert failure
+      const acct = new DoubleEntryAccountingService();
+      const failingTx = {
+        insert: () => ({
+          values: async () => {
+            throw new Error('simulated DB outage');
+          }
+        })
+      };
+      await assert.rejects(
+        () =>
+          acct.postJournalEntry(
+            {
+              tenantId: TEST_TENANT,
+              partnerId: TEST_TENANT,
+              organizationId: TEST_TENANT,
+              branchId: TEST_TENANT,
+              sourceReferenceType: 'PAYMENT',
+              sourceReferenceId: 'pay-fail-1',
+              actorId: 'usr-1',
+              lines: [
+                { accountCode: '1010_CASH_ON_HAND', debit: 100, credit: 0, description: 'Debit' },
+                { accountCode: '1200_ACCOUNTS_RECEIVABLE', debit: 0, credit: 100, description: 'Credit' }
+              ]
+            },
+            failingTx
+          ),
+        /could not be persisted/i
+      );
+
+      // MfaService must fail closed in production on non-UUID / missing DB (no silent enabled:false bypass)
+      const mfaSvc = new MfaService();
+      const { env: apiEnv } = await import('../../apps/api-gateway/dist/config/env.js');
+      const prevEnvNode = apiEnv.NODE_ENV;
+      try {
+        apiEnv.NODE_ENV = 'production';
+        await assert.rejects(
+          () => mfaSvc.isMfaEnabled('non-uuid-user'),
+          /verified database connection|UUID/i
+        );
+      } finally {
+        apiEnv.NODE_ENV = prevEnvNode;
+      }
+    } finally {
+      if (prevNodeW3 !== undefined) process.env['NODE_ENV'] = prevNodeW3; else delete process.env['NODE_ENV'];
+      if (prevSimW3 !== undefined) process.env['ALLOW_DEV_SIMULATION'] = prevSimW3; else delete process.env['ALLOW_DEV_SIMULATION'];
+    }
+
+    const wave3UiChecks = [
+      ['apps/patient-app/src/components/family/FamilyHealthCircleManagerModal.tsx', ['useState<FamilyCircleMember[]>([])'], ['DEFAULT_FAMILY_CIRCLE', '91-8765-4321-9876', "sessionStorage.setItem('docsearch_family_circle'"]],
+      ['apps/patient-app/src/components/PaperlessPreArrivalIntakeModal.tsx', ['ocrNotice'], ['Vikramaditya Sharma', 'HDFC-SEC-2026-88410', 'PMJAY-GOLD-2026-99120', '91-8822-4411-9012@abdm']],
+      ['apps/partner-platform/src/components/common/AbdmScanAndShareModal.tsx', ['HFR ID: Not Configured'], ['IN0710001892', 'Amitabh Sen', 'NHA MILESTONE 1 CERTIFIED', '91-0000-0000-0000']],
+      ['apps/partner-platform/src/components/dialogs/ProcessScanAndShareDialog.tsx', ['Clear Form'], ['91-7721-1122-3344', 'Rajesh Patil']],
+      ['apps/partner-platform/src/components/dialogs/PrintableDischargeSummaryModal.tsx', ['VERIFY ON PROFILE'], ['NABH ACCREDITED • REG: HOSP-2026-904']],
+      ['apps/partner-platform/src/components/dialogs/PrintableOpdTokenSlipModal.tsx', ['Credentials Required'], ['NABH Accredited • ABDM Integrated']],
+      ['apps/partner-platform/src/components/HospitalHomeActivityHub.tsx', ['Quality Self-Assessment Mode'], ['NABH Accredited']],
+      ['apps/partner-platform/src/components/views/DynamicUpiInvoiceView.tsx', ['UNCONFIGURED'], ['07AAAAA0000A1Z5', 'NABH Accredited']],
+      ['apps/partner-platform/src/components/views/ExecutiveCommandCenterOverviewView.tsx', ['Pending Live Sync'], ['ABDM Certified Level 3 HMIS', '1,418 of 1,505']],
+      ['apps/company-platform/src/components/ai/AiClinicalPlaygroundView.tsx', ['SIMULATED_LOCAL_FIXTURE'], ['Med-PaLM 2 Clinical', 'GPT-4o-Med Active']],
+      ['apps/company-platform/src/components/compliance/NabhNmcComplianceMatrixView.tsx', ['External Accreditation Pending'], ['99.8% Pass', '100% Verified']],
+      ['apps/company-platform/src/components/executive/AbdmNationalHealthStackConsoleView.tsx', ['External NHA Cert Pending'], ['100% NHA ABDM Certified']],
+      ['apps/company-platform/src/components/executive/CommandCenterDetailModal.tsx', ['No SLA Guarantee'], ['99.98% SLA threshold']],
+      ['apps/company-platform/src/utils/clientExecutiveBoardPdf.ts', ['Pre-Pilot Build'], ['SOC2 Type II Certified', 'Zero Security Breaches in 365 Days']],
+      ['apps/company-platform/src/utils/roleProfileResolver.ts', ['SELF-DECLARED PROFILE'], ['MMC-78291-B', '50200084920192', 'Dr. R. K. Tata']],
+      ['apps/partner-platform/src/utils/roleProfileResolver.ts', ['SELF-DECLARED PROFILE'], ['DR. VIKRAM KUMAR', '47684', 'MD. SANJAR ALAM']],
+      ['apps/landing-page/src/components/DocSearchLandingPage.tsx', ['Creds Required'], ['NABL ISO 15189 Certified Lab', '91-4421-8890-7714']]
+    ];
+    for (const [rel, mustHave, mustNotHave] of wave3UiChecks) {
+      const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const s of mustHave) assert.ok(txt.includes(s), `${rel} must contain '${s}'`);
+      for (const bad of mustNotHave) assert.ok(!txt.includes(bad), `${rel} must NOT contain '${bad}'`);
+    }
+
+    // 8d. Wave 4 checks: TPA factoring no hardcoded secret, RAM growth services empty/fail-closed, PublicReportVerificationView honest, Lab repo clean, zero Math.random in key repos
+    const { TpaClaimFactoringService } = await import('../../apps/api-gateway/dist/services/finance/TpaClaimFactoringService.js');
+    const { AiChurnRadarService } = await import('../../apps/api-gateway/dist/services/growth/AiChurnRadarService.js');
+    const { DoctorAffiliateLoopService } = await import('../../apps/api-gateway/dist/services/growth/DoctorAffiliateLoopService.js');
+    const { MicroAddonMarketplaceService } = await import('../../apps/api-gateway/dist/services/company/MicroAddonMarketplaceService.js');
+
+    const tpaSvc = new TpaClaimFactoringService();
+    assert.equal(tpaSvc.listClaims().length, 0, 'TPA factoring must not seed fake claims');
+    const churnSvc = new AiChurnRadarService();
+    assert.equal(churnSvc.getDormancyAlerts().length, 0, 'AiChurnRadarService must not seed fake doctors');
+    const affSvc = new DoctorAffiliateLoopService();
+    assert.equal(affSvc.getAffiliatesList().length, 0, 'DoctorAffiliateLoopService must not seed fake UPI affiliates');
+    assert.throws(() => affSvc.processBatchPayout(), /not configured/i, 'Affiliate payout must fail closed without RazorpayX');
+    const addonSvc = new MicroAddonMarketplaceService();
+    assert.ok(addonSvc.getCatalog().every((c) => c.includedInFreeLaunch && c.activeSubscriberCount === 0));
+
+    const wave4StaticChecks = [
+      ['apps/api-gateway/src/services/finance/TpaClaimFactoringService.ts', ['FACTORING_SIGN_SECRET'], ['docsearch-factoring-vault-2026', 'Kishore Kumar']],
+      ['apps/api-gateway/src/repositories/partner/LabDiagnosticsRepository.ts', ['Unassigned Physician'], ['Dr. Rajesh Sharma, MD', '} catch {}']],
+      ['apps/api-gateway/src/repositories/partner/BillingManagementRepository.ts', ['crypto.random'], ['Math.random()']],
+      ['apps/api-gateway/src/repositories/partner/ClinicalWorkflowRepository.ts', ['crypto.random'], ['Math.random()']],
+      ['apps/api-gateway/src/repositories/partner/PharmacyManagementRepository.ts', ['crypto.random'], ['Math.random()']],
+      ['apps/partner-platform/src/components/views/PublicReportVerificationView.tsx', ['UNVERIFIED PREVIEW'], ['OFFICIALLY VERIFIED DIAGNOSTIC REPORT', 'MC-4892', 'Dr. Shalini Deshmukh']],
+      ['apps/partner-platform/src/components/views/InvestigationResultView.tsx', ['See Lab Profile'], ['NMC-MCI-2018-847291', 'SHA256:8f4a1c']],
+      ['apps/partner-platform/src/components/views/InvestigationProcessingView.tsx', ['NO LIVE ANALYZER FEED'], ['ACTIVE & VERIFIED', 'CV 1.8%']],
+      ['apps/partner-platform/src/components/views/NhcxClaimsWorkbenchView.tsx', ['data-preview-only="true"'], ['IRDAI / NHA Gateway Active', '3-Min SLA Guaranteed']],
+      ['apps/partner-platform/src/components/views/SmartIcuDeteriorationRadarView.tsx', ['data-preview-only="true"'], ['Apollo Smart ICU Benchmark']],
+      ['apps/partner-platform/src/components/views/CorporateB2bHealthDeskView.tsx', ['data-preview-only="true"'], []],
+      ['apps/partner-platform/src/components/views/ReferringDoctorLedgerView.tsx', ['data-preview-only="true"'], []],
+      ['apps/partner-platform/src/components/views/SurgicalCareConciergeView.tsx', ['data-preview-only="true"'], []],
+      ['apps/partner-platform/src/components/views/AbdmMilestoneSandboxSimulatorView.tsx', ['PREVIEW ONLY'], ['successfully minted with NHA ABDM Registry', '91-8765-4321-0987']],
+      ['apps/partner-platform/src/components/views/FrontDeskMobileWorkstationView.tsx', ['requires configured NHA'], ['91-4829-1029-3819', 'Ananya Sharma']],
+      ['apps/partner-platform/src/components/views/ScanAndShareCounterView.tsx', ['91-XXXX-XXXX-XXXX'], ['IN0710002148', '91-8841-2904-8120']],
+      ['apps/patient-app/src/components/Tata1mgQuickOrderModal.tsx', ['Partner Accreditation'], ['NABL ISO 15189']],
+      ['apps/partner-platform/src/components/auth/HospitalStaffLogin.tsx', ['ISO 15189-Aligned'], ['Full NABL ISO 15189:2022 LIMS']],
+      ['apps/partner-platform/src/components/common/UniversalAccountSettingsModal.tsx', ['External Verification Pending'], ['NABL ISO 15189 & ABDM 2.0 Level 3', 'ACCREDITED COMPREHENSIVE LABORATORY']],
+      ['apps/company-platform/src/components/common/UniversalAccountSettingsModal.tsx', ['External Verification Pending'], ['NABL ISO 15189 & ABDM 2.0 Level 3']]
+    ];
+    for (const [rel, mustHave, mustNotHave] of wave4StaticChecks) {
+      const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const s of mustHave) assert.ok(txt.includes(s), `${rel} must contain '${s}'`);
+      for (const bad of mustNotHave) assert.ok(!txt.includes(bad), `${rel} must NOT contain '${bad}'`);
+    }
+
+    // 8e. Wave 5 checks: RazorpayEscrowService fail-closed, commercial mock key gone, HealthOS no fake allergies/vitals, zero empty catches in api-gateway
+    const { RazorpayEscrowService } = await import('../../apps/api-gateway/dist/services/payment/RazorpayEscrowService.js');
+    const prevRzWh = process.env['RAZORPAY_WEBHOOK_SECRET'];
+    try {
+      delete process.env['RAZORPAY_WEBHOOK_SECRET'];
+      const esc = new RazorpayEscrowService();
+      assert.equal(esc.verifyWebhookSignature('{"event":"payment.captured"}', 'any-sig'), false, 'RazorpayEscrowService MUST fail closed when secret missing');
+    } finally {
+      if (prevRzWh !== undefined) process.env['RAZORPAY_WEBHOOK_SECRET'] = prevRzWh; else delete process.env['RAZORPAY_WEBHOOK_SECRET'];
+    }
+
+    const wave5StaticChecks = [
+      ['apps/api-gateway/src/services/payment/RazorpayEscrowService.ts', ['RAZORPAY_WEBHOOK_SECRET is not configured'], ['docsearch-escrow-secret-prod-2026']],
+      ['apps/api-gateway/src/routes/company/commercial.routes.ts', ['GATEWAY_NOT_CONFIGURED'], ['rzp_test_docsearch_mock']],
+      ['apps/api-gateway/src/services/security/MfaService.ts', ['mfa:last-step:', 'distributedCache'], []],
+      ['apps/api-gateway/src/services/cache/DistributedCacheService.ts', ['redisClient.scan('], ['redisClient.keys(']],
+      ['apps/company-platform/src/utils/partnerWelcomeKitPdf.ts', ['Support Desk:'], ['Dr. Anand Singhal', '98111 00223']],
+      ['apps/partner-platform/src/components/health-os/DocSearchHealthOSContainer.tsx', ['useState<ActivePatientTab[]>([])'], ['91-8842-1094-3321', '91-4412-9981-1122', 'Acute Severe Sepsis']],
+      ['apps/partner-platform/src/components/health-os/HealthOSCommandPalette.tsx', ['SEEDED_PATIENTS_REGISTRY: ActivePatientTab[] = []'], ['91-8842-1094-3321', '91-5521-8874-2201']],
+      ['apps/company-platform/src/components/integration/FhirBundleValidatorModal.tsx', ['91-XXXX-XXXX-XXXX'], ['91-4829-1928-3920']],
+      ['apps/company-platform/src/components/compliance/DpdpConsentErasureView.tsx', ['91-XXXX-XXXX-XXXX'], ['91-4433-2211-0099']],
+      ['apps/company-platform/src/components/executive/AbdmNationalHealthStackConsoleView.tsx', ['91-XXXX-XXXX-XXXX'], ['91-4289-7102-5814']]
+    ];
+    for (const [rel, mustHave, mustNotHave] of wave5StaticChecks) {
+      const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const s of mustHave) assert.ok(txt.includes(s), `${rel} must contain '${s}'`);
+      for (const bad of mustNotHave) assert.ok(!txt.includes(bad), `${rel} must NOT contain '${bad}'`);
+    }
+    // 8f. Wave 6 checks: SSE CORS strict allowlist (no wildcard * or blind origin reflection), patient JWT iss/aud, zero fabricated blood groups/allergies
+    const wave6StaticChecks = [
+      ['apps/api-gateway/src/routes/realtime/config-stream.routes.ts', ['isAllowedCorsOrigin', 'crypto.randomBytes'], ["'Access-Control-Allow-Origin': '*'", 'Math.random()']],
+      ['apps/api-gateway/src/routes/partner/hospital-events.routes.ts', ['allowedOrigins.includes(origin)', 'env.CORS_ORIGIN'], []],
+      ['apps/api-gateway/src/routes/partner/telemedicine-signaling.routes.ts', ['allowedOrigins.includes(origin)', 'env.CORS_ORIGIN'], []],
+      ['apps/api-gateway/src/repositories/partner/ProcurementRepository.ts', ['crypto.randomInt(100, 999)'], ['Math.random()']],
+      ['apps/api-gateway/src/routes/patient/patient-mobile.routes.ts', ['expectedIssuer: env.JWT_ISSUER', 'expectedAudience: env.JWT_AUDIENCE'], ["|| 'B +ve'", "|| 'O+'", "['Penicillin (Mild)']"]],
+      ['apps/partner-platform/src/components/ClinicalConsultationDomainManager.tsx', ["'Unknown'"], ['PENICILLIN ANAPHYLAXIS', 'B Positive (B+)']],
+      ['apps/partner-platform/src/components/InpatientDomainManager.tsx', ["'Unknown'"], ['PENICILLIN ANAPHYLAXIS', 'O Positive (O+)']],
+      ['apps/partner-platform/src/components/dialogs/PractoMigrationBridgeModal.tsx', ['data-preview-only="true"'], ['91-8844-2211-1021@abdm']],
+      ['apps/patient-app/src/components/PatientLoginScreen.tsx', ["bloodGroup: 'Unknown'"], ["bloodGroup: 'B+'"]],
+      ['apps/patient-app/src/components/DocSearchPlusSubscriptionModal.tsx', ["|| 'Unknown'"], ["|| 'B+'"]],
+      ['apps/partner-platform/src/components/common/ThermalPrintPreviewModal.tsx', ["bloodGroup: 'Unknown'"], ["bloodGroup: 'O+'"]],
+      ['apps/partner-platform/src/components/common/News2ClinicalAlertModal.tsx', ["bloodGroup: 'Unknown'"], ["bloodGroup: 'B+'"]],
+      ['apps/partner-platform/src/components/common/GlobalCommandPalette.tsx', ["bloodGroup: 'Unknown'"], ["bloodGroup: 'B+'"]]
+    ];
+    for (const [rel, mustHave, mustNotHave] of wave6StaticChecks) {
+      const txt = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const s of mustHave) assert.ok(txt.includes(s), `${rel} must contain '${s}'`);
+      for (const bad of mustNotHave) assert.ok(!txt.includes(bad), `${rel} must NOT contain '${bad}'`);
+    }
+
     const admin = new pg.Client({
       connectionString: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres:password@127.0.0.1:5432/docsearch'
     });

@@ -19,7 +19,7 @@ By default, DocSearch runs in **100% Free & Subscription-Less Mode** (`FREE_PLAT
 | `apps/landing-page` | Public discovery, onboarding, ROI calculator & booking portal | `5175` |
 | `apps/company-platform` | HQ SuperAdmin governance, KYC verification, licenses & kill-switches | `5177` |
 | `packages/shared-core` | Shared browser-safe utilities & `@docsearch/shared-core/server` Node primitives | — |
-| `packages/database` | Drizzle ORM (`0.45.x`), PostgreSQL 18 schema (586 tables), migrations & RLS | `5432` |
+| `packages/database` | Drizzle ORM (`0.45.x`), PostgreSQL 18 schema (594 tables), migrations (`80/80`) & RLS | `5432` |
 | `packages/auth` | JWT HS256, `scrypt` password hashing, RFC 6238 TOTP MFA, Redis lock manager | — |
 | `packages/api-contracts` | Shared Zod v4 DTOs and API contracts | — |
 | `packages/ui-kit` | Shared React design system components | — |

@@ -25,7 +25,7 @@ describe('DOC SEARCH — Phase 17 Enterprise Control Plane Hardening Test Suite'
   let testDb;
   let testStaffId;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -55,7 +55,7 @@ describe('DOC SEARCH — Phase 17 Enterprise Control Plane Hardening Test Suite'
   let tokenTenantB;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['LICENSE_HMAC_SECRET'] = MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
 

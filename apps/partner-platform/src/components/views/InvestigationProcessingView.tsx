@@ -1185,15 +1185,15 @@ export const InvestigationProcessingView: React.FC<InvestigationProcessingViewPr
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span style={{ fontSize: '1.1rem' }}>🧪</span>
-                    <strong style={{ color: '#34D399', fontSize: '0.8125rem' }}>
-                      NABL ISO 15189:2022 IQC Calibration Status: ACTIVE & VERIFIED
+                    <strong style={{ color: '#FDE68A', fontSize: '0.8125rem' }}>
+                      Internal Quality Control (IQC): Manual Bench Verification Required
                     </strong>
-                    <span style={{ backgroundColor: '#065F46', color: '#6EE7B7', fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 800 }}>
-                      ✓ PASS
+                    <span style={{ backgroundColor: 'rgba(245, 158, 11, 0.25)', color: '#FDE68A', fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 800 }}>
+                      NO LIVE ANALYZER FEED
                     </span>
                   </div>
                   <div style={{ fontSize: '0.7rem', color: '#94A3B8', marginTop: '3px' }}>
-                    Level 1 Normal QC (CV 1.8% &lt; 3.0%) · Level 2 Abnormal QC (CV 2.1% &lt; 3.5%) · Westgard Rules 1-2s &amp; 2-2s Satisfied
+                    Connect ASTM/HL7 analyzer bridge for automated Westgard QC tracking; confirm Level 1 &amp; Level 2 control logs manually before release.
                   </div>
                 </div>
 
@@ -1201,7 +1201,7 @@ export const InvestigationProcessingView: React.FC<InvestigationProcessingViewPr
                   <button
                     type="button"
                     onClick={() => {
-                      setTechnicianNotes(`Analytical run passed. IQC Level 1 (Normal) & Level 2 (Pathological) verified at ${new Date().toLocaleTimeString()} per NABL ISO 15189:2022.`);
+                      setTechnicianNotes(`Manual bench verification recorded by technician at ${new Date().toLocaleTimeString()}. Verify analyzer QC logbook separately.`);
                     }}
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.08)',

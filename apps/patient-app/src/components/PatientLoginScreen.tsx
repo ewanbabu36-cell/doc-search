@@ -97,10 +97,10 @@ export const PatientLoginScreen: React.FC<Props> = ({ language, onLanguageToggle
         id: p.id,
         uhid: p.mrn || 'DOC-PAT-10001',
         fullName: p.name,
-        age: 38,
-        gender: 'MALE' as const,
-        phone: '9876543210',
-        bloodGroup: 'B+',
+        age: 0,
+        gender: 'OTHER' as const,
+        phone: '',
+        bloodGroup: 'Unknown',
         allergies: []
       })));
       setStep('SELECT_PATIENT');

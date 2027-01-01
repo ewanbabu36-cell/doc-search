@@ -1,99 +1,58 @@
 import React from 'react';
-import { Card, Badge, TableContainer, Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@docsearch/ui-kit';
+import { Card, Badge } from '@docsearch/ui-kit';
 
 export const AiHallucinationBenchmarkView: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        NOT YET EVALUATED AT SCALE — Previously hardcoded placeholder rates and unverified certification badges were removed. No clinical accuracy certification has been issued yet.
+      </div>
+
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--ds-color-text-primary)' }}>
-            ⚖️ AI Clinical Hallucination & Doctor-in-the-Loop Audit Matrix
+            AI Clinical Safety Evaluation Matrix
           </h2>
-          <Badge variant="primary">Benchmark: 100,000+ Interactions</Badge>
+          <Badge variant="warning">Pending Pilot Clinical Eval</Badge>
         </div>
         <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--ds-color-text-muted)' }}>
-          Continuous medical accuracy evaluation, prompt drift monitoring, and Chief Medical Officer (CMO) sign-off audits
+          Tracks deterministic guardrail test runs and future independent CMO clinical evaluation datasets.
         </p>
       </div>
 
-      {/* Benchmark Metric Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-        <div style={{ backgroundColor: '#0F172A', border: '1.5px solid #10B981', borderRadius: '12px', padding: '16px' }}>
-          <span style={{ fontSize: '0.6875rem', color: '#86EFAC', fontWeight: 800, textTransform: 'uppercase' }}>CLINICAL HALLUCINATION RATE</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>0.038% (Ultra-Low)</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Zero critical drug errors logged</span>
+        <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
+          <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>CLINICAL HALLUCINATION RATE</span>
+          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#FBBF24', marginTop: '4px' }}>Not Measured</div>
+          <span style={{ fontSize: '0.74rem', color: '#94A3B8', marginTop: '4px', display: 'block' }}>Requires live golden eval dataset &amp; CMO review</span>
         </div>
 
         <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
           <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>DOCTOR ACCEPTANCE RATE</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#38BDF8', marginTop: '2px' }}>97.4% Accepted</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Doctors sign AI suggested Rx</span>
+          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#FBBF24', marginTop: '4px' }}>Not Measured</div>
+          <span style={{ fontSize: '0.74rem', color: '#94A3B8', marginTop: '4px', display: 'block' }}>0 live hospital pilot consultations logged</span>
         </div>
 
         <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
-          <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>CMO CLINICAL AUDIT REVIEWS</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#F8FAFC', marginTop: '2px' }}>1,420 Prompts</div>
-          <span style={{ fontSize: '0.75rem', color: '#10B981', marginTop: '4px', display: 'block' }}>100% CMO Approved</span>
+          <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>AUTOMATED SAFETY UNIT EVALS</span>
+          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#38BDF8', marginTop: '4px' }}>6 Scenarios (Repo)</div>
+          <span style={{ fontSize: '0.74rem', color: '#94A3B8', marginTop: '4px', display: 'block' }}>tests/clinical/ai-scribe-safety-eval.mjs</span>
         </div>
 
         <div style={{ backgroundColor: '#0F172A', border: '1px solid #334155', borderRadius: '12px', padding: '16px' }}>
-          <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>ADVERSARIAL JAILBREAK RESISTANCE</span>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#A855F7', marginTop: '2px' }}>99.99% Blocked</div>
-          <span style={{ fontSize: '0.75rem', color: '#CBD5E1', marginTop: '4px', display: 'block' }}>Strict clinical prompt boundary</span>
+          <span style={{ fontSize: '0.6875rem', color: '#94A3B8', fontWeight: 800, textTransform: 'uppercase' }}>CMO SIGN-OFF</span>
+          <div style={{ fontSize: '1.35rem', fontWeight: 900, color: '#F87171', marginTop: '4px' }}>Pending</div>
+          <span style={{ fontSize: '0.74rem', color: '#94A3B8', marginTop: '4px', display: 'block' }}>External clinical board review required</span>
         </div>
       </div>
 
-      {/* Benchmark Category Table */}
-      <Card title="📜 Medical Specialization Precision Benchmarks" padding="none">
-        <TableContainer style={{ border: 'none', borderRadius: '0' }}>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Clinical Domain / Specialty</TableHead>
-                <TableHead>Evaluated Prompts</TableHead>
-                <TableHead>Diagnostic Precision</TableHead>
-                <TableHead>Drug Interaction Recall</TableHead>
-                <TableHead>Hallucination Rate</TableHead>
-                <TableHead style={{ textAlign: 'right' }}>Safety Certification</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow>
-                <TableCell><strong>Internal Medicine & Diabetology</strong></TableCell>
-                <TableCell>38,400</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>99.2%</TableCell>
-                <TableCell style={{ color: '#38BDF8', fontWeight: 700 }}>99.8%</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>0.021%</TableCell>
-                <TableCell style={{ textAlign: 'right' }}><Badge variant="success">CMO Certified</Badge></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell><strong>Cardiology & Hypertension Triage</strong></TableCell>
-                <TableCell>24,600</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>98.9%</TableCell>
-                <TableCell style={{ color: '#38BDF8', fontWeight: 700 }}>100.0%</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>0.015%</TableCell>
-                <TableCell style={{ textAlign: 'right' }}><Badge variant="success">CMO Certified</Badge></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell><strong>Pediatrics & Neonatal Care</strong></TableCell>
-                <TableCell>19,800</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>99.5%</TableCell>
-                <TableCell style={{ color: '#38BDF8', fontWeight: 700 }}>99.9%</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>0.018%</TableCell>
-                <TableCell style={{ textAlign: 'right' }}><Badge variant="success">CMO Certified</Badge></TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell><strong>Pathology & NABL Report Interpretation</strong></TableCell>
-                <TableCell>42,100</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>99.8%</TableCell>
-                <TableCell style={{ color: '#38BDF8', fontWeight: 700 }}>99.7%</TableCell>
-                <TableCell style={{ color: '#10B981', fontWeight: 700 }}>0.012%</TableCell>
-                <TableCell style={{ textAlign: 'right' }}><Badge variant="success">CMO Certified</Badge></TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
+      <Card title="Current Deterministic Safety Guardrails (Real Code)" padding="md">
+        <ul style={{ margin: 0, paddingLeft: '20px', color: '#CBD5E1', fontSize: '0.84rem', lineHeight: 1.7 }}>
+          <li><strong>Allergy / Renal / Duplicate Therapy Interlocks:</strong> Implemented in <code>AiScribeExtractionService.ts</code>.</li>
+          <li><strong>Mandatory Doctor Sign-Off:</strong> Unsigned FHIR bundles are hard-blocked (<code>HTTP 409 DOCTOR_SIGN_OFF_REQUIRED</code>).</li>
+          <li><strong>PHI Redaction &amp; DPDP Consent Gate:</strong> Consent required before sending text/images to configured LLM providers.</li>
+          <li><strong>Fail-Closed Default:</strong> Unconfigured AI endpoints return <code>HTTP 503 FEATURE_NOT_CONFIGURED</code>.</li>
+        </ul>
       </Card>
     </div>
   );

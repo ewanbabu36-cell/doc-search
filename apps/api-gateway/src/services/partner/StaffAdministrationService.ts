@@ -3,7 +3,7 @@ import { auditRepository } from '../../repositories/core/AuditRepository.js';
 import { partnerOnboardingRepository, toDeterministicUuid } from '../../repositories/company/PartnerOnboardingRepository.js';
 import { licenseRepository } from '../../repositories/company/LicenseRepository.js';
 import { entitlementService } from '../company/EntitlementService.js';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
 import { type SessionContext, ScopeGuard } from '@docsearch/auth';
 import {
   withSecurityContext,
@@ -28,6 +28,7 @@ import type {
   AddStaffCredentialRequest,
   CreateStaffTransferRequest
 } from '@docsearch/api-contracts';
+const logger = createLogger('staffadministrationservice');
 
 export const ROLE_REQUIRED_MODULE_MAP: Record<string, string> = {
   INSURANCE_CLAIMS_MANAGER: 'TPA_INSURANCE',
@@ -1174,7 +1175,7 @@ export class StaffAdministrationService {
                       )
                     );
                 }
-              } catch {}
+              } catch (_err) { logger.warn('Suppressed error in staffadministrationservice', { error: String(_err) }); }
             }
 
             // 2. Restrict the operational_staff record so it cannot retain effective access
@@ -1192,7 +1193,7 @@ export class StaffAdministrationService {
                 },
                 tx
               );
-            } catch {}
+            } catch (_err) { logger.warn('Suppressed error in staffadministrationservice', { error: String(_err) }); }
 
             try {
               if (tx && typeof tx.update === 'function') {
@@ -1210,7 +1211,7 @@ export class StaffAdministrationService {
                   })
                   .where(and(eq(operationalStaff.tenantId, tenantId), eq(operationalStaff.id, s.id)));
               }
-            } catch {}
+            } catch (_err) { logger.warn('Suppressed error in staffadministrationservice', { error: String(_err) }); }
 
             // 3. Immediately strip effective authentication/session status in RealAuthService
             if (s.workEmail) {

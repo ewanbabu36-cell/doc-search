@@ -402,8 +402,8 @@ export const PartnerContractsVaultView: React.FC = () => {
                     onChange={(e) => setNewSlaTier(e.target.value as any)}
                     style={{ width: '100%', backgroundColor: '#1E293B', border: '1px solid #475569', borderRadius: '6px', padding: '8px 10px', color: '#FFF' }}
                   >
-                    <option value="PLATINUM_99_99">Platinum 99.99% Uptime SLA</option>
-                    <option value="GOLD_99_95">Gold 99.95% Uptime SLA</option>
+                    <option value="PLATINUM_99_99">Platinum Target SLA (Contractual Draft)</option>
+                    <option value="GOLD_99_95">Gold Target SLA (Contractual Draft)</option>
                     <option value="SILVER_99_90">Silver 99.90% Standard SLA</option>
                   </select>
                 </div>

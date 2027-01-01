@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('assetbiomedicalrepository');
 import crypto from 'node:crypto';
 import { eq, and, desc } from '@docsearch/database';
 import {
@@ -285,7 +287,7 @@ export class AssetBiomedicalRepository {
       try {
         const rows = await dbClient.select().from(biomedicalAssets).where(eq(biomedicalAssets.tenantId, tenantId)).orderBy(desc(biomedicalAssets.createdAt));
         if (rows && rows.length > 0) return rows;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     return this.assetsStore.filter(a => a.tenantId === tenantId);
   }
@@ -295,7 +297,7 @@ export class AssetBiomedicalRepository {
       try {
         const [asset] = await dbClient.select().from(biomedicalAssets).where(eq(biomedicalAssets.id, id));
         if (asset && asset.tenantId === tenantId) return asset;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     return this.assetsStore.find(a => a.id === id && a.tenantId === tenantId) || null;
   }
@@ -312,7 +314,7 @@ export class AssetBiomedicalRepository {
       try {
         const [inserted] = await dbClient.insert(biomedicalAssets).values(record as unknown as typeof biomedicalAssets.$inferInsert).returning();
         if (inserted) return inserted;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     this.assetsStore.unshift(record);
     return record;
@@ -330,7 +332,7 @@ export class AssetBiomedicalRepository {
           .where(whereClause)
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     const idx = this.assetsStore.findIndex(a => a.id === id);
     if (idx !== -1) {
@@ -348,7 +350,7 @@ export class AssetBiomedicalRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(biomedicalWorkOrders).where(eq(biomedicalWorkOrders.tenantId, tenantId)).orderBy(desc(biomedicalWorkOrders.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     return this.workOrdersStore.filter(w => w.tenantId === tenantId);
   }
@@ -365,7 +367,7 @@ export class AssetBiomedicalRepository {
       try {
         const [inserted] = await dbClient.insert(biomedicalWorkOrders).values(record as unknown as typeof biomedicalWorkOrders.$inferInsert).returning();
         if (inserted) return inserted;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     this.workOrdersStore.unshift(record);
     return record;
@@ -383,7 +385,7 @@ export class AssetBiomedicalRepository {
           .where(whereClause)
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     const idx = this.workOrdersStore.findIndex(w => w.id === id);
     if (idx !== -1) {
@@ -401,7 +403,7 @@ export class AssetBiomedicalRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(biomedicalPpmSchedules).where(eq(biomedicalPpmSchedules.tenantId, tenantId)).orderBy(desc(biomedicalPpmSchedules.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     return this.ppmStore.filter(p => p.tenantId === tenantId);
   }
@@ -418,7 +420,7 @@ export class AssetBiomedicalRepository {
       try {
         const [inserted] = await dbClient.insert(biomedicalPpmSchedules).values(record as unknown as typeof biomedicalPpmSchedules.$inferInsert).returning();
         if (inserted) return inserted;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     this.ppmStore.unshift(record);
     return record;
@@ -436,7 +438,7 @@ export class AssetBiomedicalRepository {
           .where(whereClause)
           .returning();
         if (updated) return updated;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in assetbiomedicalrepository', { error: String(_err) }); }
     }
     const idx = this.ppmStore.findIndex(p => p.id === id);
     if (idx !== -1) {
@@ -451,108 +453,112 @@ export class AssetBiomedicalRepository {
 
   // Calibration Records
   async getCalibrationRecords(tenantId: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        return await dbClient.select().from(biomedicalCalibrationRecords).where(eq(biomedicalCalibrationRecords.tenantId, tenantId)).orderBy(desc(biomedicalCalibrationRecords.createdAt));
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') return this.calibrationStore.filter(c => c.tenantId === tenantId);
+      throw new Error('Database unavailable for calibration records.');
     }
-    return this.calibrationStore.filter(c => c.tenantId === tenantId);
+    return await dbClient.select().from(biomedicalCalibrationRecords).where(eq(biomedicalCalibrationRecords.tenantId, tenantId)).orderBy(desc(biomedicalCalibrationRecords.createdAt));
   }
 
   async createCalibrationRecord(data: BiomedicalCalibrationRecord, dbClient = getDatabase()) {
     const record: BiomedicalCalibrationRecord = {
-      id: data.id || 'cal_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || crypto.randomUUID(),
       ...data,
       createdAt: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalCalibrationRecords).values(record as unknown as typeof biomedicalCalibrationRecords.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.calibrationStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: calibration record was not persisted.');
     }
-    this.calibrationStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalCalibrationRecords).values(record as unknown as typeof biomedicalCalibrationRecords.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no calibration record.');
+    return inserted;
   }
 
   // Safety Test Records
   async getSafetyTestRecords(tenantId: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        return await dbClient.select().from(biomedicalSafetyTestRecords).where(eq(biomedicalSafetyTestRecords.tenantId, tenantId)).orderBy(desc(biomedicalSafetyTestRecords.createdAt));
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') return this.safetyTestStore.filter(s => s.tenantId === tenantId);
+      throw new Error('Database unavailable for safety test records.');
     }
-    return this.safetyTestStore.filter(s => s.tenantId === tenantId);
+    return await dbClient.select().from(biomedicalSafetyTestRecords).where(eq(biomedicalSafetyTestRecords.tenantId, tenantId)).orderBy(desc(biomedicalSafetyTestRecords.createdAt));
   }
 
   async createSafetyTestRecord(data: BiomedicalSafetyTestRecord, dbClient = getDatabase()) {
     const record: BiomedicalSafetyTestRecord = {
-      id: data.id || 'est_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || crypto.randomUUID(),
       ...data,
       createdAt: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalSafetyTestRecords).values(record as unknown as typeof biomedicalSafetyTestRecords.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.safetyTestStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: safety test record was not persisted.');
     }
-    this.safetyTestStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalSafetyTestRecords).values(record as unknown as typeof biomedicalSafetyTestRecords.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no safety test record.');
+    return inserted;
   }
 
   // Spare Parts
   async getSpareParts(tenantId: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        return await dbClient.select().from(biomedicalSpareParts).where(eq(biomedicalSpareParts.tenantId, tenantId)).orderBy(desc(biomedicalSpareParts.createdAt));
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') return this.sparePartsStore.filter(s => s.tenantId === tenantId);
+      throw new Error('Database unavailable for spare parts.');
     }
-    return this.sparePartsStore.filter(s => s.tenantId === tenantId);
+    return await dbClient.select().from(biomedicalSpareParts).where(eq(biomedicalSpareParts.tenantId, tenantId)).orderBy(desc(biomedicalSpareParts.createdAt));
   }
 
   async createSparePart(data: BiomedicalSparePartRecord, dbClient = getDatabase()) {
     const record: BiomedicalSparePartRecord = {
-      id: data.id || 'spr_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || crypto.randomUUID(),
       ...data,
       stockQuantity: Number(data.stockQuantity) || 0,
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalSpareParts).values(record as unknown as typeof biomedicalSpareParts.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.sparePartsStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: spare part was not persisted.');
     }
-    this.sparePartsStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalSpareParts).values(record as unknown as typeof biomedicalSpareParts.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no spare part.');
+    return inserted;
   }
 
   async recordSparePartUsage(data: Record<string, unknown>, dbClient = getDatabase()) {
     const record = {
-      id: (data['id'] as string) || 'spu_' + Math.random().toString(36).substring(2, 9),
+      id: (data['id'] as string) || crypto.randomUUID(),
       ...data,
       createdAt: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalSparePartUsages).values(record as unknown as typeof biomedicalSparePartUsages.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.sparePartUsagesStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: spare part usage was not persisted.');
     }
-    this.sparePartUsagesStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalSparePartUsages).values(record as unknown as typeof biomedicalSparePartUsages.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no spare part usage record.');
+    return inserted;
   }
 
   // Condemnations
   async getCondemnations(tenantId: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        return await dbClient.select().from(biomedicalCondemnations).where(eq(biomedicalCondemnations.tenantId, tenantId)).orderBy(desc(biomedicalCondemnations.createdAt));
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') return this.condemnationsStore.filter(c => c.tenantId === tenantId);
+      throw new Error('Database unavailable for condemnations.');
     }
-    return this.condemnationsStore.filter(c => c.tenantId === tenantId);
+    return await dbClient.select().from(biomedicalCondemnations).where(eq(biomedicalCondemnations.tenantId, tenantId)).orderBy(desc(biomedicalCondemnations.createdAt));
   }
 
   async createCondemnation(data: BiomedicalCondemnationRecord, dbClient = getDatabase()) {
@@ -563,65 +569,65 @@ export class AssetBiomedicalRepository {
       createdAt: new Date(),
       updatedAt: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalCondemnations).values(record as unknown as typeof biomedicalCondemnations.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.condemnationsStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: condemnation record was not persisted.');
     }
-    this.condemnationsStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalCondemnations).values(record as unknown as typeof biomedicalCondemnations.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no condemnation record.');
+    return inserted;
   }
 
   async updateCondemnation(id: string, updates: Partial<BiomedicalCondemnationRecord>, tenantId?: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        const whereClause = tenantId
-          ? and(eq(biomedicalCondemnations.tenantId, tenantId), eq(biomedicalCondemnations.id, id))
-          : eq(biomedicalCondemnations.id, id);
-        const [updated] = await dbClient
-          .update(biomedicalCondemnations)
-          .set({ ...updates, updatedAt: new Date() } as unknown as Partial<typeof biomedicalCondemnations.$inferInsert>)
-          .where(whereClause)
-          .returning();
-        if (updated) return updated;
-      } catch {}
-    }
-    const idx = this.condemnationsStore.findIndex(c => c.id === id);
-    if (idx !== -1) {
-      const current = this.condemnationsStore[idx];
-      if (current) {
-        this.condemnationsStore[idx] = { ...current, ...updates, updatedAt: new Date() };
-        return this.condemnationsStore[idx];
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        const idx = this.condemnationsStore.findIndex(c => c.id === id);
+        if (idx !== -1 && this.condemnationsStore[idx]) {
+          this.condemnationsStore[idx] = { ...this.condemnationsStore[idx]!, ...updates, updatedAt: new Date() };
+          return this.condemnationsStore[idx];
+        }
+        return null;
       }
+      throw new Error('Database unavailable: condemnation update aborted.');
     }
-    return null;
+    const whereClause = tenantId
+      ? and(eq(biomedicalCondemnations.tenantId, tenantId), eq(biomedicalCondemnations.id, id))
+      : eq(biomedicalCondemnations.id, id);
+    const [updated] = await dbClient
+      .update(biomedicalCondemnations)
+      .set({ ...updates, updatedAt: new Date() } as unknown as Partial<typeof biomedicalCondemnations.$inferInsert>)
+      .where(whereClause)
+      .returning();
+    return updated || null;
   }
 
   // Audit Traces
   async getAuditTraces(tenantId: string, dbClient = getDatabase()) {
-    if (dbClient) {
-      try {
-        const rows = await dbClient.select().from(biomedicalAuditTraces).where(eq(biomedicalAuditTraces.tenantId, tenantId)).orderBy(desc(biomedicalAuditTraces.timestamp));
-        if (rows && rows.length > 0) return rows;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') return this.auditStore.filter(a => a.tenantId === tenantId);
+      throw new Error('Database unavailable for biomedical audit traces.');
     }
-    return this.auditStore.filter(a => a.tenantId === tenantId);
+    return await dbClient.select().from(biomedicalAuditTraces).where(eq(biomedicalAuditTraces.tenantId, tenantId)).orderBy(desc(biomedicalAuditTraces.timestamp));
   }
 
   async appendAuditTrace(data: BiomedicalAuditRecord, dbClient = getDatabase()) {
     const record: BiomedicalAuditRecord = {
-      id: data.id || 'aud_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || crypto.randomUUID(),
       ...data,
       timestamp: new Date()
     };
-    if (dbClient) {
-      try {
-        const [inserted] = await dbClient.insert(biomedicalAuditTraces).values(record as unknown as typeof biomedicalAuditTraces.$inferInsert).returning();
-        if (inserted) return inserted;
-      } catch {}
+    if (!dbClient) {
+      if (process.env['NODE_ENV'] === 'test') {
+        this.auditStore.unshift(record);
+        return record;
+      }
+      throw new Error('Database unavailable: biomedical audit trace was not persisted.');
     }
-    this.auditStore.unshift(record);
-    return record;
+    const [inserted] = await dbClient.insert(biomedicalAuditTraces).values(record as unknown as typeof biomedicalAuditTraces.$inferInsert).returning();
+    if (!inserted) throw new Error('Database insert returned no audit trace.');
+    return inserted;
   }
 }

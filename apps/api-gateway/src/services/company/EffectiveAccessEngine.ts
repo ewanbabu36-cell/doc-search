@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('effectiveaccessengine');
 import {
   getDatabase,
   partnerGovernanceOverrides,
@@ -952,7 +954,7 @@ export class EffectiveAccessEngine {
           billingFreeze = Boolean(gov.billingFreeze);
           commsFreeze = Boolean(gov.communicationFreeze);
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
     }
 
     if (globalFreeze) {
@@ -1052,7 +1054,7 @@ export class EffectiveAccessEngine {
             evaluatedContext: { ...params, action }
           };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
     }
 
     trace.push({
@@ -1076,7 +1078,7 @@ export class EffectiveAccessEngine {
           licRows.find((l) =>
             ['ACTIVE', 'FREE_ACTIVE', 'EXPIRING_SOON', 'RENEWAL_WINDOW', 'GRACE_PERIOD'].includes(String(l.status).toUpperCase())
           ) || licRows[0] || null;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
     }
 
     if (params.requireCommercialRecords && !activeLicenseRow) {
@@ -1181,7 +1183,7 @@ export class EffectiveAccessEngine {
             subRows[0] ||
             null;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
     }
 
     if (params.requireCommercialRecords && !activeSubscriptionRow) {
@@ -1371,7 +1373,7 @@ export class EffectiveAccessEngine {
             activePartnerCapCodes = [targetCap, ...capDef.dependencies];
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
     }
 
     if (!capabilityActive) {
@@ -1614,7 +1616,7 @@ export class EffectiveAccessEngine {
           if (dbRole) {
             // Unprovisioned or custom role with no explicit permissions remains fail-closed
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in effectiveaccessengine', { error: String(_err) }); }
       }
     }
 

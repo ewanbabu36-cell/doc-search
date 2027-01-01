@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 export interface HardwareDeviceRecord {
   id?: string;
   tenantId: string;
@@ -281,7 +282,7 @@ export class HardwareBridgeRepository {
 
   async createDevice(data: HardwareDeviceRecord) {
     const record: HardwareDeviceRecord = {
-      id: data.id || 'dev_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'dev_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       lastHeartbeat: new Date(),
       createdAt: new Date()
@@ -297,7 +298,7 @@ export class HardwareBridgeRepository {
 
   async createScan(data: BarcodeScanRecord) {
     const record: BarcodeScanRecord = {
-      id: data.id || 'scn_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'scn_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       scannedAt: new Date()
     };
@@ -312,7 +313,7 @@ export class HardwareBridgeRepository {
 
   async createRfidRead(data: RfidTagRecord) {
     const record: RfidTagRecord = {
-      id: data.id || 'rfd_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'rfd_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       scannedAt: new Date()
     };
@@ -346,7 +347,7 @@ export class HardwareBridgeRepository {
 
   async createPrintJob(data: ZplPrintJobRecord) {
     const record: ZplPrintJobRecord = {
-      id: data.id || 'prt_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'prt_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       status: data.status || 'PRINTED_SUCCESS',
       createdAt: new Date()
@@ -362,7 +363,7 @@ export class HardwareBridgeRepository {
 
   async appendAuditTrace(data: HardwareAuditTraceRecord) {
     const record: HardwareAuditTraceRecord = {
-      id: data.id || 'aud_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'aud_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       timestamp: new Date()
     };
@@ -381,7 +382,7 @@ export class HardwareBridgeRepository {
 
   async createAnalyzer(data: LabAnalyzerRecord) {
     const record: LabAnalyzerRecord = {
-      id: data.id || 'ana_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'ana_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       lastHeartbeat: new Date(),
       createdAt: new Date()
@@ -402,7 +403,7 @@ export class HardwareBridgeRepository {
   // Analyzer Results
   async createAnalyzerResult(data: AnalyzerResultRecord) {
     const record: AnalyzerResultRecord = {
-      id: data.id || 'anr_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'anr_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date()
     };
@@ -422,7 +423,7 @@ export class HardwareBridgeRepository {
   // QC Runs
   async createQcRun(data: AnalyzerQcRunRecord) {
     const record: AnalyzerQcRunRecord = {
-      id: data.id || 'qcr_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'qcr_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date()
     };
@@ -442,7 +443,7 @@ export class HardwareBridgeRepository {
   // Critical Panic Alerts
   async createPanicAlert(data: AnalyzerPanicAlertRecord) {
     const record: AnalyzerPanicAlertRecord = {
-      id: data.id || 'pnc_' + Math.random().toString(36).substring(2, 9),
+      id: data.id || 'pnc_' + crypto.randomBytes(5).toString('hex').slice(0, 7),
       ...data,
       createdAt: new Date()
     };

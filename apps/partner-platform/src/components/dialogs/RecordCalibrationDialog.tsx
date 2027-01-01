@@ -13,13 +13,13 @@ export const RecordCalibrationDialog: React.FC<Props> = ({ isOpen, assets, onClo
   const [selectedAssetId, setSelectedAssetId] = useState(assets[0]?.id || '');
   const [calibrationDate, setCalibrationDate] = useState(new Date().toISOString().split('T')[0] || '2026-08-30');
   const [validUntilDate, setValidUntilDate] = useState(new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0] || '2027-08-30');
-  const [calibratedByAgency, setCalibratedByAgency] = useState('NABL Certified Biomedical Metrology Services Ltd');
-  const [leadMetrologistName, setLeadMetrologistName] = useState('Dr. S. K. Bhattacharya');
-  const [traceableStandardsUsed, setTraceableStandardsUsed] = useState('Fluke VT900A Gas Flow Analyzer, Fluke ProSim 8');
-  const [tolerancesObserved, setTolerancesObserved] = useState('All output parameters within ±1.5% of reference standard');
+  const [calibratedByAgency, setCalibratedByAgency] = useState('');
+  const [leadMetrologistName, setLeadMetrologistName] = useState('');
+  const [traceableStandardsUsed, setTraceableStandardsUsed] = useState('');
+  const [tolerancesObserved, setTolerancesObserved] = useState('');
   const [status, setStatus] = useState<CalibrationStatus>('CALIBRATED_PASS');
-  const [safetyTestPassed, setSafetyTestPassed] = useState(true);
-  const [remarks, setRemarks] = useState('Equipment compliant with ISO/IEC 17025 calibration standards.');
+  const [safetyTestPassed, setSafetyTestPassed] = useState(false);
+  const [remarks, setRemarks] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;

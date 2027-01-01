@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('companyadminrepository');
 import {
   desc,
   eq,
@@ -221,7 +223,7 @@ export class CompanyAdminRepository {
               startDate: new Date(emp.startDate),
               metadata: emp.metadata ?? {}
             }).onConflictDoNothing();
-          } catch {}
+          } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
         }
       } catch (err) {
         console.error('[CompanyAdminRepository] getEmployees DB error:', err);
@@ -946,7 +948,7 @@ export class CompanyAdminRepository {
               metadata: (r.metadata as Record<string, unknown>) ?? {}
             });
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
 
         // 2. Fetch Core Cryptographically Hashed Security Audit Events
         try {
@@ -970,7 +972,7 @@ export class CompanyAdminRepository {
               }
             });
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
 
         // 3. Ingest Physical PACS Radiology Audit Events
         try {
@@ -991,10 +993,10 @@ export class CompanyAdminRepository {
                   reason: `Radiology PACS Access: ${p.action || 'QUERY'}`,
                   metadata: p
                 });
-              } catch {}
+              } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
             }
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
 
         // 4. Ingest Local Hardware & DSC Signatures Audit Events
         try {
@@ -1015,7 +1017,7 @@ export class CompanyAdminRepository {
                   reason: `Class 3 Digital Certificate Sign: ${d.signerName}`,
                   metadata: d
                 });
-              } catch {}
+              } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
             }
           }
 
@@ -1036,10 +1038,10 @@ export class CompanyAdminRepository {
                   reason: `Local Hardware Agent: ${h.action}`,
                   metadata: h
                 });
-              } catch {}
+              } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
             }
           }
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in companyadminrepository', { error: String(_err) }); }
 
         if (traces.length > 0) {
           // Sort merged stream descending by occurredAt

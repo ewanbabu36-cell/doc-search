@@ -8,7 +8,7 @@ describe('DOC SEARCH Phase 6: OPD Core Master Controlled Verification Suite', ()
   let app;
   let testDb;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -57,7 +57,7 @@ describe('DOC SEARCH Phase 6: OPD Core Master Controlled Verification Suite', ()
 
   before(async () => {
     testDb = await setupTestDatabase();
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     app = await buildApp({ db: testDb });
     await app.ready();

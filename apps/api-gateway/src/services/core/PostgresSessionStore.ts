@@ -41,7 +41,7 @@ export class PostgresSessionStore implements SessionStore {
           status: 'ACTIVE',
           isEmailVerified: true
         }).onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in postgressessionstore', { error: String(_err) }); }
 
       // Ensure tenant exists in core.tenants
       try {
@@ -51,7 +51,7 @@ export class PostgresSessionStore implements SessionStore {
           slug: `tenant-${tenantUuid.slice(0, 8)}`,
           status: 'ACTIVE'
         }).onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in postgressessionstore', { error: String(_err) }); }
 
       await db
         .insert(sessions)
@@ -123,7 +123,7 @@ export class PostgresSessionStore implements SessionStore {
           if (Array.isArray(meta['roles'])) roles = meta['roles'] as RoleType[];
           if (Array.isArray(meta['permissions'])) permissions = meta['permissions'];
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in postgressessionstore', { error: String(_err) }); }
 
       const restoredSession: StoredSession = {
         id: row.id,
@@ -183,7 +183,7 @@ export class PostgresSessionStore implements SessionStore {
           if (Array.isArray(meta['roles'])) roles = meta['roles'] as RoleType[];
           if (Array.isArray(meta['permissions'])) permissions = meta['permissions'];
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in postgressessionstore', { error: String(_err) }); }
 
       const restoredSession: StoredSession = {
         id: row.id,

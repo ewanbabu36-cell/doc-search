@@ -47,7 +47,7 @@ export class MachineFingerprintService {
             timeout: 3000
           });
           systemUuid = out.trim();
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in machinefingerprintservice', { error: String(_err) }); }
       }
     } else if (platform === 'linux') {
       try {
@@ -55,13 +55,13 @@ export class MachineFingerprintService {
         if (fsMod.existsSync('/etc/machine-id')) {
           systemUuid = fsMod.readFileSync('/etc/machine-id', 'utf8').trim();
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in machinefingerprintservice', { error: String(_err) }); }
     } else if (platform === 'darwin') {
       try {
         const out = execSync('ioreg -rd1 -c IOPlatformExpertDevice', { encoding: 'utf8', timeout: 3000 });
         const match = out.match(/"IOPlatformUUID"\s*=\s*"([^"]+)"/);
         if (match && match[1]) systemUuid = match[1];
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in machinefingerprintservice', { error: String(_err) }); }
     }
 
     const nets = os.networkInterfaces();

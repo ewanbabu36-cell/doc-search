@@ -685,7 +685,7 @@ export class WholesaleInvoiceIngestionService {
     for (const p of candidates) {
       try {
         return await fs.promises.readFile(p, 'utf8');
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in wholesaleinvoiceingestionservice', { error: String(_err) }); }
     }
 
     // Dynamic authoritative fallback
@@ -762,7 +762,7 @@ export class WholesaleInvoiceIngestionService {
             rawFacilityType = String(meta['partnerType'] || meta['facilityType'] || meta['organizationType'] || '');
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in wholesaleinvoiceingestionservice', { error: String(_err) }); }
     }
 
     if (!rawFacilityType) {
@@ -780,7 +780,7 @@ export class WholesaleInvoiceIngestionService {
             mAny.type || mAny.partnerType || mAny.category || mAny.organizationType || mAny.details?.['Partner Category'] || ''
           );
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in wholesaleinvoiceingestionservice', { error: String(_err) }); }
     }
 
     // Check license & plan metadata
@@ -1032,7 +1032,7 @@ export class WholesaleInvoiceIngestionService {
         invoiceDate: structuredInvoice.invoiceDate || new Date().toISOString(),
         items: structuredInvoice.items.map((it: any) => ({
           itemDescription: it.brandName || it.genericName || it.name || it.itemDescription,
-          batchNumber: it.batchNumber || `BATCH-${Math.floor(1000 + Math.random() * 9000)}`,
+          batchNumber: it.batchNumber || `BATCH-${crypto.randomInt(1000, 10000)}`,
           expiryDate: it.expiryDate || new Date(Date.now() + 365 * 86400000).toISOString(),
           billedQuantity: Number(it.billedQuantity || it.quantity) || 1,
           freeQuantity: Number(it.freeQuantity) || 0,
@@ -1130,7 +1130,7 @@ export class WholesaleInvoiceIngestionService {
           .limit(1);
         if (firstF?.id) branchId = firstF.id;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in wholesaleinvoiceingestionservice', { error: String(_err) }); }
 
     if (!partnerId || !organizationId || !branchId) {
       try {
@@ -1138,7 +1138,7 @@ export class WholesaleInvoiceIngestionService {
         if (!partnerId) partnerId = defaults.partnerId;
         if (!organizationId) organizationId = defaults.organizationId;
         if (!branchId) branchId = defaults.branchId;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in wholesaleinvoiceingestionservice', { error: String(_err) }); }
     }
 
     if (!partnerId) partnerId = '11111111-1111-4111-8111-111111111101';
@@ -1380,7 +1380,7 @@ export class WholesaleInvoiceIngestionService {
     }
 
     const customerId = crypto.randomUUID();
-    const customerCode = `CUST-${Math.floor(10000 + Math.random() * 90000)}`;
+    const customerCode = `CUST-${crypto.randomInt(10000, 100000)}`;
     const now = new Date().toISOString();
 
     const customer: StoredWholesaleCustomer = {
@@ -1445,7 +1445,7 @@ export class WholesaleInvoiceIngestionService {
     }
 
     const orderId = crypto.randomUUID();
-    const orderNumber = `SO-WS-${Math.floor(100000 + Math.random() * 900000)}`;
+    const orderNumber = `SO-WS-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date().toISOString();
 
     let subtotal = 0;
@@ -1605,8 +1605,8 @@ export class WholesaleInvoiceIngestionService {
       await this.allocateWholesaleSalesOrder(session, orderId);
     }
 
-    const challanNumber = `CHL-WS-${Math.floor(100000 + Math.random() * 900000)}`;
-    const invoiceNumber = `INV-WS-${Math.floor(100000 + Math.random() * 900000)}`;
+    const challanNumber = `CHL-WS-${crypto.randomInt(100000, 1000000)}`;
+    const invoiceNumber = `INV-WS-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
     await withSecurityContext(getDatabase(), session, async (tx) => {

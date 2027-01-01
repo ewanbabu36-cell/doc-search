@@ -8,7 +8,7 @@ describe('Pharmacy & Dispensing Vertical Slice: Rx -> Queue -> FEFO -> Dispense 
   let app;
   let testDb;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -50,7 +50,7 @@ describe('Pharmacy & Dispensing Vertical Slice: Rx -> Queue -> FEFO -> Dispense 
 
   before(async () => {
     testDb = await setupTestDatabase();
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'development';
     app = await buildApp();
     await app.ready();

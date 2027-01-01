@@ -9,7 +9,8 @@ import {
 } from '@docsearch/auth';
 import { getDatabase, users, eq } from '@docsearch/database';
 import { env } from '../../config/env.js';
-import { createLogger } from '@docsearch/shared-core';
+import { distributedCache } from '../cache/DistributedCacheService.js';
+import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 
 const logger = createLogger('mfa-service');
 
@@ -91,8 +92,22 @@ export class MfaService {
           return record;
         }
       } catch (err) {
-        logger.warn('MFA metadata read warning', { error: String(err) });
+        logger.error('MFA metadata read failed', { error: String(err) });
+        if (env.NODE_ENV === 'production') {
+          throw new AppError({
+            message: 'Authentication MFA verification store unavailable. Please retry shortly.',
+            code: ErrorCode.SERVICE_UNAVAILABLE,
+            statusCode: 503
+          });
+        }
       }
+    }
+    if (env.NODE_ENV === 'production' && (!db || !isUuid(userId))) {
+      throw new AppError({
+        message: 'MFA store requires a verified database connection and UUID user identity in production.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
     }
     return (
       this.memoryStore.get(userId) || {
@@ -103,7 +118,6 @@ export class MfaService {
   }
 
   private async writeRecord(userId: string, record: StoredMfaRecord): Promise<void> {
-    this.memoryStore.set(userId, record);
     const db = getDatabase();
     if (db && isUuid(userId)) {
       try {
@@ -124,11 +138,32 @@ export class MfaService {
               updatedAt: new Date()
             })
             .where(eq(users.id, userId));
+        } else if (env.NODE_ENV === 'production') {
+          throw new AppError({
+            message: 'Cannot persist MFA state: user account record not found.',
+            code: ErrorCode.NOT_FOUND,
+            statusCode: 404
+          });
         }
       } catch (err) {
-        logger.warn('MFA metadata write warning', { error: String(err) });
+        if (err instanceof AppError) throw err;
+        logger.error('MFA metadata write failed', { error: String(err) });
+        if (env.NODE_ENV === 'production') {
+          throw new AppError({
+            message: 'Authentication MFA verification store failed to persist state.',
+            code: ErrorCode.SERVICE_UNAVAILABLE,
+            statusCode: 503
+          });
+        }
       }
+    } else if (env.NODE_ENV === 'production') {
+      throw new AppError({
+        message: 'MFA persistence requires a verified database connection and UUID user identity in production.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
     }
+    this.memoryStore.set(userId, record);
   }
 
   async getStatus(userId: string): Promise<{
@@ -226,9 +261,17 @@ export class MfaService {
       if (!res.valid || res.matchedStep === null) {
         return { verified: false, method: null, reason: 'Invalid authenticator verification code.' };
       }
-      if (rec.lastUsedCounterStep !== undefined && res.matchedStep <= rec.lastUsedCounterStep) {
+      const cacheKey = `mfa:last-step:${userId}`;
+      const cachedStepRaw = await distributedCache.get<number>(cacheKey);
+      const cachedStep = typeof cachedStepRaw === 'number' && Number.isFinite(cachedStepRaw) ? cachedStepRaw : undefined;
+      const effectiveLastStep =
+        rec.lastUsedCounterStep !== undefined && cachedStep !== undefined
+          ? Math.max(rec.lastUsedCounterStep, cachedStep)
+          : rec.lastUsedCounterStep ?? cachedStep;
+      if (effectiveLastStep !== undefined && res.matchedStep <= effectiveLastStep) {
         return { verified: false, method: null, reason: 'TOTP code already used. Wait for the next 30-second code.' };
       }
+      await distributedCache.set(cacheKey, res.matchedStep, 120);
       await this.writeRecord(userId, {
         ...rec,
         lastVerifiedAt: new Date().toISOString(),

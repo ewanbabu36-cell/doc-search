@@ -36,25 +36,26 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
 }) => {
   const [step, setStep] = useState<'OCR_INSURANCE' | 'CLINICAL_INTAKE' | 'CONSENT_SIGN' | 'FAST_PASS'>('OCR_INSURANCE');
   
-  // OCR & Insurance State
+  // OCR & Insurance State (strictly empty until user enters or verified provider scans)
   const [isOcrProcessing, setIsOcrProcessing] = useState(false);
   const [cardUploaded, setCardUploaded] = useState(false);
-  const [insurerName, setInsurerName] = useState('Star Health & Allied Insurance');
-  const [policyNumber, setPolicyNumber] = useState('STAR-HLTH-2026-98124');
-  const [memberId, setMemberId] = useState('MEM-IND-77821');
-  const [abhaId, setAbhaId] = useState('91-8822-4411-9012@abdm');
-  const [patientName, setPatientName] = useState('Vikramaditya Sharma');
-  const [mobile] = useState('+91 98765 43210');
+  const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const [insurerName, setInsurerName] = useState('');
+  const [policyNumber, setPolicyNumber] = useState('');
+  const [memberId, setMemberId] = useState('');
+  const [abhaId, setAbhaId] = useState('');
+  const [patientName, setPatientName] = useState('');
+  const [mobile] = useState(() => patientApi.getCurrentPatient()?.phone || '');
 
-  // Clinical Intake State
-  const [chiefComplaints, setChiefComplaints] = useState('Severe lower back pain and stiffness since 3 days');
-  const [selectedAllergies, setSelectedAllergies] = useState<string[]>(['Penicillin']);
-  const [selectedConditions, setSelectedConditions] = useState<string[]>(['Hypertension / BP']);
-  const [currentMedications, setCurrentMedications] = useState('Telmisartan 40mg OD');
+  // Clinical Intake State (never pre-fill clinical allergies/conditions/medications)
+  const [chiefComplaints, setChiefComplaints] = useState('');
+  const [selectedAllergies, setSelectedAllergies] = useState<string[]>([]);
+  const [selectedConditions, setSelectedConditions] = useState<string[]>([]);
+  const [currentMedications, setCurrentMedications] = useState('');
 
-  // Consent & Signature State
-  const [consentAgreed, setConsentAgreed] = useState(true);
-  const [signatureText, setSignatureText] = useState('V. Sharma');
+  // Consent & Signature State (must be explicitly checked and signed by patient)
+  const [consentAgreed, setConsentAgreed] = useState(false);
+  const [signatureText, setSignatureText] = useState('');
 
   if (!isOpen) return null;
 
@@ -85,15 +86,9 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
   };
 
   const handleSimulateOcr = () => {
-    setIsOcrProcessing(true);
-    setTimeout(() => {
-      setIsOcrProcessing(false);
-      setCardUploaded(true);
-      setInsurerName('HDFC ERGO Health (Optima Secure)');
-      setPolicyNumber('HDFC-SEC-2026-88410');
-      setMemberId('HDFC-MEM-40912');
-      setAbhaId('91-8822-4411-9012@abdm');
-    }, 1200);
+    setIsOcrProcessing(false);
+    setCardUploaded(false);
+    setOcrNotice('Automated insurance card OCR is not configured in this environment. Please type your policy details manually.');
   };
 
   const handleFinishIntake = async () => {
@@ -284,13 +279,17 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
                     onClick={() => {
                       setCardUploaded(true);
                       setInsurerName('Ayushman Bharat PM-JAY');
-                      setPolicyNumber('PMJAY-GOLD-2026-99120');
-                      setMemberId('ABHA-CARD-99120');
+                      setOcrNotice('Enter your official PM-JAY Golden Card ID and ABHA ID manually below (no live TMS lookup in this environment).');
                     }}
                   >
-                    🇮🇳 Use Ayushman Bharat Golden Card
+                    🇮🇳 Enter Ayushman Bharat Details Manually
                   </Button>
                 </div>
+                {ocrNotice && (
+                  <div role="status" style={{ marginTop: '12px', padding: '8px 12px', borderRadius: '8px', backgroundColor: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(245, 158, 11, 0.45)', color: '#FDE68A', fontSize: '0.78rem', textAlign: 'left' }}>
+                    {ocrNotice}
+                  </div>
+                )}
               </div>
 
               {cardUploaded && (
@@ -306,8 +305,8 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ color: '#10B981', fontWeight: 900 }}>✓ OCR Extraction Successful:</span>
-                    <Badge variant="success">99.4% Confidence</Badge>
+                    <span style={{ color: '#FDE68A', fontWeight: 900 }}>Manual Insurance Entry (Verify Against Original Card)</span>
+                    <Badge variant="warning">Unverified Self-Entry</Badge>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
@@ -364,6 +363,25 @@ export const PaperlessPreArrivalIntakeModal: React.FC<PaperlessPreArrivalIntakeM
                           borderRadius: '8px',
                           color: '#38BDF8',
                           fontWeight: 700,
+                          fontSize: '0.85rem'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.75rem', color: '#94A3B8' }}>Member ID</label>
+                      <input
+                        type="text"
+                        value={memberId}
+                        onChange={(e) => setMemberId(e.target.value)}
+                        style={{
+                          width: '100%',
+                          marginTop: '4px',
+                          padding: '8px 12px',
+                          backgroundColor: '#1E293B',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          borderRadius: '8px',
+                          color: '#F8FAFC',
                           fontSize: '0.85rem'
                         }}
                       />

@@ -173,61 +173,10 @@ export const DocSearchHealthOSContainer: React.FC<DocSearchHealthOSContainerProp
     }
   }, []);
 
-  // --- MULTI-PATIENT SESSION MEMORY & TABSTRIP STATE ---
-  const [patientTabs, setPatientTabs] = useState<ActivePatientTab[]>([
-    {
-      encounterId: 'enc-2026-0001',
-      patientId: 'pat-2026-0001',
-      patientName: 'Aarav Sharma',
-      mrn: 'MRN-2026-0001',
-      acuity: 'ROUTINE',
-      ageGender: '34y / Male',
-      gender: 'MALE',
-      age: 34,
-      abhaId: '91-8842-1094-3321',
-      bedNumber: 'OPD Token Q-001',
-      allergies: ['Penicillin (Severe)', 'Amoxicillin'],
-      chronicConditions: ['Type 2 Diabetes (E11.9)', 'Essential Hypertension (I10)'],
-      department: 'General Medicine',
-      attendingDoctor: 'Dr. Rajesh Sharma, MD',
-      chiefComplaint: 'Severe headache, dizziness, BP 160/100 mmHg',
-      vitals: {
-        bp: '160/100',
-        pulse: 88,
-        spo2: 98,
-        temp: 98.6,
-        news2: 2,
-      },
-      activeSubModule: 'clinical-consultation',
-    },
-    {
-      encounterId: 'enc-2026-0002',
-      patientId: 'pat-2026-0002',
-      patientName: 'Priya Patel',
-      mrn: 'MRN-2026-0002',
-      acuity: 'EMERGENCY',
-      ageGender: '28y / Female',
-      gender: 'FEMALE',
-      age: 28,
-      abhaId: '91-4412-9981-1122',
-      bedNumber: 'ICU Bed 01',
-      allergies: ['Sulfa Antibiotics', 'Aspirin'],
-      chronicConditions: ['Acute Severe Sepsis', 'Severe Hyperkalemia (K+ 6.8 mEq/L)'],
-      department: 'Critical Care / ICU',
-      attendingDoctor: 'Dr. Alok Verma, MD (Crit Care)',
-      chiefComplaint: 'Septic shock, high fever 102.8°F, dyspnea, oliguria',
-      vitals: {
-        bp: '85/55',
-        pulse: 128,
-        spo2: 91,
-        temp: 102.8,
-        news2: 9,
-      },
-      activeSubModule: 'inpatient-management',
-    },
-  ]);
+  // --- MULTI-PATIENT SESSION MEMORY & TABSTRIP STATE (zero fabricated patient allergies/vitals) ---
+  const [patientTabs, setPatientTabs] = useState<ActivePatientTab[]>([]);
 
-  const [activePatientTabId, setActivePatientTabId] = useState<string | null>('enc-2026-0001');
+  const [activePatientTabId, setActivePatientTabId] = useState<string | null>(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
   const [activeTrayType, setActiveTrayType] = useState<SlideOverTrayType>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -548,18 +497,18 @@ export const DocSearchHealthOSContainer: React.FC<DocSearchHealthOSContainerProp
                   <DomainErrorBoundary domainName="Patient Health 360 & ABHA Locker">
                     <Aarogya360PatientPortalView
                       profile={{
-                        id: 'a1b2c3d4-e5f6-4a1b-8c2d-9e0f1a2b3c4d',
-                        patientMrn: 'MRN-2026-9021',
-                        abhaNumber: '91-8842-1094-3321',
-                        abhaAddress: `${(currentUser.name || 'patient').toLowerCase().replace(/[^a-z0-9]/g, '.')}@abdm`,
-                        fullName: currentUser.name || 'Priya Sharma',
-                        mobileNumber: '+91 98765 43210',
-                        dateOfBirth: '1998-05-14',
-                        gender: 'Female',
-                        bloodGroup: 'B+',
-                        activePrescriptionsCount: 3,
-                        upcomingAppointmentsCount: 1,
-                        totalHealthRecordsCount: 12,
+                        id: currentUser.id || '',
+                        patientMrn: 'NOT_ASSIGNED',
+                        abhaNumber: '',
+                        abhaAddress: '',
+                        fullName: currentUser.name || 'Signed-In User',
+                        mobileNumber: '',
+                        dateOfBirth: '',
+                        gender: 'Other',
+                        bloodGroup: 'Not Set',
+                        activePrescriptionsCount: 0,
+                        upcomingAppointmentsCount: 0,
+                        totalHealthRecordsCount: 0,
                         portalRole: 'PATIENT_PRIMARY' as const
                       }}
                     />

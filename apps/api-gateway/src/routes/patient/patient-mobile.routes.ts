@@ -81,7 +81,9 @@ function verifyPatientSessionToken(
   try {
     const rawJwt = token.startsWith('PAT-') ? token.slice(4) : token;
     const claims = verifyJwt<PatientSessionClaims>(rawJwt, {
-      secret: env.JWT_SECRET
+      secret: env.JWT_SECRET,
+      expectedIssuer: env.JWT_ISSUER,
+      expectedAudience: env.JWT_AUDIENCE
     });
 
     if (!claims.sub) {
@@ -352,6 +354,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
           },
           {
             secret: env.JWT_SECRET,
+            issuer: env.JWT_ISSUER,
+            audience: env.JWT_AUDIENCE,
             expiresInSeconds: 30 * 86400
           }
         );
@@ -367,8 +371,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
             age,
             gender: pat.gender || 'MALE',
             phone: withCountry,
-            bloodGroup: pat.bloodGroup || 'B +ve',
-            allergies: (pat.metadata as any)?.allergies || ['Penicillin (Mild)'],
+            bloodGroup: pat.bloodGroup || null,
+            allergies: Array.isArray((pat.metadata as any)?.allergies) ? (pat.metadata as any).allergies : [],
             activeToken
           }
         });
@@ -418,8 +422,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
             age,
             gender: pat.gender || 'MALE',
             phone: withCountry,
-            bloodGroup: pat.bloodGroup || 'B +ve',
-            allergies: (pat.metadata as any)?.allergies || ['Penicillin (Mild)'],
+            bloodGroup: pat.bloodGroup || null,
+            allergies: Array.isArray((pat.metadata as any)?.allergies) ? (pat.metadata as any).allergies : [],
             activeToken
           });
         }
@@ -512,6 +516,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
       },
       {
         secret: env.JWT_SECRET,
+        issuer: env.JWT_ISSUER,
+        audience: env.JWT_AUDIENCE,
         expiresInSeconds: 30 * 86400
       }
     );
@@ -527,8 +533,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         age,
         gender: patientRecord.gender || 'MALE',
         phone: withCountry,
-        bloodGroup: patientRecord.bloodGroup || 'B +ve',
-        allergies: (patientRecord.metadata as any)?.allergies || ['Penicillin (Mild)'],
+        bloodGroup: patientRecord.bloodGroup || null,
+        allergies: Array.isArray((patientRecord.metadata as any)?.allergies) ? (patientRecord.metadata as any).allergies : [],
         activeToken
       }
     });
@@ -594,8 +600,8 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         age,
         gender: pat.gender || 'MALE',
         phone: withCountry,
-        bloodGroup: pat.bloodGroup || 'B +ve',
-        allergies: (pat.metadata as any)?.allergies || ['Penicillin (Mild)'],
+        bloodGroup: pat.bloodGroup || null,
+        allergies: Array.isArray((pat.metadata as any)?.allergies) ? (pat.metadata as any).allergies : [],
         activeToken
       });
     }
@@ -685,7 +691,7 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         age,
         gender: newPat.gender || 'MALE',
         phone: withCountry,
-        bloodGroup: payload.bloodGroup || 'B +ve',
+        bloodGroup: payload.bloodGroup || null,
         allergies: [],
         activeToken: null
       }
@@ -1964,7 +1970,7 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
         age: 34,
         gender: p.gender || 'MALE',
         phone: meta['phone'] || meta['mobile'] || meta['mobileNumber'] || '',
-        bloodGroup: p.bloodGroup || 'O+',
+        bloodGroup: p.bloodGroup || null,
         allergies: [],
         abhaId: meta['abhaId'] || meta['abhaNumber'] || null,
         abhaAddress: meta['abhaAddress'] || null,

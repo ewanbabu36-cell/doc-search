@@ -5,6 +5,7 @@ import { createLogger } from '@docsearch/shared-core';
 import { getDatabase, sql, withSecurityContext } from '@docsearch/database';
 import { authenticate, requireTenantId } from '../../plugins/auth-guard.js';
 import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
+import { env } from '../../config/env.js';
 
 const logger = createLogger('telemedicine-signaling');
 
@@ -188,11 +189,12 @@ export const telemedicineSignalingRoutes: FastifyPluginAsync = async (app) => {
     const peerRole = role === 'DOCTOR' ? 'PATIENT' : 'DOCTOR';
 
     const origin = req.headers.origin;
+    const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
     reply.raw.setHeader('Content-Type', 'text/event-stream');
     reply.raw.setHeader('Cache-Control', 'no-cache, no-transform');
     reply.raw.setHeader('Connection', 'keep-alive');
     reply.raw.setHeader('X-Accel-Buffering', 'no');
-    if (origin) {
+    if (origin && allowedOrigins.includes(origin)) {
       reply.raw.setHeader('Access-Control-Allow-Origin', origin);
       reply.raw.setHeader('Access-Control-Allow-Credentials', 'true');
       reply.raw.setHeader('Vary', 'Origin');

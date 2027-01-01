@@ -271,8 +271,24 @@ export class DoubleEntryAccountingService {
           });
         }
       } catch (dbErr: any) {
-        logger.warn('Could not insert double-entry lines into database table', { error: String(dbErr) });
+        this.inMemoryJournals.delete(storeKey);
+        logger.error('Failed to persist double-entry journal lines into database', {
+          journalNumber,
+          error: String(dbErr)
+        });
+        throw new AppError({
+          message: `Double-entry journal ${journalNumber} could not be persisted to database.`,
+          code: ErrorCode.DATABASE_ERROR,
+          statusCode: 500
+        });
       }
+    } else if (process.env['NODE_ENV'] === 'production') {
+      this.inMemoryJournals.delete(storeKey);
+      throw new AppError({
+        message: 'Double-entry journal posting requires an active database transaction in production.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
     }
 
     return journal;

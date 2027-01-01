@@ -29,14 +29,14 @@ export const News2ClinicalAlertModal: React.FC<News2ClinicalAlertModalProps> = (
 
   const partnerProfile = getUnifiedPartnerProfile();
   const currentPatient = patient || {
-    id: 'pat-101',
-    uhid: 'UHID-2026-0812',
-    name: 'Rahul Verma',
-    age: 42,
-    gender: 'MALE',
-    bloodGroup: 'B+',
-    bedNumber: 'ICU-04',
-    wardName: 'Cardiology Critical Care (ICU)',
+    id: '',
+    uhid: 'UNASSIGNED',
+    name: 'No Patient Selected',
+    age: 0,
+    gender: 'OTHER',
+    bloodGroup: 'Unknown',
+    bedNumber: 'Unassigned',
+    wardName: 'Unassigned',
     doctorName: partnerProfile.doctorName ? `${partnerProfile.doctorName} (${partnerProfile.doctorDegree || 'Attending Physician'})` : 'Attending Physician'
   };
 

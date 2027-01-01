@@ -8,7 +8,7 @@ import { setupTestDatabase } from '@docsearch/database';
 describe('Founder Approval Governance Workflow: Strict Sign-off Enforcement', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -32,7 +32,7 @@ describe('Founder Approval Governance Workflow: Strict Sign-off Enforcement', ()
 
   before(async () => {
     await setupTestDatabase();
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['JWT_ISSUER'] = ISSUER;
     process.env['JWT_AUDIENCE'] = AUDIENCE;
     process.env['NODE_ENV'] = 'development';

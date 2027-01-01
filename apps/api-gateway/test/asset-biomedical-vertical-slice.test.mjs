@@ -7,7 +7,7 @@ import { setupTestDatabase } from '@docsearch/database';
 describe('Domain 2.19 — Asset & Biomedical (HTM) Vertical Slice Test Suite', () => {
   let app;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 

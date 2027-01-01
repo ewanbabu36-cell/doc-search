@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { SessionContext } from '@docsearch/auth';
-import { AppError, ErrorCode, normalizePhoneNumber } from '@docsearch/shared-core';
+import { AppError, ErrorCode, normalizePhoneNumber, createLogger } from '@docsearch/shared-core';
 import {
   getDatabase,
   patients,
@@ -11,6 +11,7 @@ import {
 import { clinicalWorkflowRepository } from '../../repositories/partner/ClinicalWorkflowRepository.js';
 import { identitySecurityFoundationService } from '../security/IdentitySecurityFoundationService.js';
 import { universalHealthcareWorkflowEngineService } from '../workflow/UniversalHealthcareWorkflowEngineService.js';
+const logger = createLogger('patient360continuityservice');
 
 export type UniversalEntityNumberType =
   | 'PATIENT'
@@ -1453,7 +1454,7 @@ export class Patient360ContinuityService {
         dateOfBirth: pat.dateOfBirth,
         ...(pat.mobileNumber ? { mobileNumber: pat.mobileNumber } : {})
       });
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
 
     await this.appendLineageAndTimeline({
       who: session.userId,
@@ -1789,7 +1790,7 @@ export class Patient360ContinuityService {
             }
           }
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
     }
 
     let list = Array.from(this.patientsById.values()).filter((p) => {
@@ -2041,7 +2042,7 @@ export class Patient360ContinuityService {
       if (dbEnc?.id) {
         dbEncounterId = dbEnc.id;
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
 
     const nowIso = new Date().toISOString();
     const encounter: CanonicalEncounterRecord = {
@@ -2821,7 +2822,7 @@ export class Patient360ContinuityService {
           transitionCode: 'VERIFY'
         });
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
 
     if (input.idempotencyKey) {
       this.idempotencyRecords.set(`RES:${tenantId}:${input.idempotencyKey}`, resultRecord);
@@ -3486,7 +3487,7 @@ export class Patient360ContinuityService {
           }
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
 
     const events = this.reconstructPatientTimelineFromSources(session.tenantId, pat.patientId);
     if (pagination && (pagination.limit !== undefined || pagination.offset !== undefined)) {
@@ -3616,7 +3617,7 @@ export class Patient360ContinuityService {
           }
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in patient360continuityservice', { error: String(_err) }); }
 
     const cacheKey = `${tenantId}:${pat.patientId}`;
     const currentVer = this.patientProjectionVersion.get(cacheKey) || 1;

@@ -804,7 +804,7 @@ export class PartnerRepository {
   ): Promise<DirectoryIntelligenceSummary> {
     try {
       await partnerOnboardingRepository.seedBaselinePartnersIfEmpty(dbClient);
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnerrepository', { error: String(_err) }); }
 
     let profiles: PartnerProfile[] = [];
     let staged: PartnerOnboardingStagedRegistration[] = [];
@@ -1205,7 +1205,7 @@ export class PartnerRepository {
   ): Promise<DirectoryResponse> {
     try {
       await partnerOnboardingRepository.seedBaselinePartnersIfEmpty(dbClient);
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnerrepository', { error: String(_err) }); }
 
     let profiles: PartnerProfile[] = [];
     let staged: PartnerOnboardingStagedRegistration[] = [];
@@ -1736,7 +1736,7 @@ export class PartnerRepository {
           )
           .limit(1);
         if (foundStaged) stagedRow = foundStaged;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerrepository', { error: String(_err) }); }
     }
 
     if (!partner && !stagedRow) {
@@ -1980,7 +1980,7 @@ export class PartnerRepository {
             potentialMatchPartnerId: match.id
           };
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerrepository', { error: String(_err) }); }
     }
 
     const profile360Loc = resolvePartnerLocation(effectiveLegalName || effectiveTradeName, partner?.metadata, payload);
@@ -2112,7 +2112,7 @@ export class PartnerRepository {
   ): Promise<PartnerAnalyticsSummary> {
     try {
       await partnerOnboardingRepository.seedBaselinePartnersIfEmpty(dbClient);
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in partnerrepository', { error: String(_err) }); }
 
     let profiles: PartnerProfile[] = [];
     let staged: PartnerOnboardingStagedRegistration[] = [];

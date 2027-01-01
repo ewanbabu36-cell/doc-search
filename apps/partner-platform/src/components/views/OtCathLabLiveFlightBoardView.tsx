@@ -333,6 +333,9 @@ export const OtCathLabLiveFlightBoardView: React.FC<OtCathLabLiveFlightBoardView
         gap: '20px'
       }}
     >
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Displays static sample theatre cases unless live OT schedule props are supplied.
+      </div>
       {/* Toast Notification */}
       {toastMessage && (
         <div

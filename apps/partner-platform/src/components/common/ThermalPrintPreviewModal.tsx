@@ -91,17 +91,17 @@ export const ThermalPrintPreviewModal: React.FC<ThermalPrintPreviewModalProps> =
 
   const currentPatient = patient || {
     id: 'pat-default',
-    uhid: 'UHID-NEW',
+    uhid: 'UHID-UNASSIGNED',
     name: 'Patient',
-    age: 30,
-    gender: 'MALE',
-    bloodGroup: 'O+',
+    age: 0,
+    gender: 'OTHER',
+    bloodGroup: 'Unknown',
     bedNumber: 'OPD',
     wardName: 'Outpatient Clinic',
-    opdToken: 1,
+    opdToken: 0,
     doctorName: partnerProfile.doctorName || 'Attending Physician',
-    diagnosis: 'Routine Clinical Evaluation',
-    allergies: ['None Reported']
+    diagnosis: 'Not recorded',
+    allergies: []
   };
 
   const handleTriggerPrint = () => {

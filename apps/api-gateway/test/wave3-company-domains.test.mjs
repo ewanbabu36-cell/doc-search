@@ -6,7 +6,7 @@ import { setupTestDatabase } from '@docsearch/database';
 
 describe('Wave 3 — Company Platform 15-Domain Real Integration Suite', () => {
   let app;
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 

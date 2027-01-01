@@ -42,7 +42,8 @@ import {
   type License,
   type Plan
 } from '@docsearch/database';
-import { AppError, ErrorCode, normalizeFacilityProfile } from '@docsearch/shared-core';
+import { AppError, ErrorCode, normalizeFacilityProfile, createLogger } from '@docsearch/shared-core';
+const logger = createLogger('partnerservice');
 
 export interface CreatePartnerOnboardingInput {
   tenantId?: string | undefined;
@@ -241,7 +242,7 @@ export class PartnerService {
             .onConflictDoNothing();
 
           plan = await productRepository.findPlanById(planId, tx);
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
       }
 
       if (!plan) {
@@ -277,7 +278,7 @@ export class PartnerService {
             status: 'ACTIVE'
           })
           .onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
 
       // 4. Create Partner Profile
       const partnerId = crypto.randomUUID();
@@ -422,7 +423,7 @@ export class PartnerService {
             status: 'ACTIVE'
           })
           .onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
 
       // 6. Assign Plan in partnerPlanAssignments
       try {
@@ -439,7 +440,7 @@ export class PartnerService {
             metadata: { billingCycle, isTrial }
           })
           .onConflictDoNothing();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
 
       // 7. Create Commercial Subscription
       const subscriptionId = crypto.randomUUID();
@@ -743,7 +744,7 @@ export class PartnerService {
           .where(eq(operationalOrganizations.partnerId, partnerId))
           .limit(1);
         if (org) orgId = org.id;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
 
       await tx
         .insert(operationalFacilities)
@@ -1017,7 +1018,7 @@ export class PartnerService {
             status: 'ACTIVE',
             metadata: {}
           });
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in partnerservice', { error: String(_err) }); }
       }
 
       let organizationId = '00000000-0000-4000-8000-000000000002';
@@ -1111,7 +1112,7 @@ export class PartnerService {
       }
 
       const staffId = crypto.randomUUID();
-      const codeRand = Math.floor(1000 + Math.random() * 9000);
+      const codeRand = crypto.randomInt(1000, 10000);
       const staffCode = `STF-${codeRand}`;
 
       const [createdStaff] = await tx

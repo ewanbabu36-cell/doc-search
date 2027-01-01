@@ -295,7 +295,7 @@ export const ExecutiveCommandCenterOverviewView: React.FC<Props> = ({
             <span className="text-lg">🇮🇳</span>
             <h3 className="text-sm font-bold text-gray-900">National Health Authority (NHA) ABDM 2.0 Telemetry Scorecard</h3>
           </div>
-          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">ABDM Certified Level 3 HMIS</span>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">ABDM Telemetry Preview (No Live Credentials)</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -303,13 +303,13 @@ export const ExecutiveCommandCenterOverviewView: React.FC<Props> = ({
           <div className="p-3 bg-white rounded-lg border shadow-sm space-y-2">
             <div className="flex justify-between items-center">
               <span className="font-bold text-gray-800">Milestone 1: ABHA Linked Patients</span>
-              <Badge variant="success">94.2% (Target: &gt;90%)</Badge>
+              <Badge variant="warning">Pending Live Sync</Badge>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
-              <div className="bg-emerald-500 h-2 rounded-full" style={{ width: '94.2%' }}></div>
+              <div className="bg-slate-400 h-2 rounded-full" style={{ width: '0%' }}></div>
             </div>
             <p className="text-[11px] text-gray-600">
-              1,418 of 1,505 registered patients mapped with 14-digit ABHA ID & digital QR token scan.
+              Connect NHA ABDM credentials to measure live patient ABHA linkage rate.
             </p>
           </div>
 
@@ -317,7 +317,7 @@ export const ExecutiveCommandCenterOverviewView: React.FC<Props> = ({
           <div className="p-3 bg-white rounded-lg border shadow-sm space-y-2">
             <div className="flex justify-between items-center">
               <span className="font-bold text-gray-800">Milestone 2: NRCES FHIR e-Prescriptions</span>
-              <Badge variant="success">88.6% (Target: &gt;85%)</Badge>
+              <Badge variant="warning">Pending Live Sync</Badge>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
               <div className="bg-blue-600 h-2 rounded-full" style={{ width: '88.6%' }}></div>

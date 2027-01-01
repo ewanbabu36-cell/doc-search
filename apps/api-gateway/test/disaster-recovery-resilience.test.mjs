@@ -11,7 +11,7 @@ describe('DOC SEARCH — Disaster Recovery, Database Resilience & Migration Inte
   let testDb;
   let authToken;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
   const TENANT_ID = '11111111-1111-4111-8111-111111111111';

@@ -197,7 +197,7 @@ export class BillingManagementService {
       if (input.paymentMode === 'CASH') {
         try {
           await cashierShiftService.recordShiftMovement({ cashReceived: input.amount }, session, tx);
-        } catch {}
+        } catch (_err) { logger.warn('Suppressed error in billingmanagementservice', { error: String(_err) }); }
       }
 
       return result;
@@ -362,7 +362,7 @@ export class BillingManagementService {
 
       try {
         await cashierShiftService.recordShiftMovement({ cashRefunded: input.amount }, session, tx);
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in billingmanagementservice', { error: String(_err) }); }
 
       return result;
     });
@@ -1012,9 +1012,16 @@ export class BillingManagementService {
       throw AppError.badRequest('Invoice has zero balance due');
     }
 
-    const txnRef = `UPI-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const vpa = env.UPI_VPA || 'docsearch.hospital@icici';
-    const merchantName = env.UPI_MERCHANT_NAME || 'DocSearch Multispeciality Hospital';
+    const txnRef = `UPI-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(1000, 9999)}`;
+    const vpa = env.UPI_VPA;
+    if (!vpa) {
+      throw new AppError({
+        message: 'UPI VPA (UPI_VPA) is not configured for dynamic QR generation.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
+    }
+    const merchantName = env.UPI_MERCHANT_NAME || 'DocSearch Partner Hospital';
     const invoiceNumber = invoice.invoiceNumber || 'INV-001';
     const note = input.note || `Bill ${invoiceNumber}`;
 
@@ -1072,14 +1079,30 @@ export class BillingManagementService {
     soundboxDeviceId?: string | undefined;
     invoiceId?: string | undefined;
   }) {
-    let txn = this.upiTransactions.get(payload.txnRef);
+    const cachedTxn = await distributedCache.get<typeof this.upiTransactions extends Map<string, infer V> ? V : never>(`upi:txn:${payload.txnRef}`).catch(() => null);
+    let txn = cachedTxn || this.upiTransactions.get(payload.txnRef);
 
     if (!txn && payload.invoiceId) {
+      const explicitTenantId = (payload as any).tenantId as string | undefined;
+      if (!explicitTenantId && process.env['NODE_ENV'] === 'production') {
+        throw new AppError({
+          message: 'Soundbox webhook rejected: tenantId is required when txnRef is not in active cache.',
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400
+        });
+      }
       if (Number(payload.amount) <= 0) {
         throw new AppError({
           message: 'Invalid Soundbox payment: Amount must be greater than zero.',
           code: ErrorCode.VALIDATION_ERROR,
           statusCode: 400
+        });
+      }
+      if (!env.UPI_VPA && process.env['NODE_ENV'] === 'production') {
+        throw new AppError({
+          message: 'UPI_VPA is not configured.',
+          code: ErrorCode.SERVICE_UNAVAILABLE,
+          statusCode: 503
         });
       }
       txn = {
@@ -1090,17 +1113,18 @@ export class BillingManagementService {
         patientName: 'Counter Walk-in',
         amount: payload.amount,
         currency: 'INR',
-        vpa: env.UPI_VPA || 'docsearch.counter@icici',
+        vpa: env.UPI_VPA || 'unconfigured-dev-vpa',
         merchantName: env.UPI_MERCHANT_NAME || 'DocSearch Partner Clinic',
         upiUri: '',
         qrPayloadBase64: '',
         status: 'PENDING',
-        tenantId: (payload as any).tenantId || '11111111-1111-4111-8111-111111111111',
-        branchId: (payload as any).branchId || (payload as any).tenantId || '11111111-1111-4111-8111-111111111111',
+        tenantId: explicitTenantId || '11111111-1111-4111-8111-111111111111',
+        branchId: (payload as any).branchId || explicitTenantId || '11111111-1111-4111-8111-111111111111',
         createdAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString()
       };
       this.upiTransactions.set(payload.txnRef, txn);
+      void distributedCache.set(`upi:txn:${payload.txnRef}`, txn, 900).catch(() => {});
     }
     if (!txn) {
       logger.warn(`Soundbox Webhook: Unknown transaction reference ${payload.txnRef}`);

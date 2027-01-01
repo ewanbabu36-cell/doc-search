@@ -360,6 +360,9 @@ export const OneClickAiDischargeSynthesizerView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', color: '#F8FAFC' }}>
+      <div role="status" data-preview-only="true" style={{ padding: '10px 14px', width: '100%', boxSizing: 'border-box', borderRadius: '8px', border: '1px solid rgba(245, 158, 11, 0.5)', backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#FDE68A', fontSize: '0.8rem', fontWeight: 700 }}>
+        PREVIEW UI ONLY — Displays static sample IPD cases. Not connected to live inpatient records or LLM synthesizer.
+      </div>
       {/* Header Banner */}
       <div
         style={{
@@ -380,7 +383,7 @@ export const OneClickAiDischargeSynthesizerView: React.FC = () => {
             <h1 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#F8FAFC', margin: 0 }}>
               1-Click AI Inpatient Discharge Summary Synthesizer
             </h1>
-            <Badge variant="success">NABH 5th Edition & NHA ABDM Certified</Badge>
+            <Badge variant="warning">PREVIEW UI — Draft Only (Doctor Sign-Off Required)</Badge>
             {synthesizedSuccess && <Badge variant="info">AI Synthesized ({partnerProfile.entityLegalName})</Badge>}
           </div>
           <p style={{ color: '#94A3B8', fontSize: '0.85rem', margin: 0, maxWidth: '850px' }}>

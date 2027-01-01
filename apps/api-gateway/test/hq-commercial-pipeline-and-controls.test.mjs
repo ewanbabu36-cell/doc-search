@@ -33,7 +33,7 @@ const {
   eq
 } = await import('@docsearch/database');
 
-const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
 const ISSUER = 'docsearch-api';
 const AUDIENCE = 'docsearch-platform';
 
@@ -48,7 +48,7 @@ describe('HQ Commercial Pipeline & Governance Controls Suite', () => {
   let subId;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['JWT_ISSUER'] = ISSUER;
     process.env['JWT_AUDIENCE'] = AUDIENCE;
 

@@ -69,7 +69,7 @@ const { sessionRevocationService } = await import('../dist/services/core/Session
 const { identitySecurityFoundationService } = await import('../dist/services/security/IdentitySecurityFoundationService.js');
 const { billingManagementService } = await import('../dist/services/partner/BillingManagementService.js');
 
-const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
 const ISSUER = 'docsearch-api';
 const AUDIENCE = 'docsearch-platform';
 
@@ -104,7 +104,7 @@ describe('DOC SEARCH — Phase 4 Commercial Control & Entitlement Verification S
   let partnerIdB;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['JWT_ISSUER'] = ISSUER;
     process.env['JWT_AUDIENCE'] = AUDIENCE;
 

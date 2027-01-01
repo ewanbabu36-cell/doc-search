@@ -16,7 +16,7 @@ const REGIONS: SovereignRegion[] = [
   {
     regionCode: 'US-EAST-HIPAA',
     regionName: 'United States & North America',
-    complianceStandard: 'HIPAA Security Rule / HITECH / SOC2 Type II',
+    complianceStandard: 'Target Alignment: HIPAA / HITECH (External Audit Pending)',
     cloudHostCluster: 'AWS us-east-1 (N. Virginia Medical Zone)',
     phiDataResidency: 'STRICT_IN_COUNTRY_PINNED',
     encryptionStandard: 'FIPS 140-2 Level 3 KMS Envelope (AES-256)',

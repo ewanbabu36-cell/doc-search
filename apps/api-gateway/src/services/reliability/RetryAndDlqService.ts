@@ -103,7 +103,7 @@ export class RetryAndDlqService {
           .update(outboxJobs)
           .set({ status: 'DLQ', lastError: input.failureReason, updatedAt: new Date() })
           .where(eq(outboxJobs.id, input.originalJobId));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in retryanddlqservice', { error: String(_err) }); }
 
       logger.warn('Job routed to Dead Letter Queue', {
         dlqId: id,

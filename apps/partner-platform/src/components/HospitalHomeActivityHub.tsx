@@ -516,7 +516,7 @@ export const HospitalHomeActivityHub: React.FC<HospitalHomeActivityHubProps> = (
                   ● Trauma Level-1 Ready
                 </Badge>
                 <Badge variant="info" style={{ border: '1px solid #3B82F6', color: '#60A5FA', fontSize: '0.75rem', fontWeight: 800 }}>
-                  NABH Accredited
+                  Quality Self-Assessment Mode
                 </Badge>
               </div>
               <div style={{ marginTop: '4px', fontSize: '0.8125rem', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '8px' }}>

@@ -21,38 +21,7 @@ export interface PartnerDormancyAlert {
   lastEvaluatedAt: string;
 }
 
-const DEFAULT_DORMANCY_ALERTS: PartnerDormancyAlert[] = [
-  {
-    id: 'CHURN-2026-001',
-    partnerId: 'PARTNER-002',
-    partnerName: 'Dr. Amitabh Verma Cardiology Clinic',
-    doctorName: 'Dr. Amitabh Verma',
-    phone: '+91 98111 22334',
-    specialty: 'Cardiology',
-    churnScore: 78,
-    riskTier: 'HIGH',
-    opdDropPercent: 45,
-    daysSinceLastRx: 6,
-    retentionStatus: 'MONITORED',
-    suggestedOffer: '50_PERCENT_LOYALTY_LOCK',
-    lastEvaluatedAt: new Date().toISOString()
-  },
-  {
-    id: 'CHURN-2026-002',
-    partnerId: 'PARTNER-004',
-    partnerName: 'Apex Diagnostics & Lab Network',
-    doctorName: 'Dr. S. K. Gupta',
-    phone: '+91 99000 11223',
-    specialty: 'Pathology & Biochemistry',
-    churnScore: 89,
-    riskTier: 'CRITICAL',
-    opdDropPercent: 60,
-    daysSinceLastRx: 9,
-    retentionStatus: 'WHATSAPP_DISPATCHED',
-    suggestedOffer: 'LIFETIME_COMMUNITY_FREE',
-    lastEvaluatedAt: new Date().toISOString()
-  }
-];
+const DEFAULT_DORMANCY_ALERTS: PartnerDormancyAlert[] = [];
 
 const alertStore = new Map<string, PartnerDormancyAlert>(
   DEFAULT_DORMANCY_ALERTS.map((a) => [a.partnerId, a])
@@ -73,13 +42,21 @@ export class AiChurnRadarService {
       });
     }
 
+    if (!process.env['META_WA_ACCESS_TOKEN'] || !process.env['META_WA_PHONE_NUMBER_ID']) {
+      throw new AppError({
+        message: 'WhatsApp outreach gateway is not configured (META_WA_ACCESS_TOKEN / META_WA_PHONE_NUMBER_ID missing). No message dispatched.',
+        code: ErrorCode.SERVICE_UNAVAILABLE,
+        statusCode: 503
+      });
+    }
+
     alert.retentionStatus = 'WHATSAPP_DISPATCHED';
     alert.lastEvaluatedAt = new Date().toISOString();
     alertStore.set(partnerId, alert);
 
-    const message = `Namaste ${alert.doctorName} ji, humne dekha ki pichle kuch dino me aapki OPD activity slow rahi hai. DocSearch par kisi bhi feature ya prescription formatting me koi pareshani to nahi aayi? Hamari Clinical Senior Team aapki suvidha ke liye 50% Lifetime Loyalty Lock extend kar rahi hai.`;
+    const message = `Retention outreach queued for ${alert.doctorName}.`;
 
-    logger.info(`Automated WhatsApp Retention Care Dispatched to ${alert.phone} (${alert.doctorName})`);
+    logger.info(`Retention outreach queued for partner ${partnerId}`);
 
     return {
       success: true,

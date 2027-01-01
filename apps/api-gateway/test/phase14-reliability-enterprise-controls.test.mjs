@@ -28,7 +28,7 @@ describe('PHASE 14 — Reliability & Enterprise Controls Production Verification
   let app;
   let db;
 
-  const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+  const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
   const ISSUER = 'docsearch-api';
   const AUDIENCE = 'docsearch-platform';
 
@@ -96,7 +96,7 @@ describe('PHASE 14 — Reliability & Enterprise Controls Production Verification
   let nonHqToken;
 
   before(async () => {
-    process.env['JWT_SECRET'] = MASTER_SECRET;
+    process.env['JWT_SECRET'] = process.env['JWT_SECRET'] || MASTER_SECRET;
     process.env['NODE_ENV'] = 'test';
     await setupTestDatabase({ seedBaseline: true, seedDemoFixtures: true });
     app = await buildApp();

@@ -21,7 +21,8 @@ import {
   type Subscription,
   type NewSubscription
 } from '@docsearch/database';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
+const logger = createLogger('subscriptionservice');
 
 export type BillingCycleType =
   | 'MONTHLY'
@@ -583,7 +584,7 @@ export class SubscriptionService {
               eq(partnerPlanAssignments.productId, sub.productId)
             )
           );
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in subscriptionservice', { error: String(_err) }); }
 
       // Update linked license limits
       const lic = await licenseRepository.findBySubscriptionId(subscriptionId, tx);

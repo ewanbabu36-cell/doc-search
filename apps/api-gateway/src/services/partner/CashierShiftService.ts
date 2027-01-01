@@ -11,8 +11,9 @@ import {
 } from '@docsearch/database';
 import { type SessionContext, ScopeGuard } from '@docsearch/auth';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
-import { AppError } from '@docsearch/shared-core';
+import { AppError, createLogger } from '@docsearch/shared-core';
 import crypto from 'node:crypto';
+const logger = createLogger('cashiershiftservice');
 
 export interface OpenShiftInput {
   cashierName?: string | undefined;
@@ -60,7 +61,7 @@ export class CashierShiftService {
       if (o) orgId = o.id;
       const [f] = await tx.select({ id: operationalFacilities.id }).from(operationalFacilities).where(eq(operationalFacilities.tenantId, scope.tenantId)).limit(1);
       if (f) branchId = f.id;
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in cashiershiftservice', { error: String(_err) }); }
 
     const [created] = await tx
       .insert(billingCashierSessions)

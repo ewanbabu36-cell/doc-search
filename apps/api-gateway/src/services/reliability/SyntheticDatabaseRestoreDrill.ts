@@ -75,7 +75,7 @@ export class SyntheticDatabaseRestoreDrill {
           }
         }
       }
-    } catch {}
+    } catch (_err) { logger.warn('Suppressed error in syntheticdatabaserestoredrill', { error: String(_err) }); }
     return undefined;
   }
 
@@ -437,7 +437,7 @@ export class SyntheticDatabaseRestoreDrill {
         await rootClient.query(`DROP DATABASE IF EXISTS "${drillDbName}";`);
         await rootClient.query(`DROP DATABASE IF EXISTS "${restoreDbName}";`);
         await rootClient.end();
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in syntheticdatabaserestoredrill', { error: String(_err) }); }
       throw err;
     }
   }

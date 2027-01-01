@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('productrepository');
 import { eq, desc, and, or } from '@docsearch/database';
 import {
   getDatabase,
@@ -70,7 +72,7 @@ export class ProductRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(plans).orderBy(desc(plans.createdAt));
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -80,7 +82,7 @@ export class ProductRepository {
       try {
         const [plan] = await dbClient.select().from(plans).where(eq(plans.id, planId)).limit(1);
         if (plan) return plan;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -90,7 +92,7 @@ export class ProductRepository {
       try {
         const [plan] = await dbClient.select().from(plans).where(eq(plans.code, planCode)).limit(1);
         if (plan) return plan;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -123,7 +125,7 @@ export class ProductRepository {
     if (dbClient) {
       try {
         return await dbClient.select().from(features).orderBy(features.name);
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -133,7 +135,7 @@ export class ProductRepository {
       try {
         const [feature] = await dbClient.select().from(features).where(eq(features.id, featureId)).limit(1);
         if (feature) return feature;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -143,7 +145,7 @@ export class ProductRepository {
       try {
         const [feature] = await dbClient.select().from(features).where(eq(features.code, code)).limit(1);
         if (feature) return feature;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return null;
   }
@@ -229,7 +231,7 @@ export class ProductRepository {
           .where(eq(planEntitlements.planId, planId));
 
         return rows;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return [];
   }
@@ -253,7 +255,7 @@ export class ProductRepository {
           .where(and(eq(planEntitlements.planId, planId), eq(planEntitlements.status, 'ACTIVE')));
 
         return rows;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in productrepository', { error: String(_err) }); }
     }
     return [];
   }

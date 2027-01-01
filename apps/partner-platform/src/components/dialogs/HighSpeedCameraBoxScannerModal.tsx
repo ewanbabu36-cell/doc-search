@@ -356,6 +356,9 @@ export const HighSpeedCameraBoxScannerModal: React.FC<HighSpeedCameraBoxScannerM
           overflow: 'hidden'
         }}
       >
+        <div role="status" data-preview-only="true" style={{ padding: '8px 16px', width: '100%', boxSizing: 'border-box', borderBottom: '1px solid rgba(245, 158, 11, 0.45)', backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#FDE68A', fontSize: '0.78rem', fontWeight: 700 }}>
+          PREVIEW UI ONLY — Uses sample depot carton catalog fixtures for barcode testing. Verify physical carton GTIN/batch before committing GRN.
+        </div>
         {/* Modal Header */}
         <div
           style={{

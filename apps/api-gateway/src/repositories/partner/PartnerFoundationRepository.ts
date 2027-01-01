@@ -1,3 +1,5 @@
+import { createLogger } from '@docsearch/shared-core';
+const logger = createLogger('partnerfoundationrepository');
 import { count, eq, and, desc } from '@docsearch/database';
 import {
   getDatabase,
@@ -175,7 +177,7 @@ export class PartnerFoundationRepository {
             .orderBy(desc(operationalOrganizations.createdAt));
           if (tenantRows.length > 0) return tenantRows;
         }
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerfoundationrepository', { error: String(_err) }); }
     }
 
     return [
@@ -216,7 +218,7 @@ export class PartnerFoundationRepository {
           .where(eq(operationalFacilities.tenantId, tenantId))
           .orderBy(desc(operationalFacilities.createdAt));
         if (tenantRows.length > 0) return tenantRows;
-      } catch {}
+      } catch (_err) { logger.warn('Suppressed error in partnerfoundationrepository', { error: String(_err) }); }
     }
 
     return [

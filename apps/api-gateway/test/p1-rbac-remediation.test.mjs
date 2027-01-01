@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { signJwt } from '@docsearch/auth';
 
 const BASE_URL = 'http://127.0.0.1:4000';
-const MASTER_SECRET = 'docsearch_master_jwt_secret_dev_32char_key_only';
+const MASTER_SECRET = process.env['JWT_SECRET'] || 'docsearch_master_jwt_secret_dev_32char_key_only';
 const ISSUER = 'docsearch-api';
 const AUDIENCE = 'docsearch-platform';
 
