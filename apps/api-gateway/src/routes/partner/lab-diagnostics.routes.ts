@@ -843,7 +843,7 @@ export const labDiagnosticsRoutes: FastifyPluginAsync = async (fastify) => {
             token: cleanToken,
             reportNumber: report.reportNumber,
             verificationStatus: report.reportStatus === 'FINAL' || report.reportStatus === 'AMENDED'
-              ? 'NABL_ACCREDITED_OFFICIAL_RECORD'
+              ? 'VERIFIED_CLINICAL_RECORD'
               : `REPORT_${report.reportStatus}`,
             verifyingPathologist: report.verifyingPathologist || report.reportingClinician,
             verifiedAt: (report.finalizedAt || report.createdAt).toISOString(),

@@ -60,6 +60,7 @@ const DEFAULT_CATEGORY_RULES: Record<string, { hsnSacCode: string; cgst: number;
   SURGERY_OT: { hsnSacCode: '999313', cgst: 0, sgst: 0, igst: 0, isExempt: true },
   NURSING: { hsnSacCode: '999314', cgst: 0, sgst: 0, igst: 0, isExempt: true },
   BLOOD_BANK: { hsnSacCode: '999317', cgst: 0, sgst: 0, igst: 0, isExempt: true },
+  COSMETIC: { hsnSacCode: '999319', cgst: 9, sgst: 9, igst: 18, isExempt: false },
   PACKAGE: { hsnSacCode: '999319', cgst: 0, sgst: 0, igst: 0, isExempt: true },
   GENERAL: { hsnSacCode: '999319', cgst: 9, sgst: 9, igst: 18, isExempt: false }
 };
@@ -204,7 +205,7 @@ export class TaxEngineService {
 
       // Notification No. 04/2022-Central Tax (Rate): Room rent exceeding ₹5,000/day per patient is taxable at 5% (non-ICU)
       const isRoomOrBed = category === 'BED_CHARGES' || category === 'ROOM_BED';
-      const isIcuBed = (item.serviceName || '').toUpperCase().includes('ICU') || (item.serviceName || '').toUpperCase().includes('CCU') || (item.serviceName || '').toUpperCase().includes('NICU');
+      const isIcuBed = /\b(ICU|CCU|ICCU|NICU|PICU|MICU|SICU|HDU)\b/i.test(item.serviceName || '');
 
       if (isRoomOrBed) {
         if (isIcuBed || unitPrice <= 5000) {

@@ -861,12 +861,18 @@ export const radiologyProcedureCatalog = clinicalSchema.table(
     preparationInstructions: text('preparation_instructions').notNull(),
     cptCodeReference: varchar('cpt_code_reference', { length: 64 }),
     priceAmount: numeric('price_amount', { precision: 10, scale: 2 }).notNull().default('0.00'),
+    hsnSacCode: varchar('hsn_sac_code', { length: 32 }).default('999315'),
+    contrastAddonAmount: numeric('contrast_addon_amount', { precision: 10, scale: 2 }).notNull().default('0.00'),
+    statSurchargeAmount: numeric('stat_surcharge_amount', { precision: 10, scale: 2 }).notNull().default('0.00'),
+    filmHardcopyAmount: numeric('film_hardcopy_amount', { precision: 10, scale: 2 }).notNull().default('0.00'),
+    tatRoutineHours: integer('tat_routine_hours').notNull().default(24),
+    tatStatHours: integer('tat_stat_hours').notNull().default(2),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
   },
   (table) => [
     index('idx_rpc_tenant_branch').on(table.tenantId, table.branchId),
-    uniqueIndex('idx_rpc_code').on(table.tenantId, table.procedureCode)
+    uniqueIndex('idx_rpc_tenant_branch_code').on(table.tenantId, table.branchId, table.procedureCode)
   ]
 );
 
@@ -944,13 +950,13 @@ export const radiologyPreparationRecords = clinicalSchema.table(
     orderId: uuid('order_id').notNull().references(() => radiologyOrders.id, { onDelete: 'cascade' }),
     patientName: varchar('patient_name', { length: 255 }).notNull(),
     fastingConfirmed: boolean('fasting_confirmed').notNull().default(false),
-    mriMetalScreeningCleared: boolean('mri_metal_screening_cleared').notNull().default(true),
-    pregnancyStatusConfirmedNegative: boolean('pregnancy_status_confirmed_negative').notNull().default(true),
-    renalEgfrAdequate: boolean('renal_egfr_adequate').notNull().default(true),
+    mriMetalScreeningCleared: boolean('mri_metal_screening_cleared').notNull().default(false),
+    pregnancyStatusConfirmedNegative: boolean('pregnancy_status_confirmed_negative').notNull().default(false),
+    renalEgfrAdequate: boolean('renal_egfr_adequate').notNull().default(false),
     ivCannulaSecured: boolean('iv_cannula_secured').notNull().default(false),
-    informedConsentSigned: boolean('informed_consent_signed').notNull().default(true),
+    informedConsentSigned: boolean('informed_consent_signed').notNull().default(false),
     preparationNurseName: varchar('preparation_nurse_name', { length: 255 }).notNull(),
-    isReadyForScan: boolean('is_ready_for_scan').notNull().default(true),
+    isReadyForScan: boolean('is_ready_for_scan').notNull().default(false),
     checkedAt: timestamp('checked_at', { withTimezone: true }).defaultNow().notNull()
   },
   (table) => [

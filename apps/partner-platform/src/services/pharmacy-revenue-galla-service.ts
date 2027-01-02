@@ -17,6 +17,7 @@
 
 import type { PharmacyInvoiceData } from '../components/dialogs/PharmacyInvoiceSlipModal.js';
 import { INDIAN_PHARMACY_FORMULARY, type IndianMedicationFormularyItem } from './indian-pharmacy-catalog.js';
+import { apiRequest } from './api-client.js';
 
 export interface PharmacySalesInvoiceRecord extends PharmacyInvoiceData {
   id: string;
@@ -551,6 +552,86 @@ class PharmacyRevenueGallaService {
     } catch {}
 
     return newRecord;
+  }
+
+  /**
+   * Load persisted Galla shift handovers from PostgreSQL 18 RLS backend (/api/v1/partner/pharmacy/galla/handovers).
+   */
+  public async loadHandoversFromServer(date?: string): Promise<GallaShiftHandoverRecord[]> {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+    const res = await apiRequest<any[]>(`/api/v1/partner/pharmacy/galla/handovers${qs}`);
+    if (res.success && Array.isArray(res.data)) {
+      this.handovers = res.data.map((r: any) => ({
+        id: String(r.id),
+        handoverNumber: String(r.handoverNumber || r.handover_number || ''),
+        shiftType: (r.shiftType || r.shift_type || 'FULL_DAY') as ShiftType,
+        shiftLabel: String(r.shiftLabel || r.shift_label || 'Full Day Shift'),
+        handoverDate: String(r.handoverDate || r.handover_date || ''),
+        handoverTimestamp: String(r.handoverTimestamp || r.handover_timestamp || new Date().toISOString()),
+        outgoingPharmacistName: String(r.outgoingPharmacistName || r.outgoing_pharmacist_name || ''),
+        outgoingPharmacistRegNo: String(r.outgoingPharmacistRegNo || r.outgoing_pharmacist_reg_no || ''),
+        incomingPharmacistName: String(r.incomingPharmacistName || r.incoming_pharmacist_name || ''),
+        incomingPharmacistRegNo: String(r.incomingPharmacistRegNo || r.incoming_pharmacist_reg_no || ''),
+        openingDrawerFloat: Number(r.openingDrawerFloat ?? r.opening_drawer_float ?? 0),
+        cashSalesInflow: Number(r.cashSalesInflow ?? r.cash_sales_inflow ?? 0),
+        upiSalesInflow: Number(r.upiSalesInflow ?? r.upi_sales_inflow ?? 0),
+        cardSalesInflow: Number(r.cardSalesInflow ?? r.card_sales_inflow ?? 0),
+        khataSalesInflow: Number(r.khataSalesInflow ?? r.khata_sales_inflow ?? 0),
+        grossShiftRevenue: Number(r.grossShiftRevenue ?? r.gross_shift_revenue ?? 0),
+        shiftInvoiceCount: Number(r.shiftInvoiceCount ?? r.shift_invoice_count ?? 0),
+        pettyCashOutflow: Number(r.pettyCashOutflow ?? r.petty_cash_outflow ?? 0),
+        pettyCashRemarks: String(r.pettyCashRemarks || r.petty_cash_remarks || ''),
+        expectedDrawerCash: Number(r.expectedDrawerCash ?? r.expected_drawer_cash ?? 0),
+        actualCountedCash: Number(r.actualCountedCash ?? r.actual_counted_cash ?? 0),
+        denominationBreakup: (r.denominationBreakup || r.denomination_breakup || { n500: 0, n200: 0, n100: 0, n50: 0, n20: 0, n10: 0, coins: 0 }) as GallaDenominationBreakup,
+        discrepancy: Number(r.discrepancy ?? 0),
+        discrepancyStatus: (r.discrepancyStatus || r.discrepancy_status || 'BALANCED') as GallaShiftHandoverRecord['discrepancyStatus'],
+        notes: r.notes || undefined
+      }));
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(STORAGE_HANDOVERS_KEY, JSON.stringify(this.handovers));
+          window.dispatchEvent(new Event('docsearch_galla_updated'));
+        } catch {}
+      }
+    }
+    return [...this.handovers];
+  }
+
+  /**
+   * Persist Galla shift handover to PostgreSQL 18 RLS backend (server recomputes expected/actual cash & discrepancy).
+   */
+  public async saveHandoverToServer(
+    record: Omit<GallaShiftHandoverRecord, 'id' | 'handoverNumber' | 'handoverTimestamp'>
+  ): Promise<{ ok: boolean; data?: GallaShiftHandoverRecord; error?: string }> {
+    const res = await apiRequest<any>('/api/v1/partner/pharmacy/galla/handovers', {
+      method: 'POST',
+      body: JSON.stringify({
+        shiftType: record.shiftType,
+        shiftLabel: record.shiftLabel,
+        handoverDate: record.handoverDate,
+        outgoingPharmacistName: record.outgoingPharmacistName,
+        outgoingPharmacistRegNo: record.outgoingPharmacistRegNo || undefined,
+        incomingPharmacistName: record.incomingPharmacistName || undefined,
+        incomingPharmacistRegNo: record.incomingPharmacistRegNo || undefined,
+        openingDrawerFloat: record.openingDrawerFloat,
+        cashSalesInflow: record.cashSalesInflow,
+        upiSalesInflow: record.upiSalesInflow,
+        cardSalesInflow: record.cardSalesInflow,
+        khataSalesInflow: record.khataSalesInflow,
+        shiftInvoiceCount: record.shiftInvoiceCount,
+        pettyCashOutflow: record.pettyCashOutflow,
+        pettyCashRemarks: record.pettyCashRemarks || undefined,
+        denominationBreakup: record.denominationBreakup,
+        notes: record.notes || undefined
+      })
+    });
+    if (!res.success) {
+      return { ok: false, error: res.error?.message || 'Failed to persist Galla handover to server' };
+    }
+    await this.loadHandoversFromServer();
+    const matched = this.handovers.find((h) => h.id === String(res.data?.id));
+    return matched ? { ok: true, data: matched } : { ok: true };
   }
 
   /**

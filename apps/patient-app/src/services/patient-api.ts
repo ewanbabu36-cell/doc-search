@@ -701,6 +701,87 @@ class PatientApiService {
       message: `${medicationName} ka ${days} din ka refill order Hospital Chemist ko bhej diya gaya hai! Delivery boy dispatch ho gaya.`
     };
   }
+
+  async getPatientBillingLedger(patientId?: string, phone?: string): Promise<{
+    success: boolean;
+    error?: string;
+    data: {
+      patient: { id: string; fullName: string; mrn: string } | null;
+      departmentSummary: Array<{ department: string; unbilledAmount: number; invoicedAmount: number; totalAmount: number; itemCount: number }>;
+      unbilledCharges: Array<{
+        chargeId: string;
+        chargeNumber: string;
+        department: string;
+        status: string;
+        grandTotal: number;
+        capturedAt: string;
+        pricePending: boolean;
+        items: Array<{ id: string; description: string; quantity: number; unitPrice: number; netAmount: number; pricePending: boolean }>;
+      }>;
+      invoices: Array<{
+        id: string;
+        invoiceNumber: string;
+        invoiceType: string;
+        status: string;
+        totalAmount: number;
+        paidAmount: number;
+        dueAmount: number;
+        issuedAt: string;
+        items: Array<{ id: string; description: string; department: string; quantity: number; unitPrice: number; netAmount: number }>;
+      }>;
+      payments: Array<{
+        id: string;
+        paymentNumber: string;
+        receiptNumber: string | null;
+        amount: number;
+        paymentMethod: string;
+        receivedBy: string;
+        receivedAt: string;
+        status: string;
+      }>;
+      guardianCallLogs: Array<{
+        id: string;
+        callStatus: string;
+        notes: string;
+        pendingAmountSnapshot: number;
+        timestamp: string;
+      }>;
+      totals: {
+        unbilledTotal: number;
+        invoicedTotal: number;
+        grandTotal: number;
+        totalPaid: number;
+        invoiceDueTotal: number;
+        balanceDue: number;
+        hasPendingTariff: boolean;
+        currency: string;
+      };
+    } | null;
+  }> {
+    const params = new URLSearchParams();
+    if (patientId || this.currentPatient?.id) params.set('patientId', patientId || this.currentPatient!.id);
+    if (phone || this.currentPatient?.phone) params.set('mobileNumber', phone || this.currentPatient!.phone);
+    try {
+      const res = await secureFetch(`/api/v1/patient/billing/ledger?${params.toString()}`, {
+        headers: this.getAuthHeaders()
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        return {
+          success: false,
+          error: json?.message || `Unable to load hospital bill (HTTP ${res.status}).`,
+          data: null
+        };
+      }
+      return { success: true, data: json.data };
+    } catch {
+      return {
+        success: false,
+        error: 'Hospital billing server unreachable right now. Please try again.',
+        data: null
+      };
+    }
+  }
 }
 
 export const patientApiService = new PatientApiService();

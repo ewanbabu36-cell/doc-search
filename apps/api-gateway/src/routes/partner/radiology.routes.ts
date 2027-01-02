@@ -361,7 +361,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authenticate,
         requirePermission('clinical:radiology', 'update'),
-        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR')
+        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'RADIOLOGIST', 'HOD_RADIOLOGIST', 'CONSULTANT_RADIOLOGIST', 'RADIOLOGY_HOD', 'RADIOLOGY_SUPERVISOR', 'PARTNER_ADMIN', 'DOCTOR')
       ]
     },
     async (request, reply) => {
@@ -377,7 +377,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authenticate,
         requirePermission('clinical:radiology', 'update'),
-        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR')
+        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'RADIOLOGIST', 'HOD_RADIOLOGIST', 'CONSULTANT_RADIOLOGIST', 'RADIOLOGY_HOD', 'RADIOLOGY_SUPERVISOR', 'PARTNER_ADMIN', 'DOCTOR')
       ]
     },
     async (request, reply) => {
@@ -393,7 +393,7 @@ export const radiologyRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [
         authenticate,
         requirePermission('clinical:radiology', 'update'),
-        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'DOCTOR')
+        requireRoles('SUPER_ADMIN', 'HOSPITAL_ADMIN', 'CHIEF_MEDICAL_OFFICER', 'RADIOLOGIST', 'HOD_RADIOLOGIST', 'CONSULTANT_RADIOLOGIST', 'RADIOLOGY_HOD', 'RADIOLOGY_SUPERVISOR', 'PARTNER_ADMIN', 'DOCTOR')
       ]
     },
     async (request, reply) => {

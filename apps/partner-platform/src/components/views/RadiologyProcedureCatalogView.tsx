@@ -39,7 +39,11 @@ export const RadiologyProcedureCatalogView: React.FC<Props> = ({ procedures }) =
                 <td className="py-2.5 px-3 text-gray-700">{proc.bodyPart}</td>
                 <td className="py-2.5 px-3">{proc.requiresContrast ? '⚠️ IV Contrast' : 'Non-Contrast'}</td>
                 <td className="py-2.5 px-3 font-mono text-gray-600">{proc.cptCodeReference || 'N/A'}</td>
-                <td className="py-2.5 px-3 font-mono font-bold text-green-700 text-right">${proc.priceAmount.toFixed(2)}</td>
+                <td className="py-2.5 px-3 font-mono font-bold text-green-700 text-right">
+                  {Number.isFinite(Number((proc as any).priceAmount ?? (proc as any).baseTariff))
+                    ? `₹${Number((proc as any).priceAmount ?? (proc as any).baseTariff).toFixed(2)}`
+                    : 'Pending Tariff'}
+                </td>
               </tr>
             ))}
           </tbody>

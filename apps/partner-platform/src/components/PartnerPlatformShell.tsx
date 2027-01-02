@@ -904,7 +904,8 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
     };
   }, [currentUser?.tenantId]);
 
-  const isFreeHospital = normalizeFacilityProfile(workspace).workspace === 'HOSPITAL' && isHospitalFreeTier(currentPlanTier || currentUser?.planTier);
+  const isFreePlatformMode = (import.meta as any).env?.VITE_FREE_PLATFORM_MODE !== 'false';
+  const isFreeHospital = !isFreePlatformMode && normalizeFacilityProfile(workspace).workspace === 'HOSPITAL' && isHospitalFreeTier(currentPlanTier || currentUser?.planTier);
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -1425,7 +1426,7 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
   // Build dynamic navigation sections based on active workspace, partner profile, and staff role
   const getDynamicSections = () => {
     const effectiveWorkspace = normalizeFacilityProfile(workspace).workspace;
-    const isFreeHospital = effectiveWorkspace === 'HOSPITAL' && isHospitalFreeTier(currentPlanTier || currentUser?.planTier);
+    const isFreeHospital = !isFreePlatformMode && effectiveWorkspace === 'HOSPITAL' && isHospitalFreeTier(currentPlanTier || currentUser?.planTier);
     const profileAnchor = currentUser?.organizationType || workspace;
 
     const filterSectionsByRole = (sections: Array<{ title?: string; items: Array<{ id: string; moduleId?: PartnerModuleKey; label: string; icon: React.ReactNode; isActive: boolean; onClick: () => void; badge?: React.ReactNode }> }>) => {
@@ -1756,15 +1757,24 @@ export const PartnerPlatformShell: React.FC<PartnerPlatformShellProps> = ({ curr
           ]
         },
         {
-          title: 'Pharmacy, Billing & Sourcing',
+          title: 'Doctors, Billing & Sourcing',
           items: [
             {
-              id: 'pharmacy-medication',
-              label: '💊 Clinic Dispensary POS',
-              icon: <span>💊</span>,
-              isActive: activeModule === 'pharmacy-medication',
-              onClick: () => setActiveModule('pharmacy-medication')
+              id: 'doctor-management',
+              label: '👨‍⚕️ Doctors, Roster & Fees',
+              icon: <span>👨‍⚕️</span>,
+              isActive: activeModule === 'doctor-management',
+              onClick: () => setActiveModule('doctor-management')
             },
+            ...(String(profileAnchor || '').toUpperCase().includes('PHARMACY') || String(profileAnchor || '').toUpperCase().includes('COMBO')
+              ? [{
+                  id: 'pharmacy-medication',
+                  label: '💊 Clinic Dispensary POS',
+                  icon: <span>💊</span>,
+                  isActive: activeModule === 'pharmacy-medication',
+                  onClick: () => setActiveModule('pharmacy-medication')
+                }]
+              : []),
             {
               id: 'billing-revenue-cycle',
               label: '💰 Cashier & Instant UPI',

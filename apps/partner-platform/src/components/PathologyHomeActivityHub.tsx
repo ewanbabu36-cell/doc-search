@@ -336,7 +336,7 @@ export const PathologyHomeActivityHub: React.FC<PathologyHomeActivityHubProps> =
   role = 'PATHOLOGIST'
 }) => {
   const [_overview, setOverview] = useState<InvestigationOverviewDto | null>(null);
-  const [orders, setOrders] = useState<InvestigationOrderDto[]>(() => INITIAL_3PHASE_LIMS_ORDERS as any);
+  const [orders, setOrders] = useState<InvestigationOrderDto[]>([]);
   const [auditTraces, setAuditTraces] = useState<InvestigationAuditTraceDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -490,11 +490,7 @@ export const PathologyHomeActivityHub: React.FC<PathologyHomeActivityHubProps> =
         clinicalInvestigationService.getAuditTraces({ tenantId, pageIndex: 1, pageSize: 50 })
       ]);
       setOverview(ovData);
-      if (ordData && ordData.length > 0) {
-        setOrders(ordData);
-      } else {
-        setOrders(INITIAL_3PHASE_LIMS_ORDERS as any);
-      }
+      setOrders(Array.isArray(ordData) ? ordData : []);
       setAuditTraces(audData);
     } catch (err) {
       console.warn('Could not load Pathology Home live telemetry:', err);

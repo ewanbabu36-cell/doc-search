@@ -690,10 +690,25 @@ export class BillingManagementRepository {
         } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
 
         let resolvedBranchId: string = record.branchId;
-        try {
-          const [b] = await tx.select({ id: branches.id }).from(branches).where(eq(branches.tenantId, record.tenantId)).limit(1);
-          if (b) resolvedBranchId = b.id;
-        } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
+        const isUuidBranch = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedBranchId || '');
+        if (isUuidBranch) {
+          try {
+            const [validBranch] = await tx
+              .select({ id: branches.id })
+              .from(branches)
+              .where(and(eq(branches.tenantId, record.tenantId), eq(branches.id, resolvedBranchId)))
+              .limit(1);
+            if (!validBranch) {
+              const [fallbackBranch] = await tx.select({ id: branches.id }).from(branches).where(eq(branches.tenantId, record.tenantId)).limit(1);
+              if (fallbackBranch) resolvedBranchId = fallbackBranch.id;
+            }
+          } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
+        } else {
+          try {
+            const [b] = await tx.select({ id: branches.id }).from(branches).where(eq(branches.tenantId, record.tenantId)).limit(1);
+            if (b) resolvedBranchId = b.id;
+          } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
+        }
 
         let resolvedPatientId: string = record.patientId;
         const [pat] = await tx
@@ -846,7 +861,7 @@ export class BillingManagementRepository {
             currency: 'INR',
             status: 'SUCCESS',
             referenceNumber: txnRef,
-            receivedBy: 'Billing Cashier',
+            receivedBy: input.actorId || 'CASHIER',
             receivedAt: now
           } as unknown as typeof billingPayments.$inferInsert);
 
@@ -863,7 +878,7 @@ export class BillingManagementRepository {
               receiptNumber,
               amount: paidAmount.toFixed(2),
               paymentMethod: paymentMode,
-              issuedBy: 'Billing Cashier',
+              issuedBy: input.actorId || 'CASHIER',
               issuedAt: now,
               status: 'ISSUED'
             } as unknown as typeof billingReceipts.$inferInsert);
@@ -886,7 +901,7 @@ export class BillingManagementRepository {
               credit: paidAmount.toFixed(2),
               balanceImpact: (-paidAmount).toFixed(2),
               currency: 'INR',
-              actorId: 'Billing Cashier',
+              actorId: input.actorId || 'CASHIER',
               notes: `Initial invoice payment via ${paymentMode}`
             } as unknown as typeof billingFinancialTransactions.$inferInsert);
           } catch (_err) { logger.warn('Suppressed error in billingmanagementrepository', { error: String(_err) }); }
@@ -901,8 +916,8 @@ export class BillingManagementRepository {
               branchId: resolvedBranchId,
               traceId: `trace_bill_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
               correlationId: paymentId,
-              actorId: 'Billing Cashier',
-              actorRole: 'CASHIER',
+              actorId: input.actorId || 'CASHIER',
+              actorRole: input.actorRole || 'CASHIER',
               operation: 'PAYMENT_RECEIVED',
               entityType: 'PAYMENT',
               entityId: paymentId,
@@ -919,7 +934,7 @@ export class BillingManagementRepository {
             amount: paidAmount,
             paymentMode,
             transactionReference: txnRef,
-            collectedBy: 'Billing Cashier',
+            collectedBy: input.actorId || 'CASHIER',
             collectedAt: now
           });
         }

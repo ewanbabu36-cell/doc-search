@@ -865,7 +865,9 @@ function createDicomwebHttpServer() {
 // Boot Routine
 // -----------------------------------------------------------------------------
 loadPacsIndex();
-seedDefaultStudies();
+if (process.env.NODE_ENV !== 'production' && process.env.PACS_SEED_DEMO_STUDIES === 'true') {
+  seedDefaultStudies();
+}
 
 console.log('\n============================================================');
 console.log('🩻 DOCSEARCH NATIVE RADIOLOGY PACS SERVER & DICOM LISTENER');

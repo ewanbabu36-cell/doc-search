@@ -546,17 +546,23 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
 
       const itemsList = targetRx.items || [];
       const newCartItems: CartItem[] = [];
+      const unmatchedRxItems: string[] = [];
 
       itemsList.forEach((it: any, idx: number) => {
-        const medName = (it.medicationName || '').toLowerCase();
-        const med =
-          INDIAN_PHARMACY_FORMULARY.find(
-            (m) =>
-              medName.includes(m.brandName.toLowerCase()) ||
-              medName.includes(m.genericName.toLowerCase()) ||
-              m.genericName.toLowerCase().includes(medName) ||
-              m.brandName.toLowerCase().includes(medName)
-          ) || INDIAN_PHARMACY_FORMULARY[0]!;
+        const medName = String(it.medicationName || '').trim().toLowerCase();
+        const med = medName
+          ? INDIAN_PHARMACY_FORMULARY.find(
+              (m) =>
+                medName.includes(m.brandName.toLowerCase()) ||
+                medName.includes(m.genericName.toLowerCase()) ||
+                m.genericName.toLowerCase().includes(medName) ||
+                m.brandName.toLowerCase().includes(medName)
+            )
+          : undefined;
+        if (!med) {
+          unmatchedRxItems.push(String(it.medicationName || 'Unnamed medication'));
+          return;
+        }
 
         // Pick matching batch or FEFO batch
         const batch =
@@ -606,19 +612,33 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
         setCart(newCartItems);
         setActiveCartItemId(newCartItems[0]!.id);
         setNotification({
-          type: 'success',
-          message: `⚡ Loaded ${newCartItems.length} prescribed medications from ${docName} for ${pName}! Ready for fast checkout.`
+          type: unmatchedRxItems.length > 0 ? 'error' : 'success',
+          message: unmatchedRxItems.length > 0
+            ? `Loaded ${newCartItems.length} matched medicine(s) from ${docName}. UNMATCHED (select manually — NOT auto-substituted): ${unmatchedRxItems.join(', ')}`
+            : `⚡ Loaded ${newCartItems.length} prescribed medications from ${docName} for ${pName}! Ready for fast checkout.`
         });
-        setTimeout(() => setNotification(null), 5000);
+        setTimeout(() => setNotification(null), 6000);
+      } else if (unmatchedRxItems.length > 0) {
+        setNotification({
+          type: 'error',
+          message: `No formulary match found for prescribed item(s): ${unmatchedRxItems.join(', ')}. Search and add manually to avoid dispensing the wrong medicine.`
+        });
       }
 
       onClearInitialPrescriptionId?.();
     }
   }, [initialPrescriptionId, onClearInitialPrescriptionId, prescriptions, batches]);
 
-  // Commit verified count and batch from AI Smart Counter
+  // Commit verified count and batch from AI Smart Counter (never fall back to unrelated formulary[0])
   const handleCommitSmartCounter = (res: SmartCounterVerificationResult) => {
-    const med = INDIAN_PHARMACY_FORMULARY.find((m) => m.id === res.medicationId) || smartCounterTargetMed || INDIAN_PHARMACY_FORMULARY[0]!;
+    const med = INDIAN_PHARMACY_FORMULARY.find((m) => m.id === res.medicationId) || smartCounterTargetMed;
+    if (!med) {
+      setNotification({
+        type: 'error',
+        message: `Smart Counter item "${res.medicationId || 'unknown'}" not found in catalog. Select the exact medicine manually.`
+      });
+      return;
+    }
     let batch = batches.find((b) => b.batchNumber === res.batchNumber);
     if (!batch) {
       batch = {
@@ -1247,12 +1267,19 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
       const d = custom.detail;
       if (!d) return;
 
-      const searchName = (d.name || d.brandName || 'Paracetamol').toLowerCase();
-      const matchedMed =
-        INDIAN_PHARMACY_FORMULARY.find((m) =>
-          m.brandName.toLowerCase().includes(searchName) ||
-          m.genericName.toLowerCase().includes(searchName)
-        ) || INDIAN_PHARMACY_FORMULARY[0]!;
+      const searchName = String(d.name || d.brandName || '').trim().toLowerCase();
+      if (!searchName) return;
+      const matchedMed = INDIAN_PHARMACY_FORMULARY.find((m) =>
+        m.brandName.toLowerCase().includes(searchName) ||
+        m.genericName.toLowerCase().includes(searchName)
+      );
+      if (!matchedMed) {
+        setNotification({
+          type: 'error',
+          message: `No matching medicine found for "${d.name || d.brandName}". Search catalog manually.`
+        });
+        return;
+      }
 
       const targetBatch = getFefoBatch(matchedMed.id);
 
@@ -1520,14 +1547,22 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
     setDoctorName(rx.prescribingDoctorName || partnerProfile.doctorName || '');
     setDoctorNmcReg(partnerProfile.doctorRegNo || '');
 
-    // Auto-map prescription items to Indian formulary
+    // Auto-map prescription items to Indian formulary (never silently substitute wrong drug)
     const mappedItems: CartItem[] = [];
+    const unmatchedItems: string[] = [];
     for (const rxItem of rx.items) {
-      const match = INDIAN_PHARMACY_FORMULARY.find(
-        (m) =>
-          m.brandName.toLowerCase().includes(rxItem.medicationName.toLowerCase()) ||
-          m.genericName.toLowerCase().includes(rxItem.medicationName.toLowerCase())
-      ) || INDIAN_PHARMACY_FORMULARY[0]!;
+      const rxName = String(rxItem.medicationName || '').trim().toLowerCase();
+      const match = rxName
+        ? INDIAN_PHARMACY_FORMULARY.find(
+            (m) =>
+              m.brandName.toLowerCase().includes(rxName) ||
+              m.genericName.toLowerCase().includes(rxName)
+          )
+        : undefined;
+      if (!match) {
+        unmatchedItems.push(String(rxItem.medicationName || 'Unnamed medication'));
+        continue;
+      }
 
       const batch = getFefoBatch(match.id);
       mappedItems.push({
@@ -1543,10 +1578,12 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
 
     setCart(mappedItems);
     setNotification({
-      type: 'success',
-      message: `Loaded prescription ${rx.prescriptionNumber} for ${rx.patientName} (${mappedItems.length} items).`
+      type: unmatchedItems.length > 0 ? 'error' : 'success',
+      message: unmatchedItems.length > 0
+        ? `Loaded ${mappedItems.length} matched medicine(s). UNMATCHED (add manually — not auto-substituted): ${unmatchedItems.join(', ')}`
+        : `Loaded prescription ${rx.prescriptionNumber} for ${rx.patientName} (${mappedItems.length} items).`
     });
-    setTimeout(() => setNotification(null), 3500);
+    setTimeout(() => setNotification(null), 5000);
   };
 
   // Auto-load prescription handoff from Dispensing Workbench
@@ -1723,7 +1760,7 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
 
       const khataAcc = pharmacyCreditKhataService.getAccountByPhone(cleanPhone);
       const currentDue = khataAcc?.currentBalance || 0;
-      const limit = khataAcc?.creditLimit || 5000;
+      const limit = khataAcc?.creditLimit ?? 0;
       const projectedTotal = currentDue + calculations.grandTotal;
 
       if (limit > 0 && projectedTotal > limit && !khataOverrideApproved) {
@@ -1747,40 +1784,12 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
     try {
       if (!isCurrentlyOffline) {
         try {
-          const effectiveTenantId =
-            (currentUser as any)?.tenantId ||
-            (typeof window !== 'undefined' && localStorage.getItem('docsearch_partner_tenant')) ||
-            '33333333-3333-4333-8333-333333333333';
-          const effectivePartnerId = (currentUser as any)?.partnerId || 'partner-pharma-01';
-          const effectiveOrgId = (currentUser as any)?.organizationId || '77777777-7777-4777-8777-777777777701';
-          const effectiveBranchId = (currentUser as any)?.branchId || '88888888-8888-4888-8888-888888888801';
+          const effectiveTenantId = (currentUser as any)?.tenantId || '';
+          const effectivePartnerId = (currentUser as any)?.partnerId || effectiveTenantId;
+          const effectiveOrgId = (currentUser as any)?.organizationId || effectiveTenantId;
+          const effectiveBranchId = (currentUser as any)?.branchId || '';
 
-          // 1. Submit through authoritative backend dispensing service to atomically decrement PostgreSQL inventory
-          await pharmacyManagementService.dispenseMedication({
-            tenantId: effectiveTenantId,
-            partnerId: effectivePartnerId,
-            organizationId: effectiveOrgId,
-            branchId: effectiveBranchId,
-            patientId: patientPhone || 'WALKIN-PATIENT',
-            prescriptionId: billingMode === 'HOSPITAL_RX' && selectedRxId ? selectedRxId : undefined,
-            doctorId: doctorNmcReg || undefined,
-            pharmacistId: currentUser?.id || 'PHARMACIST-POS',
-            pharmacistName: currentUser?.name || partnerProfile.pharmacistName || 'Registered Pharmacist',
-            justification: `POS Counter Dispense Invoice ${invoiceNum}`,
-            items: cart.map((c) => {
-              const packUnits = c.medication.packUnits || 10;
-              const decimalQty = c.isLoose ? Math.max(0.01, Math.round((c.quantity / packUnits) * 100) / 100) : c.quantity;
-              return {
-                medicationId: c.medication.id,
-                batchId: c.selectedBatch.id,
-                prescriptionItemId: c.selectedBatch.id,
-                quantity: decimalQty,
-                unitPrice: c.rate
-              };
-            })
-          });
-
-          // Also trigger domain callback if provided
+          // Single authoritative dispense path (eliminates double-dispense inventory deduction!)
           if (typeof onDispenseSubmit === 'function') {
             await onDispenseSubmit({
               patientName,
@@ -1797,6 +1806,30 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
                 isLoose: c.isLoose,
                 packUnits: c.medication.packUnits || 10
               }))
+            });
+          } else {
+            await pharmacyManagementService.dispenseMedication({
+              tenantId: effectiveTenantId,
+              partnerId: effectivePartnerId,
+              organizationId: effectiveOrgId,
+              branchId: effectiveBranchId,
+              patientId: patientPhone || 'WALKIN-PATIENT',
+              prescriptionId: billingMode === 'HOSPITAL_RX' && selectedRxId ? selectedRxId : undefined,
+              doctorId: doctorNmcReg || undefined,
+              pharmacistId: currentUser?.id || 'PHARMACIST-POS',
+              pharmacistName: currentUser?.name || partnerProfile.pharmacistName || 'Registered Pharmacist',
+              justification: `POS Counter Dispense Invoice ${invoiceNum}`,
+              items: cart.map((c) => {
+                const packUnits = c.medication.packUnits || 10;
+                const decimalQty = c.isLoose ? Math.max(0.01, Math.round((c.quantity / packUnits) * 100) / 100) : c.quantity;
+                return {
+                  medicationId: c.medication.id,
+                  batchId: c.selectedBatch.id,
+                  prescriptionItemId: c.selectedBatch.id,
+                  quantity: decimalQty,
+                  unitPrice: c.rate
+                };
+              })
             });
           }
         } catch (networkErr) {
@@ -4420,7 +4453,7 @@ export const FastPharmacyPosCounterView: React.FC<FastPharmacyPosCounterViewProp
               const cleanPhone = patientPhone.replace(/\D/g, '').slice(-10);
               const khataAcc = cleanPhone ? pharmacyCreditKhataService.getAccountByPhone(cleanPhone) : undefined;
               const currentDue = khataAcc?.currentBalance || 0;
-              const limit = khataAcc?.creditLimit || 5000;
+              const limit = khataAcc?.creditLimit ?? 0;
               const projectedTotal = currentDue + calculations.grandTotal;
               const isLimitExceeded = limit > 0 && projectedTotal > limit;
 

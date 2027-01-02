@@ -772,48 +772,71 @@ export class RadiologyService {
     });
   }
 
-  // 5. Preparation Records & Clinical Safety Gates
-  private validateClinicalSafetyGates(data: RadiologyInputRecord, existingOrder: any) {
+  // 5. Preparation Records & Clinical Safety Gates (Strictly Fail-Closed)
+  private validateClinicalSafetyGates(data: RadiologyInputRecord, existingOrder: any, persistedPrep?: any) {
     const modalityType = (data.modalityType as string) || existingOrder?.modalityType || '';
     const procName = ((data.procedureName as string) || existingOrder?.procedureName || '').toUpperCase();
 
-    // Gate 1: MRI Metal Screening
+    const mriCleared =
+      data.mriMetalScreeningCleared ??
+      persistedPrep?.mriMetalScreeningCleared;
+    const metalCleared = (data as any).metalImplantScreeningCleared;
+    const pacemakerCleared = (data as any).pacemakerScreeningCleared;
+
+    // Gate 1: MRI Metal Screening (FAIL-CLOSED: must be explicitly true via mriMetalScreeningCleared or both implant/pacemaker checks)
     const isMri = modalityType === 'MAGNETIC_RESONANCE_IMAGING_MRI' || procName.includes('MRI');
-    if (
-      isMri &&
-      (data.mriMetalScreeningCleared === false ||
-        (data as any).metalImplantScreeningCleared === false ||
-        (data as any).pacemakerScreeningCleared === false)
-    ) {
-      throw AppError.badRequest(
-        'MRI safety gate failed: Metallic implants/foreign bodies detected. Patient cannot undergo MRI.'
-      );
+    if (isMri) {
+      const explicitReject = metalCleared === false || pacemakerCleared === false || mriCleared === false;
+      const explicitClear = mriCleared === true || (metalCleared === true && pacemakerCleared === true);
+      if (explicitReject || !explicitClear) {
+        throw AppError.badRequest(
+          'MRI safety gate failed (fail-closed): mriMetalScreeningCleared must be explicitly confirmed true before MRI scan.'
+        );
+      }
     }
 
-    // Gate 2: Radiation Safety & Pregnancy Gate
+    // Gate 2: Radiation Safety & Pregnancy Gate (FAIL-CLOSED for ionizing modalities)
     const isIonizing =
       ['COMPUTED_TOMOGRAPHY_CT', 'X_RAY_DIGITAL_RADIOGRAPHY', 'MAMMOGRAPHY'].includes(modalityType) ||
       procName.includes('CT') ||
       procName.includes('X-RAY') ||
       procName.includes('MAMMO');
-    const pregResult = ((data.pregnancyScreeningResult as string) || existingOrder?.pregnancyScreeningResult || '').toUpperCase();
-    if (
-      isIonizing &&
-      (data.pregnancyStatusConfirmedNegative === false || pregResult === 'POSITIVE' || pregResult === 'PREGNANT')
-    ) {
-      throw AppError.badRequest(
-        'Radiation safety gate failed: Pregnancy status not confirmed negative for ionizing radiation scan.'
-      );
+    const pregResult = (
+      (data.pregnancyScreeningResult as string) ||
+      persistedPrep?.pregnancyScreeningResult ||
+      existingOrder?.pregnancyScreeningResult ||
+      ''
+    ).toUpperCase();
+    const pregConfirmedNeg =
+      data.pregnancyStatusConfirmedNegative ??
+      persistedPrep?.pregnancyStatusConfirmedNegative;
+
+    if (isIonizing) {
+      const explicitPregHazard =
+        pregResult === 'POSITIVE' ||
+        pregResult === 'PREGNANT' ||
+        data.pregnancyStatusConfirmedNegative === false;
+      const isNotApplicable = pregResult === 'NOT_APPLICABLE';
+      const explicitPregCleared =
+        isNotApplicable ||
+        pregConfirmedNeg === true ||
+        pregResult === 'NEGATIVE';
+      if (explicitPregHazard || !explicitPregCleared) {
+        throw AppError.badRequest(
+          'Radiation safety gate failed (fail-closed): pregnancyStatusConfirmedNegative must be confirmed true (or pregnancyScreeningResult NEGATIVE/NOT_APPLICABLE) for ionizing radiation scan.'
+        );
+      }
     }
 
-    // Gate 3: Contrast Safety & Renal eGFR Gate
+    // Gate 3: Contrast Safety & Renal eGFR Gate (FAIL-CLOSED: must be explicitly true when contrast required)
     const reqContrast = data.requiresContrast === true || existingOrder?.requiresContrast === true;
     const egfrStr = (data.renalEgfrResult as string) || existingOrder?.renalEgfrResult || '';
     const egfrMatch = egfrStr.match(/(\d+(\.\d+)?)/);
     const numericEgfr = egfrMatch ? Number.parseFloat(egfrMatch[1]!) : null;
-    if (reqContrast && (data.renalEgfrAdequate === false || (numericEgfr !== null && numericEgfr < 30))) {
+    const renalOk = data.renalEgfrAdequate ?? persistedPrep?.renalEgfrAdequate;
+    if (reqContrast && (renalOk !== true || (numericEgfr !== null && numericEgfr < 30))) {
       throw AppError.badRequest(
-        'Contrast safety gate failed: Inadequate renal function (eGFR < 30 mL/min/1.73m2) for IV contrast administration.'
+        'Contrast safety gate failed (fail-closed): renalEgfrAdequate must be explicitly confirmed true (eGFR >= 30 mL/min/1.73m2) for IV contrast administration.'
       );
     }
   }
@@ -843,7 +866,7 @@ export class RadiologyService {
           ? Boolean(data.isReadyForScan)
           : data.isPatientReady !== undefined
             ? Boolean(data.isPatientReady)
-            : true;
+            : false;
       const preparationNurseName =
         (data.preparationNurseName as string) ||
         ((data as any).checkedByTechnologist as string) ||
@@ -977,8 +1000,15 @@ export class RadiologyService {
         tx
       );
 
-      // Validate clinical safety gates prior to acquisition
-      this.validateClinicalSafetyGates(data, existingOrder);
+      // Load latest persisted prep screening record for this order so safety gates enforce the real workflow
+      let persistedPrep: any = null;
+      if (data.orderId) {
+        const prepRows = await radiologyRepository.findPreparationRecords(scope.tenantId, tx);
+        persistedPrep = prepRows.find((p: any) => p.orderId === data.orderId) || null;
+      }
+
+      // Validate clinical safety gates prior to acquisition (strictly fail-closed)
+      this.validateClinicalSafetyGates(data, existingOrder, persistedPrep);
 
       const accessionNumber = (data.accessionNumber as string) || `RAD-ACC-${Date.now().toString(36).toUpperCase()}`;
       // P2-02: Organization standard DICOM root UID generation
@@ -1158,7 +1188,11 @@ export class RadiologyService {
     const allowedRoles = [
       'RADIOLOGIST',
       'HOD_RADIOLOGIST',
+      'CONSULTANT_RADIOLOGIST',
+      'RADIOLOGY_HOD',
       'RADIOLOGY_SUPERVISOR',
+      'CHIEF_MEDICAL_OFFICER',
+      'DOCTOR',
       'HOSPITAL_ADMIN',
       'OWNER',
       'PARTNER_ADMIN',
@@ -1467,7 +1501,7 @@ export class RadiologyService {
   }
 
   // P1-03: Radiology Billing Integration using Configured Procedure Catalog Price
-  async billRadiologyOrder(orderId: string, data: RadiologyInputRecord, session: SessionContext) {
+  async billRadiologyOrder(orderId: string, _data: RadiologyInputRecord, session: SessionContext) {
     const scope = ScopeGuard.resolveEffectiveQueryScope(session);
     return withSecurityContext(getDatabase(), session, async (tx) => {
       const order = await this.requireRadiologyOrderInScope(session, scope, orderId, tx);
@@ -1506,13 +1540,14 @@ export class RadiologyService {
           encounterId: (order as any).encounterId || null,
           invoiceNumber,
           invoiceType: 'RADIOLOGY',
-          status: (data['paymentStatus'] as string) || 'ISSUED',
+          // Strict Central Cashier SoD: radiology ALWAYS creates an ISSUED/unpaid bill; actual settlement happens strictly via Cashier endpoint!
+          status: 'ISSUED',
           subtotal: amountStr,
           discountTotal: '0.00',
           taxTotal: '0.00',
           totalAmount: amountStr,
-          paidAmount: (data['paymentStatus'] as string) === 'PAID' ? amountStr : '0.00',
-          dueAmount: (data['paymentStatus'] as string) === 'PAID' ? '0.00' : amountStr,
+          paidAmount: '0.00',
+          dueAmount: amountStr,
           currency: 'INR',
           issuedAt: now,
           createdAt: now,

@@ -1125,7 +1125,21 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
         defaultPerms = ['clinical:consultations:create', 'clinical:patients:read', 'clinical:orders:create', 'billing:invoices:create'];
       } else if (orgType === 'DIAGNOSTIC_CENTRE') {
         primaryRole = 'RADIOLOGIST';
-        defaultPerms = ['radiology:scans:read', 'radiology:reports:create', 'billing:invoices:create'];
+        defaultPerms = [
+          'radiology:read',
+          'radiology:write',
+          'radiology:scans:read',
+          'radiology:reports:create',
+          'clinical:radiology:read',
+          'clinical:radiology:create',
+          'clinical:radiology:update',
+          'patients:read',
+          'clinical:patients:read',
+          'billing:invoices:read',
+          'billing:invoices:create',
+          'billing:invoices:update',
+          'billing:payments:create'
+        ];
       } else if (orgType === 'BLOOD_BANK') {
         primaryRole = 'BLOOD_BANK_OFFICER';
         defaultPerms = ['blood:inventory:read', 'blood:transfusion:manage', 'billing:invoices:create', 'billing:invoices:read'];
@@ -1187,7 +1201,7 @@ export const partnerRoutes: FastifyPluginAsync = async (fastify) => {
         HOSPITAL: 'HOSPITAL_NETWORK',
         PHARMACY: 'PHARMACY',
         PATHOLOGY: 'DIAGNOSTIC_LAB',
-        DIAGNOSTIC_CENTRE: 'DIAGNOSTIC_LAB',
+        DIAGNOSTIC_CENTRE: 'DIAGNOSTIC_CENTRE',
         CLINIC: 'CLINIC_GROUP',
         COMBO_CLINIC_PATHOLOGY: 'CLINIC_GROUP',
         COMBO_CLINIC_PHARMACY: 'CLINIC_GROUP',

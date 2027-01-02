@@ -47,6 +47,7 @@ export const PharmacyCustomerKhataDeskView: React.FC = () => {
   };
 
   useEffect(() => {
+    void pharmacyCreditKhataService.syncFromServer().then(() => reloadData()).catch(() => undefined);
     const handleUpdate = () => reloadData();
     window.addEventListener('docsearch_khata_updated', handleUpdate);
     window.addEventListener('docsearch_khata_payment_recorded', handleUpdate);
@@ -74,6 +75,12 @@ export const PharmacyCustomerKhataDeskView: React.FC = () => {
         uhid: newUhid.trim() || undefined,
         creditLimit: Number(newCreditLimit) || 5000
       });
+      void pharmacyCreditKhataService.createAccountOnServer({
+        customerName: newName,
+        customerPhone: newPhone,
+        customerAddress: newAddress.trim() || undefined,
+        creditLimit: Number(newCreditLimit) || 0
+      }).catch(() => undefined);
 
       setIsNewAccountModalOpen(false);
       setNewName('');

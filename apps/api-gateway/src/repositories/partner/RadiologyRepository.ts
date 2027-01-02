@@ -165,6 +165,11 @@ export class RadiologyRepository {
     const reports = await dbClient.select().from(radiologyReports).where(eq(radiologyReports.tenantId, tenantId));
     const criticals = await dbClient.select().from(radiologyCriticalFindings).where(eq(radiologyCriticalFindings.tenantId, tenantId));
 
+    const completedReports = reports.filter((r) => (r.status === 'FINALIZED' || r.status === 'AMENDED') && r.finalizedAt && r.createdAt);
+    const avgTurnaroundMin = completedReports.length > 0
+      ? Math.round((completedReports.reduce((acc, r) => acc + Math.max(0, (new Date(r.finalizedAt as any).getTime() - new Date(r.createdAt as any).getTime()) / 60000), 0) / completedReports.length) * 10) / 10
+      : null;
+
     return {
       totalOrdersCount: orders.length,
       pendingOrdersCount: orders.filter((o) => o.status === 'ORDERED' || o.status === 'SCHEDULED').length,
@@ -173,23 +178,30 @@ export class RadiologyRepository {
       pendingReportsCount: reports.filter((r) => r.status === 'DRAFT' || r.status === 'DICTATED').length,
       finalizedReportsCount: reports.filter((r) => r.status === 'FINALIZED' || r.status === 'AMENDED').length,
       criticalAlertsPendingCount: criticals.filter((c) => c.status === 'FLAGGED_PENDING_NOTIFICATION' || c.status === 'NOTIFIED_AWAITING_ACKNOWLEDGEMENT').length,
-      averageTurnaroundMinutes: studies.length > 0 ? 38.5 : 0,
+      averageTurnaroundMinutes: avgTurnaroundMin,
       statOrdersPendingCount: orders.filter((o) => o.priority === 'STAT_EMERGENCY_IMMEDIATE' && o.status !== 'COMPLETED').length,
-      pacsSyncSuccessRatePercent: 100.0
+      pacsSyncSuccessRatePercent: studies.length > 0
+        ? Math.round((studies.filter((s) => s.status !== 'FAILED').length / studies.length) * 1000) / 10
+        : null
     };
   }
 
   async getAnalytics(tenantId: string, dbClient = getDatabase()) {
     const studies = await dbClient.select().from(radiologyStudies).where(eq(radiologyStudies.tenantId, tenantId));
+    const reports = await dbClient.select().from(radiologyReports).where(eq(radiologyReports.tenantId, tenantId));
     const criticals = await dbClient.select().from(radiologyCriticalFindings).where(eq(radiologyCriticalFindings.tenantId, tenantId));
     const ackCriticals = criticals.filter((c) => c.status === 'ACKNOWLEDGED_BY_CLINICIAN');
+    const finalizedWithTs = reports.filter((r) => (r.status === 'FINALIZED' || r.status === 'AMENDED') && r.finalizedAt && r.createdAt);
+    const avgTurnaroundHrs = finalizedWithTs.length > 0
+      ? Math.round((finalizedWithTs.reduce((acc, r) => acc + Math.max(0, (new Date(r.finalizedAt as any).getTime() - new Date(r.createdAt as any).getTime()) / 3600000), 0) / finalizedWithTs.length) * 100) / 100
+      : null;
 
     return {
       totalProceduresConducted: studies.length,
-      averageReportTurnaroundHours: studies.length > 0 ? 1.4 : 0,
-      modalityUtilizationRatePercent: studies.length > 0 ? 82.4 : 0,
-      criticalAlertAckCompliancePercent: criticals.length > 0 ? Math.round((ackCriticals.length / criticals.length) * 1000) / 10 : 100,
-      repeatScanRatePercent: 0.0
+      averageReportTurnaroundHours: avgTurnaroundHrs,
+      modalityUtilizationRatePercent: null,
+      criticalAlertAckCompliancePercent: criticals.length > 0 ? Math.round((ackCriticals.length / criticals.length) * 1000) / 10 : null,
+      repeatScanRatePercent: null
     };
   }
 

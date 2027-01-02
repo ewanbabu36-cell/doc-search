@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { type FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
-import { getDatabase, auditEvents, prescriptionTemplates, eq, desc } from '@docsearch/database';
+import { getDatabase, withSecurityContext, auditEvents, prescriptionTemplates, eq, and, desc } from '@docsearch/database';
 import { clinicalWorkflowService } from '../../services/partner/ClinicalWorkflowService.js';
 import { authenticate, requirePermission, requireTenantId } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
@@ -1647,13 +1647,15 @@ export const clinicalWorkflowRoutes: FastifyPluginAsync = async (fastify) => {
   // 17. OPD CORE: CLINICAL COCKPIT PRESCRIPTION TEMPLATES
   // ==========================================
 
-  const listTemplatesHandler = async (_request: any) => {
-    const db = getDatabase();
-    const rows = await db
-      .select()
-      .from(prescriptionTemplates)
-      .where(eq(prescriptionTemplates.isActive, true))
-      .orderBy(desc(prescriptionTemplates.createdAt));
+  const listTemplatesHandler = async (request: any) => {
+    const tenantId = requireTenantId(request);
+    const rows = await withSecurityContext(getDatabase(), request.session, (tx) =>
+      tx
+        .select()
+        .from(prescriptionTemplates)
+        .where(and(eq(prescriptionTemplates.tenantId, tenantId), eq(prescriptionTemplates.isActive, true)))
+        .orderBy(desc(prescriptionTemplates.createdAt))
+    );
 
     return {
       success: true,
@@ -1673,8 +1675,8 @@ export const clinicalWorkflowRoutes: FastifyPluginAsync = async (fastify) => {
     };
   };
 
-  fastify.get('/api/v1/partner/clinical/prescription-templates', listTemplatesHandler);
-  fastify.get('/api/v1/clinical/prescription-templates', listTemplatesHandler);
+  fastify.get('/api/v1/partner/clinical/prescription-templates', { preHandler: [authenticate, requirePermission('clinical:consultations', 'read')] }, listTemplatesHandler);
+  fastify.get('/api/v1/clinical/prescription-templates', { preHandler: [authenticate, requirePermission('clinical:consultations', 'read')] }, listTemplatesHandler);
 
   fastify.post(
     '/api/v1/partner/clinical/prescription-templates',
@@ -1682,30 +1684,34 @@ export const clinicalWorkflowRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('clinical:consultations', 'create')]
     },
     async (request, reply) => {
-      const db = getDatabase();
       const body = request.body as any;
+      if (!body?.name || !body?.diagnosis) {
+        return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'name and diagnosis are required.' } });
+      }
       const tenantId = requireTenantId(request);
       const doctorId = request.session?.userId;
 
       const templateCode = body.templateCode || `tmpl-${Date.now().toString(36)}`;
-      const [newTmpl] = await db
-        .insert(prescriptionTemplates)
-        .values({
-          tenantId,
-          doctorId,
-          templateCode,
-          name: body.name,
-          icon: body.icon || '🩺',
-          category: body.category || 'General Medicine',
-          chiefComplaint: body.chiefComplaint || '',
-          diagnosis: body.diagnosis,
-          icd10Code: body.icd10Code || '',
-          treatmentPlan: body.treatmentPlan || '',
-          medications: body.medications || [],
-          labTests: body.labTests || [],
-          isActive: true
-        })
-        .returning();
+      const [newTmpl] = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx
+          .insert(prescriptionTemplates)
+          .values({
+            tenantId,
+            doctorId,
+            templateCode,
+            name: String(body.name).trim(),
+            icon: body.icon || '🩺',
+            category: body.category || 'General Medicine',
+            chiefComplaint: body.chiefComplaint || '',
+            diagnosis: String(body.diagnosis).trim(),
+            icd10Code: body.icd10Code || '',
+            treatmentPlan: body.treatmentPlan || '',
+            medications: Array.isArray(body.medications) ? body.medications : [],
+            labTests: Array.isArray(body.labTests) ? body.labTests : [],
+            isActive: true
+          })
+          .returning()
+      );
 
       reply.status(201);
       return { success: true, data: newTmpl };
@@ -1717,13 +1723,19 @@ export const clinicalWorkflowRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [authenticate, requirePermission('clinical:consultations', 'delete')]
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params as { id: string };
-      const db = getDatabase();
-      await db
-        .update(prescriptionTemplates)
-        .set({ isActive: false, updatedAt: new Date() })
-        .where(eq(prescriptionTemplates.id, id));
+      const tenantId = requireTenantId(request);
+      const updated = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx
+          .update(prescriptionTemplates)
+          .set({ isActive: false, updatedAt: new Date() })
+          .where(and(eq(prescriptionTemplates.tenantId, tenantId), eq(prescriptionTemplates.id, id)))
+          .returning()
+      );
+      if (!updated[0]) {
+        return reply.status(404).send({ success: false, error: { code: 'NOT_FOUND', message: 'Prescription template not found.' } });
+      }
 
       return { success: true, message: 'Prescription template deactivated successfully.' };
     }

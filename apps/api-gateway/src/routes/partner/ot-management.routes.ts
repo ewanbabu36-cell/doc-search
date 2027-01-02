@@ -4,6 +4,20 @@ import { otManagementService } from '../../services/partner/OTManagementService.
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { parseWithSchema } from '../../plugins/request-validation.js';
+import { departmentChargeService } from '../../services/partner/DepartmentChargeService.js';
+
+const OtChargeSchema = z.object({
+  patientId: z.string().trim().uuid('Valid patient UUID required'),
+  encounterId: z.string().trim().uuid().optional().nullable(),
+  admissionId: z.string().trim().uuid().optional().nullable(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(z.object({
+    description: z.string().trim().min(1).max(255),
+    serviceCode: z.string().trim().max(100).optional(),
+    quantity: z.coerce.number().finite().positive().max(1000).default(1),
+    unitPrice: z.coerce.number().finite().nonnegative().optional()
+  })).min(1)
+});
 import {
   type CreateOTRoomInput,
   type CreateSurgeryBookingInput,
@@ -165,6 +179,36 @@ export const otManagementRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = request.params as { id: string };
       const data = await otManagementService.getPatientSurgicalHistory(request.session, id);
       return { success: true, data };
+    }
+  );
+
+  // 8. OT Charge Entry -> Unified Cashier Pending Bill (NO payment collection at OT)
+  fastify.post(
+    '/api/v1/partner/ot/schedules/:id/charges',
+    {
+      preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...OT_CLINICAL_STAFF_ROLES)]
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = parseWithSchema<z.infer<typeof OtChargeSchema>>(OtChargeSchema, request.body, 'OT charge entry');
+      const result = await departmentChargeService.captureDepartmentCharge({
+        tenantId: request.session.tenantId,
+        branchId: request.session.branchId,
+        patientId: body.patientId,
+        encounterId: body.encounterId ?? null,
+        admissionId: body.admissionId ?? null,
+        sourceDomain: 'OT',
+        sourceEntityId: `ot_schedule:${id}`,
+        capturedBy: request.session.userId || 'OT_STAFF',
+        notes: body.notes,
+        items: body.items
+      });
+      reply.status(201);
+      return {
+        success: true,
+        message: 'OT charge entry posted to patient running bill (awaiting central Cashier collection).',
+        data: result
+      };
     }
   );
 };

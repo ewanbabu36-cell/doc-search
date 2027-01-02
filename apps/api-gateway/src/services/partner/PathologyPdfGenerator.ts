@@ -61,7 +61,12 @@ export function generatePathologyPdf(data: PdfReportData): Buffer {
   contentLines.push('/F1 8 Tf');
   contentLines.push('0.3 0.35 0.4 rg');
   contentLines.push('1 0 0 1 ' + margin + ' ' + (pageHeight - 84) + ' Tm');
-  contentLines.push('(NABL ACCREDITED LABORATORY ISO 15189:2022 | ICMR APPROVED | NABL CERT: MC-4892-2026) Tj');
+  const subtitleLine = (data as any).nablAccredited && (data as any).nablCertNumber
+    ? `NABL ACCREDITED LABORATORY (ISO 15189:2022) | CERT: ${(data as any).nablCertNumber}`
+    : (data as any).nablAccredited
+    ? 'NABL ACCREDITED LABORATORY (ISO 15189:2022)'
+    : 'CLINICAL PATHOLOGY & DIAGNOSTIC LABORATORY REPORT';
+  contentLines.push('(' + escapePdfText(subtitleLine) + ') Tj');
   contentLines.push('ET');
 
   contentLines.push('BT');
@@ -110,9 +115,9 @@ export function generatePathologyPdf(data: PdfReportData): Buffer {
   contentLines.push('(Accession #: ' + escapePdfText(data.accessionNumber) + ') Tj');
   contentLines.push('1 0 0 1 ' + col2X + ' ' + (boxTop - 46) + ' Tm');
   contentLines.push('(Specimen: ' + escapePdfText(data.specimenType) + ') Tj');
-  const isVerified = data.isVerified ?? true;
+  const isVerified = data.isVerified ?? false;
   const statusLabel = isVerified
-    ? 'FINAL NABL APPROVED'
+    ? ((data as any).nablAccredited ? 'FINAL - PATHOLOGIST VERIFIED (NABL)' : 'FINAL - PATHOLOGIST VERIFIED')
     : (data.reportStatus || 'PRELIMINARY - PENDING PATHOLOGIST VERIFICATION');
   contentLines.push('1 0 0 1 ' + col2X + ' ' + (boxTop - 60) + ' Tm');
   contentLines.push('(Report Status: ' + escapePdfText(statusLabel) + ') Tj');

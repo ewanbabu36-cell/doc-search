@@ -320,14 +320,8 @@ async function resolveDoctorId(db: any, tenantId: string, providedDocId?: string
     .limit(1);
   if (doc?.id) return doc.id;
 
-  // 2. Check if there's ANY doctorProfile in clinical.doctor_profiles across the database
-  const [anyDoc] = await db
-    .select({ id: doctorProfiles.id })
-    .from(doctorProfiles)
-    .limit(1);
-  if (anyDoc?.id) return anyDoc.id;
-
-  // 3. Auto-provision default External Prescriber profile for retail pharmacy walk-ins
+  // 2. Removed cross-tenant fallback (never attach another tenant's doctorProfile!).
+  // 3. Auto-provision default External Prescriber profile for this tenant's retail pharmacy walk-ins
   try {
     const { partnerId, organizationId } = await resolvePartnerAndOrg(db, tenantId);
     const branchId = await resolveBranchId(db, tenantId);
@@ -426,6 +420,9 @@ export interface DispenseInput {
   branchId?: string;
   prescriptionId?: string;
   encounterId?: string;
+  admissionId?: string;
+  billingMode?: 'IMMEDIATE_POS' | 'POST_TO_CASHIER';
+  chargeToBill?: boolean;
   patientId: string;
   pharmacistId?: string;
   pharmacistName?: string;
@@ -1421,39 +1418,26 @@ export class PharmacyManagementRepository {
         totalBillAmount = Math.round(totalBillAmount * 100) / 100;
         const dispensingStatus = input.isPartial ? 'PARTIALLY_DISPENSED' : 'DISPENSED';
 
-        // 1. Authoritative Patient & Encounter Resolution
+        // 1. Authoritative Patient & Encounter Resolution (NEVER bill walk-ins to a random existing patient!)
         let resolvedPatientId: string = input.patientId;
         if (!isUuid(input.patientId)) {
-          const [existingPt] = await tx
-            .select({ id: patients.id })
-            .from(patients)
-            .where(eq(patients.tenantId, input.tenantId))
-            .limit(1);
-          if (existingPt?.id) {
-            resolvedPatientId = existingPt.id;
-          } else {
-            resolvedPatientId = crypto.randomUUID();
-            const ptCode = `WALKIN-${crypto.randomInt(100000, 1000000)}`;
-            try {
-              await tx.insert(patients).values({
-                id: resolvedPatientId,
-                tenantId: input.tenantId,
-                partnerId,
-                organizationId,
-                branchId,
-                mrn: ptCode,
-                patientCode: ptCode,
-                firstName: 'Walk-in',
-                lastName: 'Patient',
-                dateOfBirth: '1990-01-01',
-                gender: 'OTHER',
-                createdAt: now,
-                updatedAt: now
-              } as any);
-            } catch {
-              // ignore
-            }
-          }
+          resolvedPatientId = crypto.randomUUID();
+          const ptCode = `WALKIN-${crypto.randomInt(100000, 1000000)}`;
+          await tx.insert(patients).values({
+            id: resolvedPatientId,
+            tenantId: input.tenantId,
+            partnerId,
+            organizationId,
+            branchId,
+            mrn: ptCode,
+            patientCode: ptCode,
+            firstName: (input as any).patientName || 'Walk-in',
+            lastName: (input as any).patientName ? '' : 'Customer',
+            dateOfBirth: '1990-01-01',
+            gender: 'OTHER',
+            createdAt: now,
+            updatedAt: now
+          } as any);
         }
 
         let validEncounterId: string | null = null;
@@ -1562,6 +1546,8 @@ export class PharmacyManagementRepository {
             .where(eq(pharmacyPrescriptions.id, existingPrescriptionRow.id));
         }
 
+        const postToCashierOnly = input.billingMode === 'POST_TO_CASHIER' || Boolean(input.chargeToBill) || Boolean(input.admissionId);
+
         const dispensingRecord: StoredDispensing = {
           id: dispensingId,
           tenantId: input.tenantId,
@@ -1576,7 +1562,7 @@ export class PharmacyManagementRepository {
           dispensingStatus,
           items: dispensedItems,
           totalBillAmount,
-          paymentStatus: 'PAID',
+          paymentStatus: postToCashierOnly ? 'PENDING' : 'PAID',
           invoiceNumber,
           dispensedAt: now,
           createdAt: now,
@@ -1598,7 +1584,40 @@ export class PharmacyManagementRepository {
           dispensingStatus: dispensingRecord.dispensingStatus
         } as unknown as typeof pharmacyDispensing.$inferInsert);
 
+        if (postToCashierOnly) {
+          // Hospital / IPD Central Cashier Mode: post ONLY an unbilled PHARMACY charge entry.
+          // Actual cash/UPI collection MUST happen at the central Cashier counter!
+          const { departmentChargeService } = await import('../../services/partner/DepartmentChargeService.js');
+          const postedCharge = await departmentChargeService.captureDepartmentCharge({
+            tenantId: dispensingRecord.tenantId,
+            partnerId: dispensingRecord.partnerId,
+            organizationId: dispensingRecord.organizationId,
+            branchId: dispensingRecord.branchId,
+            patientId: dispensingRecord.patientId,
+            encounterId: validEncounterId || input.encounterId || null,
+            admissionId: input.admissionId || null,
+            sourceDomain: 'PHARMACY',
+            sourceEntityId: `pharm_disp:${dispensingId}`,
+            capturedBy: dispensingRecord.pharmacistId,
+            notes: `Pharmacy dispense ${dispensingNumber} posted to patient running bill (Cashier collection pending)`,
+            items: dispensedItems.map((it) => ({
+              description: `Pharmacy: ${it.medicationId} (Batch: ${it.batchNumber})`,
+              serviceCode: it.medicationId,
+              quantity: it.quantity,
+              unitPrice: it.unitPrice,
+              sourceReference: dispensingNumber
+            }))
+          }, tx);
+          dispensingRecord.invoiceNumber = postedCharge?.charge?.chargeNumber || invoiceNumber;
+          return dispensingRecord;
+        }
+
         const pharmacyInvoiceId = crypto.randomUUID();
+        const paymentMode = String((input as any).paymentMode || (input as any).paymentMethod || 'CASH').toUpperCase();
+        const discountTotalNum = Math.max(0, Number((input as any).discountTotal ?? 0));
+        const taxTotalNum = Math.max(0, Number((input as any).taxTotal ?? 0));
+        const finalTotalNum = Math.max(0, Math.round((totalBillAmount - discountTotalNum + taxTotalNum) * 100) / 100);
+
         await tx.insert(billingInvoices).values({
           id: pharmacyInvoiceId,
           tenantId: dispensingRecord.tenantId,
@@ -1611,11 +1630,11 @@ export class PharmacyManagementRepository {
           invoiceType: 'PHARMACY',
           status: 'PAID',
           subtotal: totalBillAmount.toFixed(2),
-          discountTotal: '0.00',
-          taxTotal: '0.00',
+          discountTotal: discountTotalNum.toFixed(2),
+          taxTotal: taxTotalNum.toFixed(2),
           roundingAdjustment: '0.00',
-          totalAmount: totalBillAmount.toFixed(2),
-          paidAmount: totalBillAmount.toFixed(2),
+          totalAmount: finalTotalNum.toFixed(2),
+          paidAmount: finalTotalNum.toFixed(2),
           dueAmount: '0.00',
           currency: 'INR',
           metadata: {
@@ -1641,7 +1660,7 @@ export class PharmacyManagementRepository {
           } as unknown as typeof billingInvoiceItems.$inferInsert);
         }
 
-        // Generate authoritative receipt and payment record
+        // Generate authoritative receipt and payment record with real payment mode
         const paymentId = crypto.randomUUID();
         const receiptNumber = `REC-PHARM-${crypto.randomInt(100000, 1000000)}`;
         await tx.insert(billingPayments).values({
@@ -1653,8 +1672,8 @@ export class PharmacyManagementRepository {
           invoiceId: pharmacyInvoiceId,
           patientId: dispensingRecord.patientId,
           paymentNumber: `PMT-${crypto.randomInt(100000, 1000000)}`,
-          amount: totalBillAmount.toFixed(2),
-          paymentMethod: 'CASH',
+          amount: finalTotalNum.toFixed(2),
+          paymentMethod: paymentMode,
           currency: 'INR',
           status: 'SUCCESS',
           receivedBy: dispensingRecord.pharmacistId,
@@ -1671,8 +1690,8 @@ export class PharmacyManagementRepository {
           invoiceId: pharmacyInvoiceId,
           patientId: dispensingRecord.patientId,
           receiptNumber,
-          amount: totalBillAmount.toFixed(2),
-          paymentMethod: 'CASH',
+          amount: finalTotalNum.toFixed(2),
+          paymentMethod: paymentMode,
           issuedBy: dispensingRecord.pharmacistId,
           issuedAt: now,
           status: 'ISSUED'

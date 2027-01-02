@@ -16,8 +16,11 @@ import {
 } from '../../repositories/partner/LabDiagnosticsRepository.js';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
 import { type SessionContext, RBACEvaluator, ScopeGuard } from '@docsearch/auth';
-import { withSecurityContext, getDatabase } from '@docsearch/database';
-import { AppError, ErrorCode } from '@docsearch/shared-core';
+import { withSecurityContext, getDatabase, investigationCatalog, eq, and } from '@docsearch/database';
+import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
+import { departmentChargeService } from './DepartmentChargeService.js';
+
+const labSvcLogger = createLogger('lab-diagnostics-service');
 
 export class LabDiagnosticsService {
   async searchOrders(
@@ -106,6 +109,42 @@ export class LabDiagnosticsService {
         branchId: scope.branchId || session.branchId,
         metadata: { orderNumber: order.orderNumber, testCode: order.testCode, patientId: order.patientId }
       }, session, tx);
+
+      // Auto-post unbilled LAB charge strictly for central Cashier collection (zero fake ₹450 fallback!)
+      try {
+        if (order.patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(order.patientId))) {
+          let unitPrice: number | undefined;
+          if (order.testCode) {
+            const [catRow] = await tx
+              .select({ basePrice: investigationCatalog.basePrice })
+              .from(investigationCatalog)
+              .where(and(eq(investigationCatalog.tenantId, scope.tenantId), eq(investigationCatalog.testCode, order.testCode)))
+              .limit(1);
+            const rawCatalogPrice = Number(catRow?.basePrice ?? NaN);
+            if (Number.isFinite(rawCatalogPrice) && rawCatalogPrice >= 0) {
+              unitPrice = rawCatalogPrice;
+            }
+          }
+          await departmentChargeService.captureDepartmentCharge({
+            tenantId: scope.tenantId,
+            branchId: scope.branchId || session.branchId,
+            patientId: String(order.patientId),
+            encounterId: (order as any).encounterId || (input as any).encounterId || null,
+            sourceDomain: 'LAB',
+            sourceEntityId: `lab_order:${order.id}`,
+            capturedBy: session.userId || 'LAB_SYSTEM',
+            items: [{
+              description: `${order.testName || order.testCode || 'Lab Investigation'} (${order.orderNumber || order.id})`,
+              serviceCode: order.testCode || undefined,
+              quantity: 1,
+              ...(unitPrice !== undefined ? { unitPrice } : {}),
+              sourceReference: order.orderNumber || order.id
+            }]
+          }, tx);
+        }
+      } catch (chgErr) {
+        labSvcLogger.warn('Lab order auto-charge capture skipped (non-blocking)', { orderId: order.id, error: String(chgErr) });
+      }
 
       return order;
     });
@@ -597,17 +636,18 @@ export class LabDiagnosticsService {
     const scope = ScopeGuard.resolveEffectiveQueryScope(session);
     return withSecurityContext(getDatabase(), session, async (tx) => {
       await this.requireOrderInScope(session, scope, orderId, tx);
+      const isReadBackConfirmed = payload.readBackConfirmed === true;
       const logRecord = {
         orderId,
-        doctorName: payload.doctorName || 'Dr. Attending Physician',
-        doctorPhone: payload.doctorPhone || '+91 98765 00000',
-        callerStaffName: payload.callerStaffName || 'Lab Technician',
-        readBackConfirmed: Boolean(payload.readBackConfirmed !== false),
+        doctorName: payload.doctorName || null,
+        doctorPhone: payload.doctorPhone || null,
+        callerStaffName: payload.callerStaffName || session.userId,
+        readBackConfirmed: isReadBackConfirmed,
         criticalParameters: payload.criticalParameters || [],
-        notes: payload.notes || 'Verbal telephonic notification completed. Read-back confirmed by doctor.',
+        notes: payload.notes || '',
         intimatedAt: payload.intimatedAt || new Date().toISOString(),
         loggedByUserId: session.userId,
-        status: 'VERBAL_READBACK_CONFIRMED'
+        status: isReadBackConfirmed ? 'VERBAL_READBACK_CONFIRMED' : 'NOTIFICATION_ATTEMPTED_PENDING_READBACK'
       };
 
       const updatedOrder = await labDiagnosticsRepository.logPanicIntimation(

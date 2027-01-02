@@ -56,6 +56,8 @@ import { PricingCatalogView } from './views/PricingCatalogView.js';
 import { RevenueAnalyticsView } from './views/RevenueAnalyticsView.js';
 import { PatientBillingHistoryView } from './views/PatientBillingHistoryView.js';
 import { BillingAuditVaultView } from './views/BillingAuditVaultView.js';
+import { AdminGuardianDuesDeskView } from './views/AdminGuardianDuesDeskView.js';
+import { PartnerRatesAndTermsView } from './views/PartnerRatesAndTermsView.js';
 import { DynamicUpiInvoiceView } from './views/DynamicUpiInvoiceView.js';
 import { CreateInvoiceView } from './views/CreateInvoiceView.js';
 import { useDataRefreshListener, triggerDataRefresh } from '../services/data-refresh-bus.js';
@@ -115,6 +117,8 @@ export const BillingDomainManager: React.FC<BillingDomainManagerProps> = ({
         setActiveTab('shift-handover');
       } else if (initialTab === 'rcm' || initialTab === 'leakage' || initialTab === 'anti-leakage' || initialTab === 'rcm-anti-leakage') {
         setActiveTab('rcm-anti-leakage');
+      } else if (initialTab === 'guardian-dues' || initialTab === 'dues-desk' || initialTab === 'admin-dues-desk') {
+        setActiveTab('admin-dues-desk');
       } else {
         setActiveTab(initialTab);
       }
@@ -691,6 +695,8 @@ export const BillingDomainManager: React.FC<BillingDomainManagerProps> = ({
         <TabOverflowMenu
           label="More Billing Tools"
           options={[
+            { id: 'admin-dues-desk', label: '📞 Guardian Dues Desk' },
+            { id: 'rates-and-terms', label: '🌍 Multi-City Rates & T&C' },
             { id: 'dynamic-upi', label: '📱 Dynamic UPI QR Desk' },
             { id: 'cashier-sessions', label: '💼 Cashier Shifts', count: (cashierSessions || []).length },
             { id: 'refunds', label: '↩️ Refunds', count: (refunds || []).length },
@@ -886,6 +892,14 @@ export const BillingDomainManager: React.FC<BillingDomainManagerProps> = ({
 
       {activeTab === 'dynamic-upi' && (
         <DynamicUpiInvoiceView />
+      )}
+
+      {activeTab === 'admin-dues-desk' && (
+        <AdminGuardianDuesDeskView onGoToCashier={() => setActiveTab('instant-settlement')} />
+      )}
+
+      {activeTab === 'rates-and-terms' && (
+        <PartnerRatesAndTermsView />
       )}
 
       {activeTab === 'invoices' && (

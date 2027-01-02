@@ -599,24 +599,43 @@ export class SerialAnalyzerDriverService {
     baudRate: number;
     message: string;
   } {
+    const cleanPort = String(comPort || '').trim().toUpperCase();
+    const ALLOWED_BAUD_RATES = new Set([1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200]);
+    if (!/^COM([1-9]\d{0,2})$/.test(cleanPort)) {
+      return {
+        started: false,
+        comPort: cleanPort,
+        baudRate,
+        message: 'Invalid COM port identifier. Expected strict Windows port name (e.g., COM1–COM999).'
+      };
+    }
+    if (!ALLOWED_BAUD_RATES.has(Number(baudRate))) {
+      return {
+        started: false,
+        comPort: cleanPort,
+        baudRate,
+        message: `Unsupported baud rate ${baudRate}. Allowed: ${Array.from(ALLOWED_BAUD_RATES).join(', ')}.`
+      };
+    }
+    const safeBaud = Number(baudRate);
     this.stopPhysicalComPortListener();
 
     if (process.platform !== 'win32') {
       return {
         started: false,
-        comPort,
-        baudRate,
+        comPort: cleanPort,
+        baudRate: safeBaud,
         message: 'Native Windows COM listener requires Windows host; use TCP-Serial listener on POSIX hosts.'
       };
     }
 
     const psScript = `
-$port = New-Object System.IO.Ports.SerialPort "${comPort}", ${baudRate}, ([System.IO.Ports.Parity]::None), 8, ([System.IO.Ports.StopBits]::One)
+$port = New-Object System.IO.Ports.SerialPort "${cleanPort}", ${safeBaud}, ([System.IO.Ports.Parity]::None), 8, ([System.IO.Ports.StopBits]::One)
 $port.Handshake = [System.IO.Ports.Handshake]::RequestToSend
 $port.ReadTimeout = 500
 try {
   $port.Open()
-  Write-Output "OPENED:${comPort}"
+  Write-Output "OPENED:${cleanPort}"
   [Console]::Out.Flush()
   $buf = New-Object byte[] 4096
   while ($port.IsOpen) {
@@ -639,8 +658,8 @@ try {
       stdio: ['pipe', 'pipe', 'pipe']
     });
     this.serialChild = child;
-    this.activeComPort = comPort;
-    this.activeBaudRate = baudRate;
+    this.activeComPort = cleanPort;
+    this.activeBaudRate = safeBaud;
 
     const acc = new AstmSessionAccumulator();
     child.stdout?.on('data', (chunk: Buffer) => {
@@ -651,14 +670,14 @@ try {
           const res = acc.feedBytes(rawBytes);
           this.checksumErrorCount += res.checksumErrors;
           for (const msg of res.completedMessages) {
-            this.parseAstmRecords(msg.records, `COM:${comPort}@${baudRate}`, msg.frameCount);
+            this.parseAstmRecords(msg.records, `COM:${cleanPort}@${safeBaud}`, msg.frameCount);
           }
         }
       }
     });
 
     child.stderr?.on('data', (errBuf: Buffer) => {
-      logger.warn(`[COM:${comPort}] Serial bridge notice: ${errBuf.toString('utf8').trim()}`);
+      logger.warn(`[COM:${cleanPort}] Serial bridge notice: ${errBuf.toString('utf8').trim()}`);
     });
 
     child.on('exit', () => {
@@ -670,9 +689,9 @@ try {
 
     return {
       started: true,
-      comPort,
-      baudRate,
-      message: `Initialized Windows RS-232 COM port worker on ${comPort} (${baudRate}-8-N-1)`
+      comPort: cleanPort,
+      baudRate: safeBaud,
+      message: `Initialized Windows RS-232 COM port worker on ${cleanPort} (${safeBaud}-8-N-1)`
     };
   }
 

@@ -1,0 +1,15 @@
+# Cloudflare Tunnel Template for docsearch.dpdns.org (Tunnel ID: da4fc34a-50ea-42d2-8ff3-1e218a2a97d6)
+# Do NOT commit real tunnel credentials JSON or token values to Git.
+# Run locally with: cloudflared tunnel --config infra/cloudflare/config.yml run
+# (Or dashboard-managed token: cloudflared.exe service install <YOUR_DOCSEARCH_TUNNEL_TOKEN>)
+
+tunnel: da4fc34a-50ea-42d2-8ff3-1e218a2a97d6
+credentials-file: C:/Users/<USER>/.cloudflared/da4fc34a-50ea-42d2-8ff3-1e218a2a97d6.json
+
+ingress:
+  - hostname: docsearch.dpdns.org
+    path: ^/api/.*
+    service: http://127.0.0.1:4000
+  - hostname: docsearch.dpdns.org
+    service: http://127.0.0.1:5173
+  - service: http_status:404

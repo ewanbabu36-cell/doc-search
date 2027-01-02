@@ -79,6 +79,31 @@ export const KhataPaymentCollectionModal: React.FC<KhataPaymentCollectionModalPr
         collectedBy: pharmacistName || profile.pharmacistName || 'Dispensing Chemist',
         notes: notes.trim() || undefined
       });
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (uuidPattern.test(account.id)) {
+        if (numericPay > 0) {
+          void pharmacyCreditKhataService.recordLedgerEntryOnServer({
+            accountId: account.id,
+            entryType: 'CREDIT_PAYMENT',
+            amount: numericPay,
+            referenceId: result.paymentEntry.referenceId,
+            paymentMode,
+            collectedByPharmacist: pharmacistName || profile.pharmacistName || 'Dispensing Chemist',
+            notes: notes.trim() || undefined
+          }).catch(() => undefined);
+        }
+        if (numericWaiver > 0) {
+          void pharmacyCreditKhataService.recordLedgerEntryOnServer({
+            accountId: account.id,
+            entryType: 'SETTLEMENT_WAIVER',
+            amount: numericWaiver,
+            referenceId: result.waiverEntry?.referenceId,
+            paymentMode,
+            collectedByPharmacist: pharmacistName || profile.pharmacistName || 'Dispensing Chemist',
+            notes: 'Settlement waiver'
+          }).catch(() => undefined);
+        }
+      }
 
       setCompletedReceipt({
         entry: result.paymentEntry,

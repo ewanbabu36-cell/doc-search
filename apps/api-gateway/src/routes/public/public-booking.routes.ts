@@ -26,6 +26,7 @@ import {
 } from '@docsearch/shared-core';
 import { activationMailerService } from '../../services/mail/ActivationMailerService.js';
 import { MetaWhatsAppClient } from '../../services/partner/MetaWhatsAppClient.js';
+import { priceResolutionEngine } from '../../services/partner/PriceResolutionEngine.js';
 
 const logger = createLogger('public-booking-routes');
 const whatsAppClient = new MetaWhatsAppClient();
@@ -114,14 +115,13 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(' ') || preset.name;
 
-    let tenantId: string = matchedTenant?.id;
+    const tenantId: string | undefined = matchedTenant?.id;
     if (!tenantId) {
-      const anyTenant = await db.select({ id: tenants.id }).from(tenants).limit(1);
-      if (anyTenant[0]?.id) {
-        tenantId = anyTenant[0].id;
-      } else {
-        throw new AppError({ message: `Public portal slug "${portalSlug}" not found or inactive.`, statusCode: 404, code: ErrorCode.NOT_FOUND });
-      }
+      throw new AppError({
+        message: `Public portal slug "${portalSlug}" not found or inactive.`,
+        statusCode: 404,
+        code: ErrorCode.NOT_FOUND
+      });
     }
 
     return {
@@ -304,7 +304,6 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
       providerRole,
       slot,
       date,
-      fee,
       intakeValues
     } = parseResult.data;
 
@@ -316,42 +315,42 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
     let resolvedPatientId: string = crypto.randomUUID();
     const encounterId: string = crypto.randomUUID();
 
-    let partnerId: string = resolved.tenantId;
-    let orgId: string = resolved.tenantId;
-    let branchId: string = resolved.tenantId;
-    let departmentId: string | null = null;
-
-    try {
-      const partnerRows = await db.select().from(operationalPartners).where(eq(operationalPartners.tenantId, resolved.tenantId)).limit(1);
-      if (partnerRows[0]) {
-        partnerId = partnerRows[0].id;
-      } else {
-        const anyPartner = await db.select().from(operationalPartners).limit(1);
-        if (anyPartner[0]) partnerId = anyPartner[0].id;
-      }
-
-      const facRows = await db.select().from(operationalFacilities).where(eq(operationalFacilities.tenantId, resolved.tenantId)).limit(1);
-      if (facRows[0]) {
-        branchId = facRows[0].id;
-        orgId = facRows[0].organizationId;
-      } else {
-        const anyFac = await db.select().from(operationalFacilities).limit(1);
-        if (anyFac[0]) {
-          branchId = anyFac[0].id;
-          orgId = anyFac[0].organizationId;
-        }
-      }
-
-      const deptRows = await db.select().from(operationalDepartments).where(eq(operationalDepartments.tenantId, resolved.tenantId)).limit(1);
-      if (deptRows[0]) {
-        departmentId = deptRows[0].id;
-      } else {
-        const anyDept = await db.select().from(operationalDepartments).limit(1);
-        if (anyDept[0]) departmentId = anyDept[0].id;
-      }
-    } catch {
-      // ignore
+    // Strict tenant-scoped operational hierarchy lookup — ZERO cross-tenant LIMIT 1 fallback!
+    const [partnerRow] = await db.select().from(operationalPartners).where(eq(operationalPartners.tenantId, resolved.tenantId)).limit(1);
+    const [facRow] = await db.select().from(operationalFacilities).where(eq(operationalFacilities.tenantId, resolved.tenantId)).limit(1);
+    if (!partnerRow?.id || !facRow?.id) {
+      throw new AppError({
+        message: 'Partner operational branch is not fully provisioned for online booking yet.',
+        statusCode: 503,
+        code: ErrorCode.SERVICE_UNAVAILABLE
+      });
     }
+    const partnerId: string = partnerRow.id;
+    const branchId: string = facRow.id;
+    const orgId: string = facRow.organizationId;
+    const [deptRow] = await db.select().from(operationalDepartments).where(eq(operationalDepartments.tenantId, resolved.tenantId)).limit(1);
+    const departmentId: string | null = deptRow?.id || null;
+
+    // Server-authoritative consultation fee resolution — NEVER trust client-submitted fee!
+    const quote = await withSecurityContext(
+      db,
+      { tenantId: resolved.tenantId, isSuperAdmin: false, userId: 'public-booking-quote' } as any,
+      (tx) =>
+        priceResolutionEngine.resolveQuote(
+          {
+            tenantId: resolved.tenantId,
+            branchId,
+            domain: 'CONSULTATION',
+            doctorId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(providerId) ? providerId : null,
+            specialtyCode: providerRole || null,
+            consultationType: 'NEW_PATIENT',
+            quantity: 1
+          },
+          tx
+        )
+    );
+    const authoritativeFee: number | null = quote.priceResolved ? quote.grandTotal : null;
+    const feePending: boolean = !quote.priceResolved;
 
     try {
       // 1. Check or create patient by mobile number
@@ -396,7 +395,12 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
             email: customerEmail || null
           } as any);
         } catch (insertErr) {
-          logger.warn('Patient insert failed, continuing encounter registration with generated ID', { error: String(insertErr) });
+          logger.error('Patient insert failed during public booking', { error: String(insertErr) });
+          throw new AppError({
+            message: 'Unable to register patient record for this booking. Please try again or contact the clinic desk.',
+            statusCode: 503,
+            code: ErrorCode.SERVICE_UNAVAILABLE
+          });
         }
       }
 
@@ -423,7 +427,10 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
             providerId,
             providerName,
             providerRole,
-            fee,
+            fee: authoritativeFee,
+            feePending,
+            priceResolutionSource: quote.resolutionSource,
+            termsVersionId: quote.termsVersionId,
             customIntake: intakeValues,
             source: 'PUBLIC_UNIVERSAL_BOOKING_PORTAL'
           }
@@ -445,10 +452,21 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
           metadata: { providerName, slot }
         } as any);
       } catch (encErr) {
-        logger.warn('Encounter insert error (schema fallback)', { error: String(encErr) });
+        logger.error('Encounter insert error during public booking', { error: String(encErr) });
+        throw new AppError({
+          message: 'Unable to reserve appointment slot right now. Please try again.',
+          statusCode: 503,
+          code: ErrorCode.SERVICE_UNAVAILABLE
+        });
       }
     } catch (err) {
+      if (err instanceof AppError) throw err;
       logger.error('Error during public booking database write', err);
+      throw new AppError({
+        message: 'Public booking persistence failed. Please retry.',
+        statusCode: 503,
+        code: ErrorCode.SERVICE_UNAVAILABLE
+      });
     }
 
     // 4. Dispatch Email Confirmation if email provided
@@ -462,7 +480,7 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
         slot,
         date: String(bookingDate),
         token: tokenNumber,
-        fee: fee || 0,
+        fee: authoritativeFee ?? 0,
         industryType: resolved.vertical
       });
     }
@@ -504,7 +522,10 @@ export async function publicBookingRoutes(app: FastifyInstance): Promise<void> {
         providerRole: providerRole || 'Specialist',
         slot,
         date: bookingDate,
-        fee: fee || 0,
+        fee: authoritativeFee,
+        feePending,
+        priceResolutionSource: quote.resolutionSource,
+        termsVersionId: quote.termsVersionId,
         intakeSummary: intakeValues,
         bookedAt: new Date().toISOString()
       }

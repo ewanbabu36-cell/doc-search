@@ -16,6 +16,8 @@
  * 5. Event-driven synchronization with POS and Galla Cash Register.
  */
 
+import { apiRequest } from './api-client.js';
+
 export interface PharmacyKhataAccount {
   id: string;
   tenantId: string;
@@ -598,6 +600,79 @@ class PharmacyCreditKhataService {
       window.localStorage.removeItem(STORAGE_KHATA_LEDGER_KEY);
       window.dispatchEvent(new CustomEvent('docsearch_khata_updated'));
     } catch {}
+  }
+
+  /**
+   * Synchronize Khata accounts from PostgreSQL 18 RLS backend (/api/v1/partner/pharmacy/khata/accounts).
+   * Falls back cleanly to current local cache if offline/unauthenticated.
+   */
+  public async syncFromServer(): Promise<PharmacyKhataAccount[]> {
+    const res = await apiRequest<any[]>('/api/v1/partner/pharmacy/khata/accounts');
+    if (res.success && Array.isArray(res.data)) {
+      this.accounts = res.data.map((r: any) => ({
+        id: String(r.id),
+        tenantId: String(r.tenant_id || r.tenantId || ''),
+        customerName: String(r.customer_name || r.customerName || ''),
+        customerPhone: String(r.customer_phone || r.customerPhone || ''),
+        customerAddress: r.customer_address || r.customerAddress || '',
+        creditLimit: Number(r.credit_limit ?? r.creditLimit ?? 0),
+        maxCreditDays: Number(r.max_credit_days ?? r.maxCreditDays ?? 30),
+        currentBalance: Number(r.current_balance ?? r.currentBalance ?? 0),
+        totalBilled: Number(r.total_billed ?? r.totalBilled ?? 0),
+        totalPaid: Number(r.total_paid ?? r.totalPaid ?? 0),
+        totalWaived: Number(r.total_waived ?? r.totalWaived ?? 0),
+        status: (r.status || 'ACTIVE') as PharmacyKhataAccount['status'],
+        createdAt: String(r.created_at || r.createdAt || new Date().toISOString()),
+        updatedAt: String(r.updated_at || r.updatedAt || new Date().toISOString())
+      }));
+      this.persist();
+    }
+    return [...this.accounts];
+  }
+
+  public async createAccountOnServer(data: {
+    customerName: string;
+    customerPhone: string;
+    customerAddress?: string | undefined;
+    creditLimit?: number | undefined;
+    maxCreditDays?: number | undefined;
+  }): Promise<{ ok: boolean; data?: PharmacyKhataAccount; error?: string }> {
+    const res = await apiRequest<any>('/api/v1/partner/pharmacy/khata/accounts', {
+      method: 'POST',
+      body: JSON.stringify({
+        customerName: data.customerName,
+        customerPhone: data.customerPhone,
+        customerAddress: data.customerAddress || '',
+        creditLimit: data.creditLimit ?? 0,
+        maxCreditDays: data.maxCreditDays ?? 30
+      })
+    });
+    if (!res.success || !res.data) {
+      return { ok: false, error: res.error?.message || 'Failed to save Khata account on server' };
+    }
+    await this.syncFromServer();
+    const matched = this.accounts.find((a) => a.id === String(res.data.id));
+    return matched ? { ok: true, data: matched } : { ok: true };
+  }
+
+  public async recordLedgerEntryOnServer(params: {
+    accountId: string;
+    entryType: KhataEntryType;
+    amount: number;
+    referenceId?: string | undefined;
+    paymentMode?: 'CASH' | 'UPI_QR' | 'CARD' | 'BANK_TRANSFER' | undefined;
+    collectedByPharmacist?: string | undefined;
+    notes?: string | undefined;
+  }): Promise<{ ok: boolean; error?: string }> {
+    const res = await apiRequest<any>('/api/v1/partner/pharmacy/khata/ledger', {
+      method: 'POST',
+      body: JSON.stringify(params)
+    });
+    if (!res.success) {
+      return { ok: false, error: res.error?.message || 'Failed to record Khata ledger entry on server' };
+    }
+    await this.syncFromServer();
+    return { ok: true };
   }
 }
 

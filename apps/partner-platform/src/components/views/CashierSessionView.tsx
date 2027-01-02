@@ -88,16 +88,16 @@ export const CashierSessionView: React.FC<CashierSessionViewProps> = ({
                     <div style={{ fontWeight: 500 }}>{sess.cashierName}</div>
                     <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{sess.cashierId}</div>
                   </TableCell>
-                  <TableCell>${sess.openingBalance.toFixed(2)}</TableCell>
+                  <TableCell>₹{Number(sess.openingBalance || 0).toFixed(2)}</TableCell>
                   <TableCell style={{ color: '#16a34a', fontWeight: 600 }}>
-                    +${sess.cashReceived.toFixed(2)}
+                    +₹{Number(sess.cashReceived || 0).toFixed(2)}
                   </TableCell>
                   <TableCell style={{ fontWeight: 600 }}>
-                    ${sess.expectedClosingBalance.toFixed(2)}
+                    ₹{Number(sess.expectedClosingBalance || 0).toFixed(2)}
                   </TableCell>
                   <TableCell>
                     {sess.closingBalance !== undefined && sess.closingBalance !== null ? (
-                      `$${sess.closingBalance.toFixed(2)}`
+                      `₹${Number(sess.closingBalance).toFixed(2)}`
                     ) : (
                       <span style={{ color: '#64748b' }}>—</span>
                     )}
@@ -149,10 +149,10 @@ export const CashierSessionView: React.FC<CashierSessionViewProps> = ({
               {reconciliations.map((rec) => (
                 <TableRow key={rec.id}>
                   <TableCell style={{ fontWeight: 600 }}>{rec.sessionNumber}</TableCell>
-                  <TableCell>${rec.expectedAmount.toFixed(2)}</TableCell>
-                  <TableCell>${rec.actualAmount.toFixed(2)}</TableCell>
-                  <TableCell style={{ fontWeight: 600, color: Math.abs(rec.variance) < 0.01 ? '#16a34a' : '#dc2626' }}>
-                    {rec.variance >= 0 ? `+$${rec.variance.toFixed(2)}` : `-$${Math.abs(rec.variance).toFixed(2)}`}
+                  <TableCell>₹{Number(rec.expectedAmount || 0).toFixed(2)}</TableCell>
+                  <TableCell>₹{Number(rec.actualAmount || 0).toFixed(2)}</TableCell>
+                  <TableCell style={{ fontWeight: 600, color: Math.abs(Number(rec.variance || 0)) < 0.01 ? '#16a34a' : '#dc2626' }}>
+                    {Number(rec.variance || 0) >= 0 ? `+₹${Number(rec.variance || 0).toFixed(2)}` : `-₹${Math.abs(Number(rec.variance || 0)).toFixed(2)}`}
                   </TableCell>
                   <TableCell>
                     <Badge variant={rec.status === 'MATCHED' ? 'success' : 'danger'}>

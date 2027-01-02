@@ -227,6 +227,37 @@ const ROLE_PERMISSION_PROFILES: Record<string, string[]> = {
     'billing:write',
     'billing:invoices:read',
     'billing:invoices:create',
+    'billing:payments:read',
+    'billing:payments:create',
+    'billing:shifts:manage',
+    'patients:read'
+  ],
+  CASHIER: [
+    'billing:read',
+    'billing:write',
+    'billing:invoices:read',
+    'billing:invoices:create',
+    'billing:payments:read',
+    'billing:payments:create',
+    'billing:shifts:manage',
+    'patients:read'
+  ],
+  BILLING_OFFICER: [
+    'billing:read',
+    'billing:write',
+    'billing:invoices:read',
+    'billing:invoices:create',
+    'billing:payments:read',
+    'billing:payments:create',
+    'patients:read'
+  ],
+  BILLING_EXECUTIVE: [
+    'billing:read',
+    'billing:write',
+    'billing:invoices:read',
+    'billing:invoices:create',
+    'billing:payments:read',
+    'billing:payments:create',
     'patients:read'
   ]
 };
@@ -303,6 +334,7 @@ const DEV_TEST_PASSWORDS: Record<string, string> = {
   'admin.singhal@docsearch.health': 'AdminPass123!',
   'nurse@docsearch.health': 'NursePass123!',
   'frontdesk@docsearch.health': 'FrontDeskPass123!',
+  'cashier@docsearch.health': 'CashierPass123!',
   'patient@docsearch.health': 'PatientPass123!'
 };
 
@@ -383,8 +415,8 @@ const DEV_TEST_USERS: Map<string, AuthenticatedUserRecord> =
       status: 'ACTIVE',
       tenantId: '33333333-3333-4333-8333-333333333333',
       organizationId: '77777777-7777-4777-8777-777777777701',
-      branchId: '88888888-8888-4888-8888-888888888801',
-      roles: ['PHARMACIST', 'HOSPITAL_ADMIN'] as RoleType[],
+      branchId: 'bbbbbbbb-3333-4bbb-8bbb-bbbbbbbb3301',
+      roles: ['PHARMACIST', 'PARTNER_ADMIN'] as RoleType[],
       permissions: [
         '*',
         'pharmacy:dispense',
@@ -621,8 +653,8 @@ const DEV_TEST_USERS: Map<string, AuthenticatedUserRecord> =
       status: 'ACTIVE',
       tenantId: '33333333-3333-4333-8333-333333333333',
       organizationId: '77777777-7777-4777-8777-777777777701',
-      branchId: '88888888-8888-4888-8888-888888888801',
-      roles: ['PHARMACIST', 'HOSPITAL_ADMIN'] as RoleType[],
+      branchId: 'bbbbbbbb-3333-4bbb-8bbb-bbbbbbbb3301',
+      roles: ['PHARMACIST', 'PARTNER_ADMIN'] as RoleType[],
       permissions: [
         '*',
         'pharmacy:dispense',
@@ -693,6 +725,45 @@ const DEV_TEST_USERS: Map<string, AuthenticatedUserRecord> =
       ],
       phone: '+91 98222 33445',
       passwordHash: hashPassword('PathologyPass123!')
+    }
+  ],
+  [
+    'radiology@docsearch.health',
+    {
+      id: 'eeee5555-8492-4eee-8eee-849208492005',
+      email: 'radiology@docsearch.health',
+      firstName: 'Dr. Kavita',
+      lastName: 'Deshmukh, MD (Radio)',
+      status: 'ACTIVE',
+      tenantId: '44444444-4444-4444-8444-444444444444',
+      organizationId: '99999999-9999-4999-8999-999999999901',
+      branchId: 'bbbbbbbb-4444-4bbb-8bbb-bbbbbbbb4401',
+      roles: ['RADIOLOGIST', 'PARTNER_ADMIN'] as RoleType[],
+      permissions: [
+        'radiology:read',
+        'radiology:write',
+        'clinical:radiology:read',
+        'clinical:radiology:create',
+        'clinical:radiology:update',
+        'patients:read',
+        'clinical:patients:read',
+        'billing:invoices:read',
+        'billing:invoices:create',
+        'billing:invoices:update',
+        'billing:payments:create'
+      ],
+      tenantName: 'Metro Scan & Imaging Diagnostic Centre',
+      organizationType: 'DIAGNOSTIC_CENTRE',
+      planTier: 'Diagnostic Centre Free Tier',
+      planExpiryDate: 'Lifetime Free Access',
+      accessibleFeatures: [
+        'RIS/PACS Imaging Worklist',
+        'MRI/CT/USG Clinical Safety Gates',
+        'AERB & PC-PNDT Facility Compliance',
+        'Multi-Branch Procedure Rate Card & T&C'
+      ],
+      phone: '+91 98111 22334',
+      passwordHash: hashPassword('RadiologyPass123!')
     }
   ],
   [
@@ -781,6 +852,28 @@ const DEV_TEST_USERS: Map<string, AuthenticatedUserRecord> =
       accessibleFeatures: ['Express Patient Registration', 'ABHA Scan & Share', 'OPD Token Queue', 'Billing Cashier & UPI Receipts'],
       phone: '+91 98111 22336',
       passwordHash: hashPassword('FrontDeskPass123!')
+    }
+  ],
+  [
+    'cashier@docsearch.health',
+    {
+      id: 'cccc4444-8492-4ccc-8ccc-849208492004',
+      email: 'cashier@docsearch.health',
+      firstName: 'Central',
+      lastName: 'Cashier',
+      status: 'ACTIVE',
+      tenantId: '11111111-1111-4111-8111-111111111111',
+      organizationId: '33333333-3333-4333-8333-333333333301',
+      branchId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      roles: ['CASHIER', 'CASHIER_BILLING_OFFICER'] as any as RoleType[],
+      permissions: ['billing:read', 'billing:write', 'billing:invoices:read', 'billing:invoices:create', 'billing:payments:read', 'billing:payments:create', 'billing:shifts:manage', 'patients:read'],
+      tenantName: 'DocSearch Apollo Multispecialty Hospital',
+      organizationType: 'HOSPITAL',
+      planTier: 'Enterprise Hospital Network',
+      planExpiryDate: 'Enterprise Active',
+      accessibleFeatures: ['Central Cashier Counter', 'Cash & UPI Collection', 'Shift Opening & Closing', 'Official Receipt Printing'],
+      phone: '+91 98111 22338',
+      passwordHash: hashPassword('CashierPass123!')
     }
   ],
   [
@@ -1369,7 +1462,7 @@ export class RealAuthService {
         user.organizationType = workspace;
       }
       if (normalizedRole && !user.roles.includes(normalizedRole)) {
-        user.roles = [normalizedRole, 'PARTNER_ADMIN' as RoleType, 'HOSPITAL_ADMIN' as RoleType];
+        user.roles = [normalizedRole, 'PARTNER_ADMIN' as RoleType];
       } else if (!user.roles.includes('PARTNER_ADMIN' as RoleType)) {
         user.roles = [...user.roles, 'PARTNER_ADMIN' as RoleType];
       }

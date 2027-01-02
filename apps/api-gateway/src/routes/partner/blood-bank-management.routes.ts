@@ -4,6 +4,21 @@ import { bloodBankManagementService } from '../../services/partner/BloodBankMana
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { parseWithSchema } from '../../plugins/request-validation.js';
+import { departmentChargeService } from '../../services/partner/DepartmentChargeService.js';
+
+const BloodBankChargeSchema = z.object({
+  patientId: z.string().trim().uuid('Valid patient UUID required'),
+  encounterId: z.string().trim().uuid().optional().nullable(),
+  admissionId: z.string().trim().uuid().optional().nullable(),
+  requestId: z.string().trim().max(100).optional(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(z.object({
+    description: z.string().trim().min(1).max(255),
+    serviceCode: z.string().trim().max(100).optional(),
+    quantity: z.coerce.number().finite().positive().max(100).default(1),
+    unitPrice: z.coerce.number().finite().nonnegative().optional()
+  })).min(1)
+});
 import {
   type RegisterDonorInput,
   type CollectDonationInput,
@@ -296,6 +311,33 @@ export const bloodBankManagementRoutes: FastifyPluginAsync = async (fastify) => 
     async (request) => {
       const data = await bloodBankManagementService.getAuditTraces(request.session);
       return { success: true, data };
+    }
+  );
+
+  // 12. Blood Bank Charge Entry -> Unified Cashier Pending Bill (NO payment collection at Blood Bank)
+  fastify.post(
+    '/api/v1/partner/blood-bank/charges',
+    { preHandler: [authenticate, requirePermission('clinical:encounters', 'create'), requireRoles(...BLOOD_BANK_TECH_ROLES)] },
+    async (request, reply) => {
+      const body = parseWithSchema<z.infer<typeof BloodBankChargeSchema>>(BloodBankChargeSchema, request.body, 'blood bank charge entry');
+      const result = await departmentChargeService.captureDepartmentCharge({
+        tenantId: request.session.tenantId,
+        branchId: request.session.branchId,
+        patientId: body.patientId,
+        encounterId: body.encounterId ?? null,
+        admissionId: body.admissionId ?? null,
+        sourceDomain: 'BLOOD_BANK',
+        sourceEntityId: body.requestId ? `blood_req:${body.requestId}:${Date.now()}` : undefined,
+        capturedBy: request.session.userId || 'BLOOD_BANK_STAFF',
+        notes: body.notes,
+        items: body.items
+      });
+      reply.status(201);
+      return {
+        success: true,
+        message: 'Blood Bank charge posted to patient running bill (awaiting central Cashier collection).',
+        data: result
+      };
     }
   );
 };

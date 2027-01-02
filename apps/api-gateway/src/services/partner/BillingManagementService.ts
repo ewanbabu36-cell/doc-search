@@ -133,6 +133,8 @@ export class BillingManagementService {
     return withSecurityContext(getDatabase(), session, async (tx) => {
       const invoice = await billingManagementRepository.createInvoice({
         ...input,
+        actorId: input.actorId || session.userId,
+        actorRole: input.actorRole || String(session.roles?.[0] || 'STAFF'),
         tenantId: scope.tenantId,
         ...(scope.branchId ? { branchId: scope.branchId } : {})
       }, tx);

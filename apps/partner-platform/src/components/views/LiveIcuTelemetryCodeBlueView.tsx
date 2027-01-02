@@ -719,15 +719,18 @@ export const LiveIcuTelemetryCodeBlueView: React.FC<LiveIcuTelemetryCodeBlueView
               <h1 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#F8FAFC', margin: 0, letterSpacing: '-0.02em' }}>
                 Central ICU Multi-Bed Telemetry Waveform Wall & Code Blue Radar
               </h1>
+              <Badge variant="warning">
+                TRAINING / SIMULATED WAVEFORM PREVIEW — NOT LIVE BEDSIDE DATA
+              </Badge>
               <Badge variant={codeBlueActive ? 'danger' : 'success'}>
-                {codeBlueActive ? 'STAT CODE BLUE ACTIVE (BED 04)' : 'CENTRAL ICU ALL CLEAR'}
+                {codeBlueActive ? 'DEMO SCENARIO: CODE BLUE (BED 04)' : 'CENTRAL ICU CLEAR'}
               </Badge>
               <span style={{ fontSize: '0.6875rem', color: '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.12)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
-                NEWS2 / qSOFA Sepsis AI Engine 2.0
+                NEWS2 / qSOFA Engine
               </span>
             </div>
-            <div style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '2px' }}>
-              Real-time multi-lead ECG Lead II, SpO2 Plethysmography, EtCO2 capnography & ACLS resuscitation flight desk
+            <div style={{ fontSize: '0.75rem', color: '#FDE68A', marginTop: '2px' }}>
+              Connect live bedside monitors via POST /api/v1/partner/smart-icu/telemetry/ingest — never use simulated waveforms for clinical decisions.
             </div>
           </div>
         </div>

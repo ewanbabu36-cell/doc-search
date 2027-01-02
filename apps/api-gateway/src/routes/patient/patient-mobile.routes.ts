@@ -37,6 +37,7 @@ import { env } from '../../config/env.js';
 import { otpAntiBombingGuard } from '../../services/security/otpAntiBombingGuard.js';
 import { notificationDispatchService } from '../../services/notification-dispatch.service.js';
 import { extractAuthTokenFromRequest } from '../../plugins/auth-guard.js';
+import { departmentChargeService } from '../../services/partner/DepartmentChargeService.js';
 
 const logger = createLogger('patient-mobile-routes');
 
@@ -2243,6 +2244,117 @@ export const patientMobileRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/api/v1/patient/lab-reports/:patientId', getLabReportsByPatientIdHandler);
   app.get('/api/v1/patient-mobile/lab-reports/:patientId', getLabReportsByPatientIdHandler);
+
+  // Live Itemized Hospital Bill & Cashier Receipts Ledger for Patient / Guardian App
+  const getPatientBillingLedgerHandler = async (request: any, reply: any) => {
+    const query = (request.query || {}) as { patientId?: string; mobileNumber?: string; phone?: string };
+    const requestedPhone = query.mobileNumber || query.phone;
+    const authCheck = verifyPatientSessionToken(request, requestedPhone);
+    if (!authCheck.valid) {
+      return reply.status(authCheck.statusCode || 401).send({
+        success: false,
+        error: 'UNAUTHORIZED',
+        message: authCheck.reason || 'Authentication required to view patient billing ledger.'
+      });
+    }
+
+    const db = getDatabase();
+    const targetPatientId = query.patientId || authCheck.patientId;
+    if (!targetPatientId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetPatientId)) {
+      return reply.send({
+        success: true,
+        data: {
+          patient: null,
+          departmentSummary: [],
+          unbilledCharges: [],
+          invoices: [],
+          payments: [],
+          guardianCallLogs: [],
+          totals: {
+            unbilledTotal: 0,
+            invoicedTotal: 0,
+            grandTotal: 0,
+            totalPaid: 0,
+            invoiceDueTotal: 0,
+            balanceDue: 0,
+            hasPendingTariff: false,
+            currency: 'INR'
+          }
+        }
+      });
+    }
+
+    const [p] = await db
+      .select({ id: patients.id, tenantId: patients.tenantId, metadata: patients.metadata })
+      .from(patients)
+      .where(eq(patients.id, targetPatientId))
+      .limit(1);
+
+    if (!p) {
+      return reply.send({
+        success: true,
+        data: {
+          patient: null,
+          departmentSummary: [],
+          unbilledCharges: [],
+          invoices: [],
+          payments: [],
+          guardianCallLogs: [],
+          totals: {
+            unbilledTotal: 0,
+            invoicedTotal: 0,
+            grandTotal: 0,
+            totalPaid: 0,
+            invoiceDueTotal: 0,
+            balanceDue: 0,
+            hasPendingTariff: false,
+            currency: 'INR'
+          }
+        }
+      });
+    }
+
+    // Strict IDOR verification: token sub must match patientId OR verified phone must match patient's phone
+    const meta = (p.metadata && typeof p.metadata === 'object' ? p.metadata : {}) as Record<string, any>;
+    const patientPhone = normalizePhone(meta['phone'] || meta['mobile'] || meta['mobileNumber'] || '').last10;
+    const tokenPhone = authCheck.phone ? normalizePhone(authCheck.phone).last10 : null;
+    if (authCheck.patientId !== p.id && (!tokenPhone || !patientPhone || tokenPhone !== patientPhone)) {
+      return reply.status(403).send({
+        success: false,
+        error: 'IDOR_ACCESS_DENIED',
+        message: 'Access denied: Token identity does not match requested patient billing ledger.'
+      });
+    }
+
+    const tenantId = p.tenantId || authCheck.tenantId;
+    if (!tenantId) {
+      return reply.status(404).send({
+        success: false,
+        error: 'TENANT_NOT_FOUND',
+        message: 'Unable to resolve hospital tenant for billing ledger.'
+      });
+    }
+
+    const ledger = await withSecurityContext(
+      db,
+      {
+        tenantId,
+        userId: authCheck.patientId || p.id,
+        roles: ['PATIENT'] as any,
+        permissions: ['patient:record:view'],
+        isSuperAdmin: false
+      } as any,
+      async (tx) => departmentChargeService.getPatientConsolidatedLedger(tenantId, p.id, tx)
+    );
+
+    return reply.send({
+      success: true,
+      data: ledger
+    });
+  };
+
+  app.get('/api/v1/patient/billing/ledger', getPatientBillingLedgerHandler);
+  app.get('/api/v1/patient-mobile/billing/ledger', getPatientBillingLedgerHandler);
 };
 
 // Helper: Resolve Active Token & Chamber Room for Patient

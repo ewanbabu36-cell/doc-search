@@ -6,12 +6,12 @@ import {
   jsonb,
   integer,
   numeric,
+  boolean,
   index,
   uniqueIndex
 } from 'drizzle-orm/pg-core';
-import { tenants } from '../core/tenants.js';
-import { coreSchema } from '../core/tenants.js';
-import { clinicalSchema } from './foundation.js';
+import { tenants, coreSchema } from '../core/tenants.js';
+import { clinicalSchema, operationalFacilities } from './foundation.js';
 
 export const threeWayPoDiscrepancies = clinicalSchema.table(
   'three_way_po_discrepancies',
@@ -186,4 +186,217 @@ export const webhookReplayLedger = coreSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
   },
   (t) => [index('idx_webhook_replay_expires').on(t.expiresAt)]
+);
+
+export const partnerTermsPolicies = clinicalSchema.table(
+  'partner_terms_policies',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id'),
+    policyScope: varchar('policy_scope', { length: 40 }).notNull().default('GLOBAL'),
+    title: varchar('title', { length: 255 }).notNull(),
+    activeVersionId: uuid('active_version_id'),
+    status: varchar('status', { length: 32 }).notNull().default('ACTIVE'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (t) => [index('idx_partner_terms_policies_tenant').on(t.tenantId, t.policyScope)]
+);
+
+export const partnerTermsVersions = clinicalSchema.table(
+  'partner_terms_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    policyId: uuid('policy_id').notNull().references(() => partnerTermsPolicies.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id'),
+    versionNumber: integer('version_number').notNull(),
+    status: varchar('status', { length: 32 }).notNull().default('DRAFT'),
+    effectiveFrom: timestamp('effective_from', { withTimezone: true }).defaultNow().notNull(),
+    effectiveTo: timestamp('effective_to', { withTimezone: true }),
+    contentMarkdown: text('content_markdown').notNull(),
+    contentSha256: varchar('content_sha256', { length: 64 }).notNull(),
+    rulesJson: jsonb('rules_json').default({}).notNull(),
+    publishedBy: varchar('published_by', { length: 255 }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+  },
+  (t) => [
+    uniqueIndex('uq_partner_terms_versions_num').on(t.policyId, t.versionNumber),
+    index('idx_partner_terms_versions_tenant').on(t.tenantId, t.status)
+  ]
+);
+
+/**
+ * Pharmacy Galla Shift Handovers & Cash Drawer Reconciliation (Migration 0081)
+ */
+export const pharmacyGallaHandovers = clinicalSchema.table(
+  'pharmacy_galla_handovers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => operationalFacilities.id, { onDelete: 'set null' }),
+    handoverNumber: varchar('handover_number', { length: 64 }).notNull(),
+    shiftType: varchar('shift_type', { length: 24 }).notNull().default('FULL_DAY'),
+    shiftLabel: varchar('shift_label', { length: 120 }).notNull().default('Full Day Shift'),
+    handoverDate: varchar('handover_date', { length: 16 }).notNull(),
+    outgoingPharmacistName: varchar('outgoing_pharmacist_name', { length: 200 }).notNull(),
+    outgoingPharmacistRegNo: varchar('outgoing_pharmacist_reg_no', { length: 100 }),
+    incomingPharmacistName: varchar('incoming_pharmacist_name', { length: 200 }),
+    incomingPharmacistRegNo: varchar('incoming_pharmacist_reg_no', { length: 100 }),
+    openingDrawerFloat: numeric('opening_drawer_float', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    cashSalesInflow: numeric('cash_sales_inflow', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    upiSalesInflow: numeric('upi_sales_inflow', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    cardSalesInflow: numeric('card_sales_inflow', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    khataSalesInflow: numeric('khata_sales_inflow', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    grossShiftRevenue: numeric('gross_shift_revenue', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    shiftInvoiceCount: integer('shift_invoice_count').notNull().default(0),
+    pettyCashOutflow: numeric('petty_cash_outflow', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    pettyCashRemarks: text('petty_cash_remarks'),
+    expectedDrawerCash: numeric('expected_drawer_cash', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    actualCountedCash: numeric('actual_counted_cash', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    denominationBreakup: jsonb('denomination_breakup').notNull().default({}),
+    discrepancy: numeric('discrepancy', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    discrepancyStatus: varchar('discrepancy_status', { length: 24 }).notNull().default('BALANCED'),
+    notes: text('notes'),
+    createdBy: varchar('created_by', { length: 255 }),
+    handoverTimestamp: timestamp('handover_timestamp', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('uq_pharmacy_galla_handover_num').on(table.tenantId, table.handoverNumber),
+    index('idx_pharmacy_galla_tenant_date').on(table.tenantId, table.handoverDate)
+  ]
+);
+
+/**
+ * Pharmacy Wholesale B2B Customers (Migration 0081)
+ */
+export const pharmacyWholesaleCustomers = clinicalSchema.table(
+  'pharmacy_wholesale_customers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => operationalFacilities.id, { onDelete: 'set null' }),
+    customerCode: varchar('customer_code', { length: 64 }),
+    businessName: varchar('business_name', { length: 255 }).notNull(),
+    gstin: varchar('gstin', { length: 20 }),
+    stateCode: varchar('state_code', { length: 4 }),
+    drugLicense20b: varchar('drug_license_20b', { length: 120 }),
+    drugLicense21b: varchar('drug_license_21b', { length: 120 }),
+    contactPerson: varchar('contact_person', { length: 200 }),
+    phone: varchar('phone', { length: 40 }),
+    email: varchar('email', { length: 255 }),
+    address: text('address'),
+    creditLimit: numeric('credit_limit', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    creditDays: integer('credit_days').notNull().default(30),
+    currentBalance: numeric('current_balance', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    status: varchar('status', { length: 24 }).notNull().default('ACTIVE'),
+    metadata: jsonb('metadata').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [index('idx_pharm_ws_cust_tenant').on(table.tenantId, table.status)]
+);
+
+/**
+ * Pharmacy Wholesale B2B Sales Orders (Migration 0081)
+ */
+export const pharmacyWholesaleSalesOrders = clinicalSchema.table(
+  'pharmacy_wholesale_sales_orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => operationalFacilities.id, { onDelete: 'set null' }),
+    customerId: uuid('customer_id').notNull().references(() => pharmacyWholesaleCustomers.id, { onDelete: 'restrict' }),
+    orderNumber: varchar('order_number', { length: 64 }).notNull(),
+    status: varchar('status', { length: 32 }).notNull().default('DRAFT'),
+    itemsJson: jsonb('items_json').notNull().default([]),
+    allocationsJson: jsonb('allocations_json').notNull().default([]),
+    subtotal: numeric('subtotal', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    discountTotal: numeric('discount_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    cgstTotal: numeric('cgst_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    sgstTotal: numeric('sgst_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    igstTotal: numeric('igst_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    taxTotal: numeric('tax_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    grandTotal: numeric('grand_total', { precision: 12, scale: 2 }).notNull().default('0.00'),
+    isInterstate: boolean('is_interstate').notNull().default(false),
+    transportMode: varchar('transport_mode', { length: 64 }),
+    vehicleNumber: varchar('vehicle_number', { length: 64 }),
+    lrNumber: varchar('lr_number', { length: 64 }),
+    dispatchedAt: timestamp('dispatched_at', { withTimezone: true }),
+    metadata: jsonb('metadata').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('uq_pharm_ws_orders_num').on(table.tenantId, table.orderNumber),
+    index('idx_pharm_ws_orders_tenant_status').on(table.tenantId, table.status)
+  ]
+);
+
+/**
+ * Statutory PC-PNDT Form F Ultrasound Register (Migration 0081)
+ */
+export const pcpndtFormFRecords = clinicalSchema.table(
+  'pcpndt_form_f_records',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => operationalFacilities.id, { onDelete: 'set null' }),
+    orderId: uuid('order_id'),
+    formSerialNumber: varchar('form_serial_number', { length: 80 }).notNull(),
+    reportMonth: varchar('report_month', { length: 7 }).notNull(),
+    facilityPcpndtRegNumber: varchar('facility_pcpndt_reg_number', { length: 100 }).notNull(),
+    patientName: varchar('patient_name', { length: 255 }).notNull(),
+    patientAge: integer('patient_age').notNull(),
+    husbandOrFatherName: varchar('husband_or_father_name', { length: 255 }).notNull(),
+    patientAddress: text('patient_address').notNull(),
+    patientPhone: varchar('patient_phone', { length: 40 }),
+    childrenLivingMale: integer('children_living_male').notNull().default(0),
+    childrenLivingFemale: integer('children_living_female').notNull().default(0),
+    lmpDate: varchar('lmp_date', { length: 16 }),
+    gestationWeeks: integer('gestation_weeks'),
+    referringDoctorName: varchar('referring_doctor_name', { length: 255 }).notNull(),
+    referringDoctorRegNo: varchar('referring_doctor_reg_no', { length: 100 }).notNull(),
+    referringDoctorAddress: text('referring_doctor_address'),
+    sonologistName: varchar('sonologist_name', { length: 255 }).notNull(),
+    sonologistRegNo: varchar('sonologist_reg_no', { length: 100 }).notNull(),
+    procedureIndications: jsonb('procedure_indications').notNull().default([]),
+    procedureType: varchar('procedure_type', { length: 120 }).notNull().default('ULTRASONOGRAPHY'),
+    procedureDate: varchar('procedure_date', { length: 16 }).notNull(),
+    resultSummary: text('result_summary').notNull(),
+    mtpAdvised: boolean('mtp_advised').notNull().default(false),
+    patientDeclarationSigned: boolean('patient_declaration_signed').notNull().default(false),
+    doctorDeclarationSigned: boolean('doctor_declaration_signed').notNull().default(false),
+    sexDeterminationProhibitedAck: boolean('sex_determination_prohibited_ack').notNull().default(false),
+    status: varchar('status', { length: 32 }).notNull().default('DRAFT'),
+    createdBy: varchar('created_by', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('uq_pcpndt_form_f_serial').on(table.tenantId, table.formSerialNumber),
+    index('idx_pcpndt_form_f_tenant_month').on(table.tenantId, table.reportMonth)
+  ]
+);
+
+export const termsAcceptanceRecords = clinicalSchema.table(
+  'terms_acceptance_records',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    tenantId: uuid('tenant_id').notNull().references(() => tenants.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id'),
+    patientId: uuid('patient_id'),
+    referenceType: varchar('reference_type', { length: 40 }).notNull(),
+    referenceId: varchar('reference_id', { length: 128 }).notNull(),
+    termsVersionId: uuid('terms_version_id').notNull().references(() => partnerTermsVersions.id, { onDelete: 'restrict' }),
+    contentSha256: varchar('content_sha256', { length: 64 }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).defaultNow().notNull(),
+    ipAddress: varchar('ip_address', { length: 64 }),
+    userAgent: text('user_agent'),
+    channel: varchar('channel', { length: 32 }).notNull().default('PORTAL')
+  },
+  (t) => [index('idx_terms_accept_tenant_ref').on(t.tenantId, t.referenceType, t.referenceId)]
 );

@@ -48,6 +48,7 @@ import { RadiologyAnalyticsView } from './views/RadiologyAnalyticsView.js';
 import { RadiologyAuditVaultView } from './views/RadiologyAuditVaultView.js';
 import { WebDicomAiHeatmapViewer } from './views/WebDicomAiHeatmapViewer.js';
 import { DicomModalityWorklistBrokerView } from './views/DicomModalityWorklistBrokerView.js';
+import { PcpndtFormFComplianceView } from './views/PcpndtFormFComplianceView.js';
 import { TabOverflowMenu } from './common/TabOverflowMenu.js';
 import { DocSearchSpatialCore3D, Alert, SkeletonPage } from '@docsearch/ui-kit';
 import { hospitalEventBus } from '../services/hospital-event-bus.js';
@@ -88,6 +89,7 @@ type TabType =
   | 'pacs'
   | 'catalog'
   | 'quality'
+  | 'pcpndt-form-f'
   | 'analytics'
   | 'audit-vault'
   | 'control-center';
@@ -226,6 +228,7 @@ export const RadiologyDomainManager: React.FC<RadiologyDomainManagerProps> = ({ 
     { id: 'pacs', label: 'DICOM Nodes' },
     { id: 'catalog', label: 'Procedure Catalog', count: procedures.length },
     { id: 'quality', label: 'QA & Dose Compliance', count: qualityEvents.length },
+    { id: 'pcpndt-form-f', label: '📋 PC-PNDT Form F Register' },
     { id: 'analytics', label: 'Analytics' },
     { id: 'audit-vault', label: 'Audit Vault', count: auditTraces.length },
     { id: 'control-center', label: '🎛️ Modality Control Center' },
@@ -666,6 +669,8 @@ export const RadiologyDomainManager: React.FC<RadiologyDomainManagerProps> = ({ 
         {activeTab === 'catalog' && <RadiologyProcedureCatalogView procedures={procedures} />}
 
         {activeTab === 'quality' && <RadiologyQualityView events={qualityEvents} />}
+
+        {activeTab === 'pcpndt-form-f' && <PcpndtFormFComplianceView />}
 
         {activeTab === 'analytics' && <RadiologyAnalyticsView analytics={analytics} />}
 

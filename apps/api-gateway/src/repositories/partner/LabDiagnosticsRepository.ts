@@ -1066,8 +1066,8 @@ export class LabDiagnosticsRepository {
       input.investigationId
     );
 
-    // Try fetching patient demographics to embed
-    let patientName = input.patientName || 'Rahul Kumar';
+    // Try fetching patient demographics to embed (no fake patient name fallback)
+    let patientName = input.patientName || 'Patient Record';
     let patientMrn = input.patientMrn || 'MRN-UNKNOWN';
     let patientGender = input.patientGender || 'MALE';
     try {
@@ -1342,8 +1342,8 @@ export class LabDiagnosticsRepository {
         parameterName: r.parameterName || r.testCode || defaultName,
         resultValue: r.resultValue ?? String(r.value ?? ''),
         numericValue: numVal,
-        unit: r.unit || refDef?.unit || 'g/dL',
-        referenceRange: r.referenceRange || r.refRange || (refDef ? `${refDef.refMin} - ${refDef.refMax}` : '13.5 - 17.5'),
+        unit: r.unit || refDef?.unit || '',
+        referenceRange: r.referenceRange || r.refRange || (refDef ? `${refDef.refMin} - ${refDef.refMax}` : ''),
         abnormalFlag: flag,
         isCritical: isCrit,
         qualitativeInterpretation: r.qualitativeInterpretation || r.notes || refDef?.clinicalRisk,
@@ -1945,7 +1945,7 @@ export class LabDiagnosticsRepository {
       specimenType: input.specimenType || 'WHOLE_BLOOD',
       sampleVolume: input.sampleVolume || '2 mL',
       turnaroundTargetHours: input.turnaroundTargetHours || 4,
-      fastingRequired: input.fastingRequired ? 'TRUE' : 'FALSE',
+      fastingRequired: Boolean(input.fastingRequired),
       preparationRequirements: input.preparationRequirements || null,
       clinicalDescription: input.clinicalDescription || null,
       status: input.status || 'ACTIVE',
@@ -1976,7 +1976,7 @@ export class LabDiagnosticsRepository {
     if (input.specimenType) updateFields.specimenType = input.specimenType;
     if (input.sampleVolume) updateFields.sampleVolume = input.sampleVolume;
     if (input.turnaroundTargetHours !== undefined) updateFields.turnaroundTargetHours = input.turnaroundTargetHours;
-    if (input.fastingRequired !== undefined) updateFields.fastingRequired = input.fastingRequired ? 'TRUE' : 'FALSE';
+    if (input.fastingRequired !== undefined) updateFields.fastingRequired = Boolean(input.fastingRequired);
     if (input.preparationRequirements !== undefined) updateFields.preparationRequirements = input.preparationRequirements;
     if (input.clinicalDescription !== undefined) updateFields.clinicalDescription = input.clinicalDescription;
     if (input.status) updateFields.status = input.status;
@@ -2073,7 +2073,7 @@ export class LabDiagnosticsRepository {
           .update(investigationSpecimens)
           .set({
             collectionStatus: 'ACCESSIONED',
-            receivedAt: now,
+            receivedInLabAt: now,
             receivedBy: input.receivedBy,
             workstationId: input.workstationId || null,
             qualityRemarks: input.qualityRemarks || null,

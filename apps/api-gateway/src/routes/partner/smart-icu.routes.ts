@@ -1,9 +1,24 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { getDatabase, sql } from '@docsearch/database';
+import { getDatabase, withSecurityContext, sql } from '@docsearch/database';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { auditRepository } from '../../repositories/core/AuditRepository.js';
 import { parseWithSchema } from '../../plugins/request-validation.js';
+import { departmentChargeService } from '../../services/partner/DepartmentChargeService.js';
+
+const IcuChargeSchema = z.object({
+  patientId: z.string().trim().uuid('Valid patient UUID required'),
+  encounterId: z.string().trim().uuid().optional().nullable(),
+  admissionId: z.string().trim().uuid().optional().nullable(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(z.object({
+    description: z.string().trim().min(1).max(255),
+    serviceCode: z.string().trim().max(100).optional(),
+    quantity: z.coerce.number().finite().positive().max(1000).default(1),
+    unitPrice: z.coerce.number().finite().nonnegative().optional()
+  })).min(1)
+});
 
 const IngestTelemetrySchema = z.object({
   bedNumber: z.string().trim().min(1).max(64),
@@ -62,8 +77,22 @@ function calculateNews2(hr: number, sbp: number, rr: number, spo2: number, temp:
   return { score, risk };
 }
 
+const ICU_CLINICAL_ROLES = [
+  'DOCTOR',
+  'NURSE',
+  'STAFF_NURSE',
+  'INTENSIVIST',
+  'CHIEF_MEDICAL_OFFICER',
+  'HOSPITAL_DIRECTOR',
+  'HOSPITAL_ADMIN',
+  'PARTNER_ADMIN',
+  'SUPER_ADMIN'
+] as const;
+
 export const smartIcuRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
+  fastify.addHook('preHandler', requireModuleCommercialAccess('EMERGENCY_ICU'));
+  fastify.addHook('preHandler', requireRoles(...ICU_CLINICAL_ROLES));
 
   // 1. Ingest Continuous Vitals & Calculate Real-Time NEWS2 / Sepsis Risk Score (Strict Physiological Validation)
   fastify.post('/api/v1/partner/smart-icu/telemetry/ingest', async (request, reply) => {
@@ -80,18 +109,19 @@ export const smartIcuRoutes: FastifyPluginAsync = async (fastify) => {
     );
     const requiresRapidResponse = score >= 7;
 
-    const db = getDatabase();
-    await db.execute(sql`
-      INSERT INTO smart_icu_telemetry_logs (
-        tenant_id, bed_number, patient_uhid, patient_name,
-        heart_rate, systolic_bp, respiratory_rate, spo2, temperature, avpu,
-        news2_score, deterioration_risk
-      ) VALUES (
-        ${tenantId}, ${body.bedNumber}, ${body.patientUhId}, ${body.patientName},
-        ${body.heartRate}, ${body.systolicBp}, ${body.respiratoryRate}, ${body.spo2}, ${body.temperature}, ${body.avpu},
-        ${score}, ${risk}
-      )
-    `);
+    await withSecurityContext(getDatabase(), request.session, (tx) =>
+      tx.execute(sql`
+        INSERT INTO smart_icu_telemetry_logs (
+          tenant_id, bed_number, patient_uhid, patient_name,
+          heart_rate, systolic_bp, respiratory_rate, spo2, temperature, avpu,
+          news2_score, deterioration_risk
+        ) VALUES (
+          ${tenantId}, ${body.bedNumber}, ${body.patientUhId}, ${body.patientName},
+          ${body.heartRate}, ${body.systolicBp}, ${body.respiratoryRate}, ${body.spo2}, ${body.temperature}, ${body.avpu},
+          ${score}, ${risk}
+        )
+      `)
+    );
 
     return reply.status(201).send({
       success: true,
@@ -204,6 +234,31 @@ export const smartIcuRoutes: FastifyPluginAsync = async (fastify) => {
       success: true,
       message: 'Rapid response team dispatch log retrieved',
       data: rows
+    });
+  });
+
+  // 5. ICU Charge Entry -> Unified Cashier Pending Bill (NO payment collection at ICU)
+  fastify.post('/api/v1/partner/smart-icu/charges', async (request, reply) => {
+    const tenantId = requireTenantId(request);
+    const body = parseWithSchema<z.infer<typeof IcuChargeSchema>>(IcuChargeSchema, request.body, 'ICU charge entry');
+    const result = await withSecurityContext(getDatabase(), request.session, (tx) =>
+      departmentChargeService.captureDepartmentCharge({
+        tenantId,
+        branchId: request.session.branchId,
+        patientId: body.patientId,
+        encounterId: body.encounterId ?? null,
+        admissionId: body.admissionId ?? null,
+        sourceDomain: 'ICU',
+        capturedBy: request.session.userId || 'ICU_STAFF',
+        notes: body.notes,
+        items: body.items
+      }, tx)
+    );
+
+    return reply.status(201).send({
+      success: true,
+      message: 'ICU charge entry posted to patient running bill (awaiting central Cashier collection).',
+      data: result
     });
   });
 };

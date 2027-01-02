@@ -1,11 +1,13 @@
 import { type FastifyPluginAsync } from 'fastify';
 import {
   getDatabase,
+  withSecurityContext,
   billingPriceLists,
   billingCharges,
   inpatientAdmissions,
   consultationFeeMatrices,
-  doctorProfiles,
+  operationalPartners,
+  operationalOrganizations,
   eq,
   and,
   desc,
@@ -23,6 +25,7 @@ import { accountsPayableService } from '../../services/partner/AccountsPayableSe
 import { cashierShiftService } from '../../services/partner/CashierShiftService.js';
 import { eodClosingService } from '../../services/partner/EodClosingService.js';
 import { reconciliationService } from '../../services/partner/ReconciliationService.js';
+import { departmentChargeService } from '../../services/partner/DepartmentChargeService.js';
 import { authenticate, requirePermission, requireRoles } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { enforceIdempotency } from '../../plugins/idempotency.js';
@@ -31,6 +34,29 @@ import {
   type RecordInsurancePreAuthInput,
   type CollectPaymentInput
 } from '../../repositories/partner/BillingManagementRepository.js';
+
+const CASHIER_ALLOWED_ROLES = [
+  'SUPER_ADMIN',
+  'COMPANY_ADMIN',
+  'HOSPITAL_ADMIN',
+  'CLINIC_ADMIN',
+  'CHIEF_FINANCIAL_OFFICER',
+  'FINANCE_OFFICER',
+  'BILLING_EXECUTIVE',
+  'BILLING_OFFICER',
+  'CASHIER',
+  'CASHIER_BILLING_OFFICER'
+] as const;
+
+const GuardianCallLogSchema = z.object({
+  contactName: z.string().trim().min(1, 'contactName is required').max(200),
+  contactPhone: z.string().trim().min(6, 'Valid contactPhone is required').max(40),
+  callStatus: z.enum(['CALLED_INFORMED', 'NO_ANSWER', 'CALLBACK_REQUESTED', 'PROMISED_TO_PAY', 'WHATSAPP_SENT']),
+  pendingAmountSnapshot: z.coerce.number().finite().nonnegative().default(0),
+  promisedAmount: z.coerce.number().finite().nonnegative().optional(),
+  promisedAt: z.string().trim().max(64).optional(),
+  notes: z.string().trim().max(1000).optional()
+});
 
 export const CreateInvoiceSchema = z.object({
   patientId: z.string().trim().optional().default('55555555-5555-4555-8555-555555555501'),
@@ -78,8 +104,25 @@ export const CreateInvoiceSchema = z.object({
   const items = (data.items || []).map((it) => {
     const qty = it.quantity || 1;
     const price = it.unitPrice || 0;
-    const cat = (it.category && ['CONSULTATION', 'BED_CHARGES', 'PHARMACY', 'LAB_TEST', 'LABORATORY', 'SURGERY_OT', 'BLOOD_BANK', 'NURSING'].includes(it.category))
-      ? it.category as any
+    const cat = (it.category && [
+      'CONSULTATION',
+      'BED_CHARGES',
+      'PHARMACY',
+      'LAB_TEST',
+      'LABORATORY',
+      'LAB',
+      'RADIOLOGY',
+      'DIAGNOSTICS',
+      'ICU',
+      'OT',
+      'SURGERY_OT',
+      'BLOOD_BANK',
+      'EMERGENCY',
+      'DIETARY',
+      'NURSING',
+      'IPD'
+    ].includes(it.category.toUpperCase()))
+      ? it.category.toUpperCase() as any
       : 'CONSULTATION';
     return {
       serviceName: it.serviceName || it.description || it.serviceCode || 'General Healthcare Service',
@@ -181,7 +224,11 @@ export const RefundInvoiceSchema = z.object({
 export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
   const tpaCommercialGuard = requireModuleCommercialAccess('TPA_INSURANCE');
   fastify.addHook('preHandler', async (request, reply) => {
-    if (request.url.startsWith('/api/v1/partner/billing/soundbox-webhook')) return;
+    const cleanUrl = (request.url || '').split('?')[0] || '';
+    const isTpaRoute =
+      cleanUrl.includes('/tpa/') ||
+      cleanUrl.endsWith('/pre-auth');
+    if (!isTpaRoute) return;
     await tpaCommercialGuard(request, reply);
   });
 
@@ -318,11 +365,11 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 4. Collect Payment & Settle Bill
+  // 4. Collect Payment & Settle Bill (Strict Separation of Duties: requires billing:payments:create)
   fastify.post(
     '/api/v1/partner/billing/invoices/:id/payments',
     {
-      preHandler: [authenticate, requirePermission('billing:invoices', 'create'), enforceIdempotency]
+      preHandler: [authenticate, requirePermission('billing:payments', 'create'), enforceIdempotency]
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
@@ -729,10 +776,15 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('billing:invoices', 'read')]
     },
     async (request) => {
-      const body = request.body as { items: any[]; isInterstate?: boolean };
+      const body = request.body as { items: any[]; isInterstate?: boolean; patientState?: string; facilityState?: string };
       const data = await taxEngineService.calculateTaxes(
         body?.items || [],
-        { tenantId: request.session.tenantId, isInterstate: Boolean(body?.isInterstate) }
+        {
+          tenantId: request.session.tenantId,
+          isInterstate: Boolean(body?.isInterstate),
+          patientState: body?.patientState,
+          facilityState: body?.facilityState
+        }
       );
       return { success: true, data };
     }
@@ -1057,104 +1109,26 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
   // PILLAR 1 & 3: ENTERPRISE TARIFF MASTER & CASH GOVERNANCE
   // ==========================================
 
-  // 16. Multi-Payer Tariff Price Lists
+  // 16. Multi-Payer Tariff Price Lists (Zero Auto-Seed, Strict PG 18 RLS)
   fastify.get(
     '/api/v1/partner/billing/price-lists',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'read')] },
     async (request) => {
-      const db = getDatabase();
-      const tenantId = request.session.tenantId;
-      try {
-        const rows = await db
+      const query = (request.query || {}) as { branchId?: string; cityCode?: string; payerCategory?: string };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const list = await tx
           .select()
           .from(billingPriceLists)
-          .where(eq(billingPriceLists.tenantId, tenantId))
+          .where(eq(billingPriceLists.tenantId, request.session.tenantId))
           .orderBy(desc(billingPriceLists.createdAt));
-
-        if (rows.length > 0) {
-          return { success: true, data: rows };
-        }
-      } catch (err) {
-        // Fallback to auto-seed default schedules
-      }
-
-      // Auto-provision 4 standard multi-payer tariff schedules if empty
-      const defaultSchedules = [
-        {
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          priceListCode: 'PL-STD-01',
-          name: 'Standard Walk-In Cash Tariff',
-          currency: 'INR',
-          status: 'ACTIVE',
-          effectiveFrom: new Date(),
-          metadata: {
-            payerCategory: 'CASH_WALKIN',
-            multiplierPct: 0,
-            description: 'Standard baseline retail charge schedule for uninsured self-pay walk-in patients'
-          }
-        },
-        {
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          priceListCode: 'PL-TPA-01',
-          name: 'Corporate TPA Negotiated Tariff (Star / ICICI / Max)',
-          currency: 'INR',
-          status: 'ACTIVE',
-          effectiveFrom: new Date(),
-          metadata: {
-            payerCategory: 'CORPORATE_TPA',
-            multiplierPct: 15,
-            description: 'Pre-negotiated institutional TPA rate tariff (+15% markup with standard co-pay limits)'
-          }
-        },
-        {
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          priceListCode: 'PL-GOV-PMJAY',
-          name: 'Ayushman Bharat PMJAY / CGHS Ceiling Schedule',
-          currency: 'INR',
-          status: 'ACTIVE',
-          effectiveFrom: new Date(),
-          metadata: {
-            payerCategory: 'GOVT_PMJAY',
-            multiplierPct: -20,
-            description: 'Statutory government ceiling package rates capped for Ayushman Bharat & CGHS beneficiaries'
-          }
-        },
-        {
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          priceListCode: 'PL-STF-01',
-          name: 'Hospital Staff & Dependents Concession',
-          currency: 'INR',
-          status: 'ACTIVE',
-          effectiveFrom: new Date(),
-          metadata: {
-            payerCategory: 'STAFF_CONCESSION',
-            multiplierPct: -50,
-            description: '50% institutional waiver tariff for accredited clinical staff and immediate dependents'
-          }
-        }
-      ];
-
-      try {
-        for (const sched of defaultSchedules) {
-          await db.insert(billingPriceLists).values(sched as any).onConflictDoNothing();
-        }
-      } catch (err) {
-        fastify.log.warn(`Failed seeding default billing price lists: ${String(err)}`);
-      }
-
-      return { success: true, data: defaultSchedules };
+        return list.filter((row: any) => {
+          if (query.branchId && row.branchId && row.branchId !== query.branchId) return false;
+          if (query.cityCode && row.cityCode && row.cityCode.toLowerCase() !== query.cityCode.toLowerCase()) return false;
+          if (query.payerCategory && row.payerCategory && row.payerCategory.toUpperCase() !== query.payerCategory.toUpperCase()) return false;
+          return true;
+        });
+      });
+      return { success: true, data: rows };
     }
   );
 
@@ -1162,31 +1136,49 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/billing/price-lists',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'create')] },
     async (request, reply) => {
-      const db = getDatabase();
       const tenantId = request.session.tenantId;
-      const body = request.body as any;
-
-      const [created] = await db
-        .insert(billingPriceLists)
-        .values({
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          branchId: body.branchId || request.session.branchId || null,
-          priceListCode: body.priceListCode || `PL-${Date.now().toString(36).toUpperCase()}`,
-          name: body.name || 'Custom Multi-Payer Tariff Schedule',
-          currency: body.currency || 'INR',
-          status: body.status || 'ACTIVE',
-          effectiveFrom: body.effectiveFrom ? new Date(body.effectiveFrom) : new Date(),
-          metadata: {
-            payerCategory: body.payerCategory || 'CORPORATE_TPA',
-            multiplierPct: Number(body.multiplierPct || 0),
-            description: body.description || 'Custom institutional tariff override'
-          }
-        })
-        .returning();
-
+      const body = (request.body || {}) as Record<string, any>;
+      if (!body['name'] || String(body['name']).trim().length < 2) {
+        throw new AppError({ message: 'Price list name is required.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [pRow] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, tenantId)).limit(1);
+        const [oRow] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tenantId)).limit(1);
+        const resolvedPartnerId = body['partnerId'] || pRow?.id || tenantId;
+        const resolvedOrgId = body['organizationId'] || oRow?.id || request.session.organizationId || tenantId;
+        const [row] = await tx
+          .insert(billingPriceLists)
+          .values({
+            id: crypto.randomUUID(),
+            tenantId,
+            partnerId: resolvedPartnerId,
+            organizationId: resolvedOrgId,
+            branchId: body['branchId'] || request.session.branchId || null,
+            priceListCode: String(body['priceListCode'] || `PL-${Date.now().toString(36).toUpperCase()}`).trim().toUpperCase(),
+            name: String(body['name']).trim(),
+            currency: String(body['currency'] || 'INR').trim().toUpperCase(),
+            payerCategory: String(body['payerCategory'] || 'SELF_PAY').trim().toUpperCase(),
+            payerClientId: body['payerClientId'] || null,
+            cityCode: body['cityCode'] ? String(body['cityCode']).trim().toUpperCase() : null,
+            stateCode: body['stateCode'] ? String(body['stateCode']).trim().padStart(2, '0') : null,
+            priority: Number.isFinite(Number(body['priority'])) ? Number(body['priority']) : 100,
+            multiplierPct: Number.isFinite(Number(body['multiplierPct'])) ? Number(body['multiplierPct']).toFixed(2) : '0.00',
+            parentPriceListId: body['parentPriceListId'] || null,
+            isDefault: Boolean(body['isDefault']),
+            status: String(body['status'] || 'ACTIVE').toUpperCase(),
+            effectiveFrom: body['effectiveFrom'] ? new Date(body['effectiveFrom']) : new Date(),
+            effectiveTo: body['effectiveTo'] ? new Date(body['effectiveTo']) : null,
+            approvedBy: request.session.userId || null,
+            approvedAt: new Date(),
+            metadata: {
+              payerCategory: String(body['payerCategory'] || 'SELF_PAY').trim().toUpperCase(),
+              multiplierPct: Number(body['multiplierPct'] || 0),
+              description: body['description'] || ''
+            }
+          } as any)
+          .returning();
+        return row;
+      });
       reply.status(201);
       return { success: true, data: created };
     }
@@ -1196,112 +1188,74 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/billing/price-lists/:id/multiplier',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'update')] },
     async (request) => {
-      const db = getDatabase();
       const { id } = request.params as { id: string };
       const body = request.body as { multiplierPct?: number; multiplierPercentage?: number; reason?: string };
-
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      const [existing] = await db
-        .select()
-        .from(billingPriceLists)
-        .where(
-          isUuid
-            ? and(eq(billingPriceLists.tenantId, request.session.tenantId), eq(billingPriceLists.id, id))
-            : and(eq(billingPriceLists.tenantId, request.session.tenantId), eq(billingPriceLists.priceListCode, id))
-        )
-        .limit(1);
-
-      if (!existing) {
-        throw new AppError({ message: 'Price list not found', code: ErrorCode.NOT_FOUND, statusCode: 404 });
+      const multValue = Number(body.multiplierPct ?? body.multiplierPercentage ?? NaN);
+      if (!Number.isFinite(multValue) || multValue < -90 || multValue > 500) {
+        throw new AppError({ message: 'multiplierPct must be a finite number between -90 and 500.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
       }
-
-      const multValue = Number(body.multiplierPct ?? body.multiplierPercentage ?? 15);
-      const currentMeta = (existing.metadata as Record<string, any>) || {};
-      const updatedMeta = {
-        ...currentMeta,
-        rateMultiplierPct: multValue,
-        multiplierPct: multValue,
-        lastMultiplierAdjustedAt: new Date().toISOString(),
-        adjustmentReason: body.reason || 'Bulk tariff multiplier updated by hospital admin'
-      };
-
-      const [updated] = await db
-        .update(billingPriceLists)
-        .set({ metadata: updatedMeta, updatedAt: new Date() })
-        .where(eq(billingPriceLists.id, existing.id))
-        .returning();
-
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [existing] = await tx
+          .select()
+          .from(billingPriceLists)
+          .where(
+            isUuid
+              ? and(eq(billingPriceLists.tenantId, request.session.tenantId), eq(billingPriceLists.id, id))
+              : and(eq(billingPriceLists.tenantId, request.session.tenantId), eq(billingPriceLists.priceListCode, id))
+          )
+          .limit(1);
+        if (!existing) {
+          throw new AppError({ message: 'Price list not found', code: ErrorCode.NOT_FOUND, statusCode: 404 });
+        }
+        const currentMeta = (existing.metadata as Record<string, any>) || {};
+        const updatedMeta = {
+          ...currentMeta,
+          rateMultiplierPct: multValue,
+          multiplierPct: multValue,
+          lastMultiplierAdjustedAt: new Date().toISOString(),
+          adjustmentReason: body.reason || 'Bulk tariff multiplier updated by hospital admin'
+        };
+        const [row] = await tx
+          .update(billingPriceLists)
+          .set({
+            multiplierPct: multValue.toFixed(2),
+            version: Number((existing as any).version || 1) + 1,
+            metadata: updatedMeta,
+            updatedAt: new Date()
+          } as any)
+          .where(eq(billingPriceLists.id, existing.id))
+          .returning();
+        return { row, reason: updatedMeta.adjustmentReason };
+      });
       return {
         success: true,
         multiplierPct: multValue,
-        reason: updatedMeta.adjustmentReason,
-        data: updated
+        reason: updated.reason,
+        data: updated.row
       };
     }
   );
 
-  // 17. Doctor-Wise OPD Consultation Fee Matrix
+  // 17. Doctor-Wise OPD Consultation Fee Matrix (Zero Auto-Seed, Strict PG 18 RLS)
   fastify.get(
     '/api/v1/partner/billing/fee-matrix',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'read')] },
     async (request) => {
-      const db = getDatabase();
-      const tenantId = request.session.tenantId;
-
-      const rows = await db
-        .select()
-        .from(consultationFeeMatrices)
-        .where(eq(consultationFeeMatrices.tenantId, tenantId))
-        .orderBy(desc(consultationFeeMatrices.createdAt));
-
-      if (rows.length > 0) {
-        return { success: true, data: rows };
-      }
-
-      // If empty, dynamically construct from doctor profiles
-      const doctors = await db
-        .select()
-        .from(doctorProfiles)
-        .where(eq(doctorProfiles.tenantId, tenantId))
-        .limit(20);
-
-      const seededMatrices = doctors.map((doc, idx) => {
-        const isSenior = idx % 2 === 0;
-        const seniority = isSenior ? 'SENIOR_CONSULTANT' : 'ATTENDING_PHYSICIAN';
-        const baseFee = isSenior ? 800 : 500;
-        return {
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          branchId: request.session.branchId || null,
-          doctorId: doc.id,
-          specialtyCode: doc.primarySpecialty || 'General Medicine',
-          consultationType: 'IN_PERSON_OPD',
-          currency: 'INR',
-          baseFeeAmount: String(baseFee),
-          followUpValidityDays: 14,
-          effectiveDate: new Date(),
-          status: 'ACTIVE',
-          metadata: {
-            doctorName: doc.doctorCode || 'Attending Physician',
-            seniorityLevel: seniority,
-            isEmergencySurchargeActive: true,
-            emergencyFeeAmount: baseFee * 1.5,
-            emergencySurgeMultiplier: 1.5
-          }
-        };
+      const query = (request.query || {}) as { branchId?: string; doctorId?: string };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const list = await tx
+          .select()
+          .from(consultationFeeMatrices)
+          .where(eq(consultationFeeMatrices.tenantId, request.session.tenantId))
+          .orderBy(desc(consultationFeeMatrices.createdAt));
+        return list.filter((row: any) => {
+          if (query.branchId && row.branchId && row.branchId !== query.branchId) return false;
+          if (query.doctorId && row.doctorId !== query.doctorId) return false;
+          return true;
+        });
       });
-
-      try {
-        for (const mat of seededMatrices) {
-          await db.insert(consultationFeeMatrices).values(mat as any).onConflictDoNothing();
-        }
-      } catch (err) {
-        fastify.log.warn(`Failed seeding default consultation fee matrices: ${String(err)}`);
-      }
-
-      return { success: true, data: seededMatrices };
+      return { success: true, data: rows };
     }
   );
 
@@ -1309,44 +1263,85 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/billing/fee-matrix',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'create')] },
     async (request, reply) => {
-      const db = getDatabase();
       const tenantId = request.session.tenantId;
-      const body = request.body as any;
+      const body = (request.body || {}) as Record<string, any>;
+      const baseFee = Number(body['baseFeeAmount']);
+      if (!Number.isFinite(baseFee) || baseFee < 0) {
+        throw new AppError({ message: 'Valid non-negative baseFeeAmount is required.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      const surgeMult = Number.isFinite(Number(body['emergencySurgeMultiplier'])) ? Number(body['emergencySurgeMultiplier']) : 1.0;
+      const followUpFee = body['followUpFeeAmount'] !== undefined ? Number(body['followUpFeeAmount']) : null;
+      const emergencyFee = body['emergencyFeeAmount'] !== undefined ? Number(body['emergencyFeeAmount']) : (surgeMult > 1 ? Math.round(baseFee * surgeMult * 100) / 100 : null);
+      const teleconsultFee = body['teleconsultFeeAmount'] !== undefined ? Number(body['teleconsultFeeAmount']) : null;
 
-      const baseFee = Number(body.baseFeeAmount || 500);
-      const isEmergencySurge = Boolean(body.isEmergencySurchargeActive ?? true);
-      const emergencyFee = isEmergencySurge ? baseFee * 1.5 : baseFee;
-
-      const [created] = await db
-        .insert(consultationFeeMatrices)
-        .values({
-          id: crypto.randomUUID(),
-          tenantId,
-          partnerId: tenantId,
-          organizationId: request.session.organizationId || tenantId,
-          branchId: body.branchId || request.session.branchId || null,
-          doctorId: body.doctorId || null,
-          specialtyCode: body.specialtyCode || 'General Medicine',
-          consultationType: body.consultationType || 'IN_PERSON_OPD',
-          currency: body.currency || 'INR',
-          baseFeeAmount: String(baseFee),
-          followUpValidityDays: Number(body.followUpValidityDays || 14),
-          effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : new Date(),
-          status: body.status || 'ACTIVE',
-          metadata: {
-            doctorName: body.doctorName || 'Attending Physician',
-            seniorityLevel: body.seniorityLevel || 'CONSULTANT',
-            isEmergencySurchargeActive: isEmergencySurge,
-            emergencyFeeAmount: emergencyFee,
-            emergencySurgeMultiplier: 1.5
-          }
-        })
-        .returning();
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [pRow] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, tenantId)).limit(1);
+        const [oRow] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tenantId)).limit(1);
+        const resolvedPartnerId = body['partnerId'] || pRow?.id || tenantId;
+        const resolvedOrgId = body['organizationId'] || oRow?.id || request.session.organizationId || tenantId;
+        const [row] = await tx
+          .insert(consultationFeeMatrices)
+          .values({
+            id: crypto.randomUUID(),
+            tenantId,
+            partnerId: resolvedPartnerId,
+            organizationId: resolvedOrgId,
+            branchId: body['branchId'] || request.session.branchId || null,
+            doctorId: body['doctorId'] || null,
+            specialtyCode: body['specialtyCode'] || 'General Medicine',
+            consultationType: body['consultationType'] || 'IN_PERSON_OPD',
+            currency: String(body['currency'] || 'INR').toUpperCase(),
+            baseFeeAmount: baseFee.toFixed(2),
+            followUpFeeAmount: followUpFee !== null && Number.isFinite(followUpFee) ? followUpFee.toFixed(2) : null,
+            emergencyFeeAmount: emergencyFee !== null && Number.isFinite(emergencyFee) ? emergencyFee.toFixed(2) : null,
+            teleconsultFeeAmount: teleconsultFee !== null && Number.isFinite(teleconsultFee) ? teleconsultFee.toFixed(2) : null,
+            emergencySurgeMultiplier: surgeMult.toFixed(2),
+            followUpValidityDays: Number(body['followUpValidityDays'] ?? 7),
+            effectiveDate: body['effectiveDate'] ? new Date(body['effectiveDate']) : new Date(),
+            status: body['status'] || 'ACTIVE',
+            metadata: {
+              doctorName: body['doctorName'] || null,
+              seniorityLevel: body['seniorityLevel'] || null
+            }
+          } as any)
+          .returning();
+        return row;
+      });
 
       reply.status(201);
       return { success: true, data: created };
     }
   );
+
+  const handleUpdateFeeMatrix = async (request: any) => {
+    const { id } = request.params as { id: string };
+    const body = (request.body || {}) as Record<string, any>;
+    const patch: Record<string, unknown> = { updatedAt: new Date() };
+    if (body['baseFeeAmount'] !== undefined) {
+      const n = Number(body['baseFeeAmount']);
+      if (!Number.isFinite(n) || n < 0) throw new AppError({ message: 'Invalid baseFeeAmount', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      patch['baseFeeAmount'] = n.toFixed(2);
+    }
+    if (body['followUpFeeAmount'] !== undefined) patch['followUpFeeAmount'] = body['followUpFeeAmount'] === null ? null : Number(body['followUpFeeAmount']).toFixed(2);
+    if (body['emergencyFeeAmount'] !== undefined) patch['emergencyFeeAmount'] = body['emergencyFeeAmount'] === null ? null : Number(body['emergencyFeeAmount']).toFixed(2);
+    if (body['teleconsultFeeAmount'] !== undefined) patch['teleconsultFeeAmount'] = body['teleconsultFeeAmount'] === null ? null : Number(body['teleconsultFeeAmount']).toFixed(2);
+    if (body['emergencySurgeMultiplier'] !== undefined) patch['emergencySurgeMultiplier'] = Number(body['emergencySurgeMultiplier']).toFixed(2);
+    if (body['followUpValidityDays'] !== undefined) patch['followUpValidityDays'] = Number(body['followUpValidityDays']);
+    if (body['status'] !== undefined) patch['status'] = String(body['status']).toUpperCase();
+    const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+      const [row] = await tx
+        .update(consultationFeeMatrices)
+        .set(patch as any)
+        .where(and(eq(consultationFeeMatrices.tenantId, request.session.tenantId), eq(consultationFeeMatrices.id, id)))
+        .returning();
+      if (!row) throw new AppError({ message: 'Fee matrix entry not found', code: ErrorCode.NOT_FOUND, statusCode: 404 });
+      return row;
+    });
+    return { success: true, data: updated };
+  };
+
+  fastify.put('/api/v1/partner/billing/fee-matrix/:id', { preHandler: [authenticate, requirePermission('billing:invoices', 'update')] }, handleUpdateFeeMatrix);
+  fastify.patch('/api/v1/partner/billing/fee-matrix/:id', { preHandler: [authenticate, requirePermission('billing:invoices', 'update')] }, handleUpdateFeeMatrix);
 
   // 18. Cashier Shift Physical Handover Dual-Signature
   fastify.post(
@@ -1402,23 +1397,29 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
       };
 
       const amount = Number(body.amount);
-      const role = (body.approverRole || request.session.roles?.[0] || 'RECEPTIONIST').toUpperCase();
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new AppError({ message: 'Refund amount must be a positive number.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
+      }
+      // Server-authoritative role ONLY — never trust client-supplied body.approverRole!
+      const sessionRoles = (request.session.roles || []).map((r: string) => String(r).toUpperCase());
+      const primaryRole = sessionRoles[0] || 'UNKNOWN';
+      const hasAnyRole = (needles: string[]) =>
+        sessionRoles.some((r: string) => needles.some((n) => r.includes(n)));
 
-      // Tiered Authorization Rules
       let tierLevel = 'TIER_1_FRONT_DESK';
       let requiresHigherApproval = false;
-      let requiredRole = 'FRONT_DESK_LEAD';
+      let requiredRole = 'FRONT_DESK_LEAD / BILLING_OFFICER / ADMIN';
 
       if (amount > 10000) {
         tierLevel = 'TIER_3_EXECUTIVE_DIRECTOR';
-        requiredRole = 'MEDICAL_DIRECTOR / HOSPITAL_DIRECTOR';
-        if (!role.includes('DIRECTOR') && !role.includes('FOUNDER') && !role.includes('CHIEF')) {
+        requiredRole = 'MEDICAL_DIRECTOR / HOSPITAL_DIRECTOR / SUPER_ADMIN';
+        if (!hasAnyRole(['DIRECTOR', 'FOUNDER', 'CHIEF', 'SUPER_ADMIN'])) {
           requiresHigherApproval = true;
         }
       } else if (amount > 1000) {
         tierLevel = 'TIER_2_HOSPITAL_ADMIN';
-        requiredRole = 'HOSPITAL_ADMIN / BILLING_MANAGER';
-        if (!role.includes('ADMIN') && !role.includes('DIRECTOR') && !role.includes('MANAGER')) {
+        requiredRole = 'HOSPITAL_ADMIN / CLINIC_ADMIN / BILLING_MANAGER / DIRECTOR';
+        if (!hasAnyRole(['ADMIN', 'DIRECTOR', 'MANAGER', 'FOUNDER', 'CHIEF'])) {
           requiresHigherApproval = true;
         }
       }
@@ -1428,8 +1429,8 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
           success: false,
           error: {
             code: 'TIERED_APPROVAL_REQUIRED',
-            message: `Refund of ₹${amount.toLocaleString()} requires ${tierLevel} authorization (${requiredRole}). Current user role '${role}' is not cleared for this amount threshold.`,
-            details: { amount, tierLevel, requiredRole, currentRole: role }
+            message: `Refund of ₹${amount.toLocaleString()} requires ${tierLevel} authorization (${requiredRole}). Current session role '${primaryRole}' is not cleared for this amount threshold.`,
+            details: { amount, tierLevel, requiredRole, currentRoles: sessionRoles }
           }
         });
       }
@@ -1440,8 +1441,9 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
         invoiceId: body.invoiceId || null,
         amount,
         tierLevel,
-        approvedByRole: role,
-        approvedByName: body.approverName || 'Hospital Administrator',
+        approvedByRole: primaryRole,
+        approvedByUserId: request.session.userId,
+        approvedByName: request.session.userId,
         approvedAt: new Date().toISOString(),
         reason: body.reason,
         status: 'SANCTIONED_FOR_DISBURSEMENT'
@@ -1566,23 +1568,14 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     '/api/v1/partner/billing/ipd/discharge-clearance-override',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_DIRECTOR', 'MEDICAL_DIRECTOR', 'HOSPITAL_ADMIN')] },
     async (request, reply) => {
       const body = (request.body || {}) as {
         admissionId: string;
         overrideReason: string;
-        supervisorRole: string;
-        supervisorPin: string;
       };
-
-      if (!body.supervisorRole?.includes('DIRECTOR') && !body.supervisorRole?.includes('ADMIN')) {
-        return reply.status(403).send({
-          success: false,
-          error: {
-            code: 'FORBIDDEN_OVERRIDE',
-            message: 'Only Medical Director or Hospital Administrator can override discharge unbilled consumables frozen lock.'
-          }
-        });
+      if (!body.admissionId || !body.overrideReason?.trim()) {
+        throw new AppError({ message: 'admissionId and overrideReason are required.', code: ErrorCode.VALIDATION_ERROR, statusCode: 400 });
       }
 
       return reply.send({
@@ -1591,8 +1584,9 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
           overrideId: crypto.randomUUID(),
           admissionId: body.admissionId,
           status: 'OVERRIDDEN_DISCHARGE_CLEARED',
-          authorizedBy: body.supervisorRole,
-          reason: body.overrideReason,
+          authorizedBy: request.session.userId,
+          authorizedRoles: request.session.roles,
+          reason: body.overrideReason.trim(),
           clearedAt: new Date().toISOString()
         }
       });
@@ -1669,16 +1663,37 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
         (den.n10 || 0) * 10 +
         (den.coins || 0);
 
-      // In blind drop, system compares against hidden internal expected drawer ledger
-      const internalExpectedCash = body.expectedDrawerCashOverride !== undefined ? body.expectedDrawerCashOverride : 42500;
-      const variance = countedPhysicalCash - internalExpectedCash;
+      // In blind drop, system compares strictly against persisted cashier session ledger — never client overrides or hardcoded PINs!
+      const sessionRows = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx.execute(sql`
+          SELECT expected_closing_balance
+          FROM clinical.billing_cashier_sessions
+          WHERE tenant_id = ${request.session.tenantId} AND status = 'OPEN'
+          ORDER BY opened_at DESC
+          LIMIT 1
+        `)
+      );
+      const sRows = (sessionRows as any).rows || sessionRows || [];
+      if (!sRows[0]) {
+        throw new AppError({
+          message: 'No open cashier session found to reconcile against.',
+          code: ErrorCode.NOT_FOUND,
+          statusCode: 404
+        });
+      }
+      const internalExpectedCash = Number(sRows[0].expected_closing_balance || 0);
+      const variance = Math.round((countedPhysicalCash - internalExpectedCash) * 100) / 100;
       const isDiscrepancy = Math.abs(variance) > 100;
+
+      const isSupervisor = (request.session.roles || []).some((r: string) =>
+        ['SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_DIRECTOR', 'HOSPITAL_ADMIN', 'CHIEF_FINANCIAL_OFFICER'].includes(String(r).toUpperCase())
+      );
 
       let status = 'BALANCED_CLOSED';
       let requiresSupervisor = false;
 
       if (isDiscrepancy) {
-        if (body.supervisorOverridePin === '9948') {
+        if (isSupervisor) {
           status = 'OVERRIDDEN_RESOLVED';
         } else {
           status = 'DISCREPANCY_FLAGGED';
@@ -1844,16 +1859,17 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { tenantId } = request.session;
       const query = (request.query || {}) as { category?: string; searchTerm?: string };
-      const db = getDatabase();
       const cat = query.category || null;
       const term = query.searchTerm ? `%${query.searchTerm}%` : null;
-      const res = await db.execute(sql`
-        SELECT * FROM clinical.billing_service_catalog 
-        WHERE tenant_id = ${tenantId}
-          AND (${cat}::text IS NULL OR category = ${cat})
-          AND (${term}::text IS NULL OR service_name ILIKE ${term} OR service_code ILIKE ${term})
-        ORDER BY service_name ASC
-      `);
+      const res = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx.execute(sql`
+          SELECT * FROM clinical.billing_service_catalog
+          WHERE tenant_id = ${tenantId}
+            AND (${cat}::text IS NULL OR category = ${cat})
+            AND (${term}::text IS NULL OR service_name ILIKE ${term} OR service_code ILIKE ${term})
+          ORDER BY service_name ASC
+        `)
+      );
       return reply.send({ success: true, data: (res as any).rows || res || [] });
     }
   );
@@ -1864,16 +1880,17 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { tenantId } = request.session;
       const query = (request.query || {}) as { category?: string; searchTerm?: string };
-      const db = getDatabase();
       const cat = query.category || null;
       const term = query.searchTerm ? `%${query.searchTerm}%` : null;
-      const res = await db.execute(sql`
-        SELECT * FROM clinical.billing_service_catalog 
-        WHERE tenant_id = ${tenantId}
-          AND (${cat}::text IS NULL OR category = ${cat})
-          AND (${term}::text IS NULL OR service_name ILIKE ${term} OR service_code ILIKE ${term})
-        ORDER BY service_name ASC
-      `);
+      const res = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx.execute(sql`
+          SELECT * FROM clinical.billing_service_catalog
+          WHERE tenant_id = ${tenantId}
+            AND (${cat}::text IS NULL OR category = ${cat})
+            AND (${term}::text IS NULL OR service_name ILIKE ${term} OR service_code ILIKE ${term})
+          ORDER BY service_name ASC
+        `)
+      );
       return reply.send({ success: true, data: (res as any).rows || res || [] });
     }
   );
@@ -1883,9 +1900,8 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: [authenticate, requirePermission('billing:invoices', 'create')] },
     async (request, reply) => {
       const { tenantId } = request.session;
-      const b = request.body as any;
-      const db = getDatabase();
-      const serviceCode = (b.serviceCode || 'SRV-' + Date.now()).toUpperCase();
+      const b = (request.body || {}) as any;
+      const serviceCode = String(b.serviceCode || 'SRV-' + Date.now()).toUpperCase();
       const serviceName = b.serviceName;
       const description = b.description || '';
       const category = b.category || 'GENERAL';
@@ -1895,21 +1911,28 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
       const basePrice = Number(b.basePrice || 0);
       const taxable = Boolean(b.taxable);
       const taxCode = b.taxCode || null;
-      const partnerId = b.partnerId || tenantId;
-      const orgId = b.organizationId || tenantId;
-      const branchId = b.branchId || null;
+      const hsnSacCode = b.hsnSacCode || b.taxCode || null;
+      const isCosmetic = Boolean(b.isCosmetic);
+      const gstRateOverride = b.gstRateOverride !== undefined && b.gstRateOverride !== null ? Number(b.gstRateOverride) : null;
+      const branchId = b.branchId ?? null;
 
-      const res = await db.execute(sql`
-        INSERT INTO clinical.billing_service_catalog (
-          id, tenant_id, partner_id, organization_id, branch_id,
-          service_code, service_name, description, category, department,
-          service_type, unit, base_price, taxable, tax_code, active, effective_from
-        ) VALUES (
-          gen_random_uuid(), ${tenantId}, ${partnerId}, ${orgId}, ${branchId},
-          ${serviceCode}, ${serviceName}, ${description}, ${category}, ${department},
-          ${serviceType}, ${unit}, ${basePrice}, ${taxable}, ${taxCode}, true, NOW()
-        ) RETURNING *
-      `);
+      const res = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [pRow] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, tenantId)).limit(1);
+        const [oRow] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tenantId)).limit(1);
+        const resolvedPartnerId = b.partnerId || pRow?.id || tenantId;
+        const resolvedOrgId = b.organizationId || oRow?.id || request.session.organizationId || tenantId;
+        return tx.execute(sql`
+          INSERT INTO clinical.billing_service_catalog (
+            id, tenant_id, partner_id, organization_id, branch_id,
+            service_code, service_name, description, category, department,
+            service_type, unit, base_price, taxable, tax_code, hsn_sac_code, is_cosmetic, gst_rate_override, active, effective_from
+          ) VALUES (
+            gen_random_uuid(), ${tenantId}, ${resolvedPartnerId}, ${resolvedOrgId}, ${branchId},
+            ${serviceCode}, ${serviceName}, ${description}, ${category}, ${department},
+            ${serviceType}, ${unit}, ${basePrice}, ${taxable}, ${taxCode}, ${hsnSacCode}, ${isCosmetic}, ${gstRateOverride}, true, NOW()
+          ) RETURNING *
+        `);
+      });
       const rows = (res as any).rows || res || [];
       return reply.status(201).send({ success: true, data: rows[0] });
     }
@@ -1921,25 +1944,32 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { tenantId } = request.session;
       const { id } = request.params as { id: string };
-      const b = request.body as any;
-      const db = getDatabase();
+      const b = (request.body || {}) as any;
       const serviceName = b.serviceName || null;
       const description = b.description || null;
       const basePrice = b.basePrice !== undefined ? Number(b.basePrice) : null;
       const taxable = b.taxable !== undefined ? Boolean(b.taxable) : null;
       const active = b.active !== undefined ? Boolean(b.active) : null;
+      const hsnSacCode = b.hsnSacCode !== undefined ? b.hsnSacCode : null;
+      const isCosmetic = b.isCosmetic !== undefined ? Boolean(b.isCosmetic) : null;
+      const gstRateOverride = b.gstRateOverride !== undefined ? (b.gstRateOverride === null ? null : Number(b.gstRateOverride)) : null;
 
-      const res = await db.execute(sql`
-        UPDATE clinical.billing_service_catalog
-        SET service_name = COALESCE(${serviceName}, service_name),
-            description = COALESCE(${description}, description),
-            base_price = COALESCE(${basePrice}, base_price),
-            taxable = COALESCE(${taxable}, taxable),
-            active = COALESCE(${active}, active),
-            updated_at = NOW()
-        WHERE id = ${id} AND tenant_id = ${tenantId}
-        RETURNING *
-      `);
+      const res = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        tx.execute(sql`
+          UPDATE clinical.billing_service_catalog
+          SET service_name = COALESCE(${serviceName}, service_name),
+              description = COALESCE(${description}, description),
+              base_price = COALESCE(${basePrice}, base_price),
+              taxable = COALESCE(${taxable}, taxable),
+              hsn_sac_code = COALESCE(${hsnSacCode}, hsn_sac_code),
+              is_cosmetic = COALESCE(${isCosmetic}, is_cosmetic),
+              gst_rate_override = COALESCE(${gstRateOverride}, gst_rate_override),
+              active = COALESCE(${active}, active),
+              updated_at = NOW()
+          WHERE id = ${id} AND tenant_id = ${tenantId}
+          RETURNING *
+        `)
+      );
       const rows = (res as any).rows || res || [];
       return reply.send({ success: true, data: rows[0] });
     }
@@ -2000,7 +2030,7 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
           LEFT JOIN clinical.patients p ON c.patient_id = p.id
           WHERE c.tenant_id = ${tenantId}
             AND (${patId}::uuid IS NULL OR c.patient_id = ${patId}::uuid)
-            AND c.status IN ('PENDING', 'UNBILLED', 'OPEN')
+            AND c.status IN ('PENDING', 'CAPTURED', 'UNBILLED', 'OPEN')
           ORDER BY c.created_at DESC
           LIMIT 50
         `);
@@ -2054,13 +2084,28 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
           `);
           const invRows = (invRes as any).rows || invRes || [];
           for (const inv of invRows) {
+            let catalogPrice = 0;
+            if (inv.test_code) {
+              try {
+                const catRes = await db.execute(sql`
+                  SELECT base_price FROM clinical.investigation_catalog
+                  WHERE tenant_id = ${tenantId} AND test_code = ${inv.test_code}
+                  LIMIT 1
+                `);
+                const catRows = (catRes as any).rows || catRes || [];
+                const rawP = Number(catRows[0]?.base_price ?? NaN);
+                if (Number.isFinite(rawP) && rawP >= 0) catalogPrice = rawP;
+              } catch {
+                // Tariff lookup optional; leaves honest 0.00 pending tariff
+              }
+            }
             unbilledCharges.push({
               id: inv.id,
               serviceCode: inv.test_code || 'LAB-TEST',
               serviceName: inv.test_name || 'Laboratory Investigation',
               quantity: 1,
-              unitPrice: 450.00,
-              department: 'LABORATORY',
+              unitPrice: catalogPrice,
+              department: 'LAB',
               patientName: patientInfo.patientName
             });
           }
@@ -2105,42 +2150,42 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
     '/api/v1/partner/billing/charges',
     { preHandler: [authenticate, requirePermission('billing:invoices', 'create')] },
     async (request, reply) => {
-      const { tenantId, userId } = request.session;
-      const b = request.body as any;
-      const db = getDatabase();
-      const partnerId = b.partnerId || tenantId;
-      const orgId = b.organizationId || tenantId;
-      const branchId = b.branchId || tenantId;
-      const chargeNum = 'CHG-' + Date.now();
-      const sourceDomain = b.sourceDomain || 'MANUAL';
-      const subtotal = Number(b.subtotal || b.amount || 0);
-      const discount = Number(b.discount || 0);
-      const tax = Number(b.tax || 0);
-      const grandTotal = Number(b.grandTotal || b.amount || 0);
-      const capturedBy = userId || 'SYSTEM';
-
-      const res = await db.execute(sql`
-        INSERT INTO clinical.billing_charges (
-          id, tenant_id, partner_id, organization_id, branch_id,
-          patient_id, charge_number, source_domain, status,
-          subtotal, discount_total, tax_total, grand_total,
-          captured_by, captured_at
-        ) VALUES (
-          gen_random_uuid(), ${tenantId}, ${partnerId}, ${orgId}, ${branchId},
-          ${b.patientId}, ${chargeNum}, ${sourceDomain}, 'CAPTURED',
-          ${subtotal}, ${discount}, ${tax}, ${grandTotal},
-          ${capturedBy}, NOW()
-        ) RETURNING *
-      `);
-      const rows = (res as any).rows || res || [];
-      return reply.status(201).send({ success: true, data: rows[0] });
+      const b = (request.body || {}) as Record<string, any>;
+      const items = Array.isArray(b['items']) && b['items'].length > 0
+        ? b['items']
+        : [{
+            description: String(b['description'] || `${b['sourceDomain'] || 'GENERAL'} Charge`).trim(),
+            serviceCode: b['serviceCode'] ? String(b['serviceCode']) : undefined,
+            quantity: b['quantity'] !== undefined ? Number(b['quantity']) : 1,
+            unitPrice: b['unitPrice'] !== undefined ? Number(b['unitPrice']) : (b['amount'] !== undefined ? Number(b['amount']) : undefined),
+            discountAmount: b['discount'] !== undefined ? Number(b['discount']) : 0,
+            taxAmount: b['tax'] !== undefined ? Number(b['tax']) : 0
+          }];
+      const captured = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        departmentChargeService.captureDepartmentCharge(
+          {
+            tenantId: request.session.tenantId,
+            branchId: b['branchId'] || request.session.branchId || undefined,
+            patientId: String(b['patientId'] || ''),
+            encounterId: b['encounterId'] || null,
+            admissionId: b['admissionId'] || null,
+            sourceDomain: (String(b['sourceDomain'] || 'GENERAL').toUpperCase()) as any,
+            sourceEntityId: b['sourceEntityId'] ? String(b['sourceEntityId']) : undefined,
+            capturedBy: request.session.userId || 'SYSTEM',
+            notes: b['notes'] ? String(b['notes']) : undefined,
+            items
+          },
+          tx
+        )
+      );
+      return reply.status(201).send({ success: true, data: captured.charge, items: captured.items });
     }
   );
 
-  // 16. Zero-Mock Cashier Sessions
+  // 16. Zero-Mock Cashier Sessions (Restricted strictly to Cashier / Billing / Admin roles)
   fastify.get(
     '/api/v1/partner/billing/cashier/sessions',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...CASHIER_ALLOWED_ROLES)] },
     async (request, reply) => {
       const { tenantId } = request.session;
       const query = (request.query || {}) as { status?: string };
@@ -2158,7 +2203,7 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     '/api/v1/partner/billing/cashier/sessions/open',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...CASHIER_ALLOWED_ROLES)] },
     async (request, reply) => {
       const { tenantId, userId } = request.session;
       const b = request.body as any;
@@ -2189,7 +2234,7 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     '/api/v1/partner/billing/cashier/sessions/close',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...CASHIER_ALLOWED_ROLES)] },
     async (request, reply) => {
       const { tenantId } = request.session;
       const b = request.body as any;
@@ -2214,7 +2259,7 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post(
     '/api/v1/partner/billing/cashier/sessions/reconcile',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireRoles(...CASHIER_ALLOWED_ROLES)] },
     async (request, reply) => {
       const { tenantId } = request.session;
       const b = request.body as any;
@@ -2231,6 +2276,58 @@ export const billingManagementRoutes: FastifyPluginAsync = async (fastify) => {
       `);
       const rows = (res as any).rows || res || [];
       return reply.send({ success: true, data: rows[0] });
+    }
+  );
+
+  // 17. Admin Pending Patient Dues & Guardian Call Desk APIs (HMAC PG 18 RLS Enforced)
+  fastify.get(
+    '/api/v1/partner/billing/admin/pending-dues',
+    { preHandler: [authenticate, requirePermission('billing:invoices', 'read')] },
+    async (request, reply) => {
+      const data = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        departmentChargeService.getAdminPendingDuesQueue(request.session.tenantId, tx)
+      );
+      return reply.send({ success: true, data });
+    }
+  );
+
+  fastify.get(
+    '/api/v1/partner/billing/patients/:patientId/consolidated-ledger',
+    { preHandler: [authenticate, requirePermission('billing:invoices', 'read')] },
+    async (request, reply) => {
+      const { patientId } = request.params as { patientId: string };
+      const data = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        departmentChargeService.getPatientConsolidatedLedger(request.session.tenantId, patientId, tx)
+      );
+      return reply.send({ success: true, data });
+    }
+  );
+
+  fastify.post(
+    '/api/v1/partner/billing/patients/:patientId/guardian-call-log',
+    { preHandler: [authenticate, requireRoles('SUPER_ADMIN', 'COMPANY_ADMIN', 'HOSPITAL_DIRECTOR', 'HOSPITAL_ADMIN', 'CLINIC_ADMIN', 'FINANCE_OFFICER', 'BILLING_EXECUTIVE', 'BILLING_OFFICER', 'CASHIER', 'CASHIER_BILLING_OFFICER', 'RECEPTIONIST')] },
+    async (request, reply) => {
+      const { patientId } = request.params as { patientId: string };
+      const parsed = GuardianCallLogSchema.safeParse(request.body || {});
+      if (!parsed.success) {
+        throw new AppError({
+          message: parsed.error.issues.map((i) => i.message).join('; '),
+          code: ErrorCode.VALIDATION_ERROR,
+          statusCode: 400
+        });
+      }
+      const data = await withSecurityContext(getDatabase(), request.session, (tx) =>
+        departmentChargeService.logGuardianPaymentCall(
+          {
+            tenantId: request.session.tenantId,
+            patientId,
+            ...parsed.data
+          },
+          request.session,
+          tx
+        )
+      );
+      return reply.status(201).send({ success: true, data });
     }
   );
 

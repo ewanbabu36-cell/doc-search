@@ -1,33 +1,34 @@
 import { type FastifyPluginAsync } from 'fastify';
-import { getDatabase, doctorSchedules, eq, and, desc, sql } from '@docsearch/database';
+import { getDatabase, withSecurityContext, doctorSchedules, doctorLeaves, opdSlots, consultationFeeMatrices, operationalPartners, operationalOrganizations, operationalFacilities, eq, and, desc, sql } from '@docsearch/database';
 import { authenticate, requirePermission, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
 import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { distributedCache } from '../../services/cache/DistributedCacheService.js';
 import { horizontalSocketGateway } from '../../services/realtime/HorizontalSocketGateway.js';
 import type {
-  DoctorScheduleDto,
-  DoctorLeaveDto,
-  OpdSlotDto,
-  ConsultationFeeMatrixDto,
   CreateDoctorScheduleRequest,
   UpdateDoctorScheduleRequest,
   AddDoctorLeaveRequest,
   ApproveDoctorLeaveRequest,
-  BlockOpdSlotRequest,
-  CreateConsultationFeeRequest,
-  UpdateConsultationFeeRequest
+  BlockOpdSlotRequest
 } from '@docsearch/api-contracts';
 
-// In-memory persistent store for roster elements when DB table not yet migrated
-const memorySchedules: DoctorScheduleDto[] = [];
-const memoryLeaves: DoctorLeaveDto[] = [];
-const memorySlots: OpdSlotDto[] = [];
-const memoryFees: ConsultationFeeMatrixDto[] = [];
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function resolveRosterHierarchy(tx: any, tenantId: string, branchHint?: string | null, orgHint?: string | null) {
+  const [pRow] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, tenantId)).limit(1);
+  const [oRow] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tenantId)).limit(1);
+  const [fRow] = await tx.select({ id: operationalFacilities.id }).from(operationalFacilities).where(eq(operationalFacilities.tenantId, tenantId)).limit(1);
+  return {
+    partnerId: pRow?.id || tenantId,
+    organizationId: (orgHint && UUID_REGEX.test(orgHint) ? orgHint : null) || oRow?.id || tenantId,
+    branchId: (branchHint && UUID_REGEX.test(branchHint) ? branchHint : null) || fRow?.id || null
+  };
+}
 
 export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireModuleCommercialAccess('OPERATIONS'));
 
-  // 1. Schedules
+  // 1. Schedules (Strict PostgreSQL 18 RLS — zero silent RAM fallback)
   fastify.get(
     '/api/v1/partner/roster/schedules',
     {
@@ -35,39 +36,18 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const q = request.query as { doctorId?: string; branchId?: string; dayOfWeek?: string };
-      const cacheKey = `docsearch:cache:${request.session.tenantId}:roster:schedules:${q.doctorId || 'all'}:${q.branchId || 'all'}:${q.dayOfWeek || 'all'}`;
-
-      const data = await distributedCache.getOrSet(
-        cacheKey,
-        async () => {
-          try {
-            const db = getDatabase();
-            const conds = [eq(doctorSchedules.tenantId, request.session.tenantId)];
-            if (q.doctorId) conds.push(eq(doctorSchedules.doctorId, q.doctorId));
-            if (q.branchId) conds.push(eq(doctorSchedules.branchId, q.branchId));
-            if (q.dayOfWeek) conds.push(eq(doctorSchedules.dayOfWeek, q.dayOfWeek));
-
-            const rows = await db
-              .select()
-              .from(doctorSchedules)
-              .where(and(...conds))
-              .orderBy(desc(doctorSchedules.createdAt));
-
-            if (rows.length > 0) return rows;
-          } catch (err) {
-            request.log.warn({ err: String(err) }, 'Roster DB query failed, falling back to memory schedule store');
-          }
-
-          let list = memorySchedules.filter((s) => s.tenantId === request.session.tenantId);
-          if (q.doctorId) list = list.filter((s) => s.doctorId === q.doctorId);
-          if (q.branchId) list = list.filter((s) => s.branchId === q.branchId);
-          if (q.dayOfWeek) list = list.filter((s) => s.dayOfWeek === q.dayOfWeek);
-          return list;
-        },
-        60
-      );
-
-      return { success: true, data };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const conds = [eq(doctorSchedules.tenantId, request.session.tenantId)];
+        if (q.doctorId && UUID_REGEX.test(q.doctorId)) conds.push(eq(doctorSchedules.doctorId, q.doctorId));
+        if (q.branchId && UUID_REGEX.test(q.branchId)) conds.push(eq(doctorSchedules.branchId, q.branchId));
+        if (q.dayOfWeek) conds.push(eq(doctorSchedules.dayOfWeek, q.dayOfWeek));
+        return tx
+          .select()
+          .from(doctorSchedules)
+          .where(and(...conds))
+          .orderBy(desc(doctorSchedules.createdAt));
+      });
+      return { success: true, data: rows };
     }
   );
 
@@ -78,61 +58,45 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const req = request.body as CreateDoctorScheduleRequest;
-      const now = new Date().toISOString();
-      const schedule: DoctorScheduleDto = {
-        id: crypto.randomUUID(),
-        tenantId: request.session.tenantId,
-        partnerId: requireTenantId(request),
-        organizationId: req.organizationId || request.session?.organizationId || request.session?.tenantId,
-        branchId: request.session?.branchId || '',
-        doctorId: req.doctorId,
-        doctorName: 'Dr. Assigned',
-        dayOfWeek: req.dayOfWeek,
-        shiftName: req.shiftName,
-        startTime: req.startTime,
-        endTime: req.endTime,
-        slotDurationMinutes: req.slotDurationMinutes ?? 15,
-        maxPatientsPerSlot: req.maxPatientsPerSlot ?? 1,
-        bufferTimeMinutes: req.bufferTimeMinutes ?? 0,
-        consultationMode: req.consultationMode ?? 'IN_PERSON',
-        roomNumber: req.roomNumber,
-        isActive: true,
-        breaks: [],
-        metadata: {},
-        createdAt: now,
-        updatedAt: now
-      };
-      memorySchedules.unshift(schedule);
-      try {
-        const db = getDatabase();
-        await db.insert(doctorSchedules).values({
-          id: schedule.id,
-          tenantId: schedule.tenantId,
-          partnerId: schedule.partnerId,
-          organizationId: schedule.organizationId,
-          branchId: schedule.branchId,
-          doctorId: schedule.doctorId,
-          dayOfWeek: schedule.dayOfWeek,
-          shiftName: schedule.shiftName || 'MORNING_OPD',
-          startTime: schedule.startTime,
-          endTime: schedule.endTime,
-          slotDurationMinutes: schedule.slotDurationMinutes,
-          maxPatientsPerSlot: schedule.maxPatientsPerSlot,
-          bufferTimeMinutes: schedule.bufferTimeMinutes,
-          consultationMode: schedule.consultationMode as any,
-          roomNumber: schedule.roomNumber || 'Chamber 1',
-          isActive: true,
-          metadata: schedule.metadata || {}
-        } as any).onConflictDoNothing();
-      } catch (dbErr) {
-        // Fallback to in-memory
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const h = await resolveRosterHierarchy(tx, request.session.tenantId, request.session.branchId, req.organizationId);
+        if (!h.branchId) {
+          reply.status(400);
+          return null;
+        }
+        const [row] = await tx
+          .insert(doctorSchedules)
+          .values({
+            id: crypto.randomUUID(),
+            tenantId: request.session.tenantId,
+            partnerId: h.partnerId,
+            organizationId: h.organizationId,
+            branchId: h.branchId,
+            doctorId: req.doctorId,
+            dayOfWeek: req.dayOfWeek,
+            shiftName: req.shiftName || 'MORNING_OPD',
+            startTime: req.startTime,
+            endTime: req.endTime,
+            slotDurationMinutes: req.slotDurationMinutes ?? 15,
+            maxPatientsPerSlot: req.maxPatientsPerSlot ?? 1,
+            bufferTimeMinutes: req.bufferTimeMinutes ?? 0,
+            consultationMode: (req.consultationMode ?? 'IN_PERSON') as any,
+            roomNumber: req.roomNumber || 'Chamber 1',
+            isActive: true,
+            metadata: {}
+          } as any)
+          .returning();
+        return row;
+      });
+      if (!created) {
+        return { success: false, error: { code: 'BRANCH_REQUIRED', message: 'Valid facility branch must exist before creating schedules.' } };
       }
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SCHEDULE_CREATED', schedule);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SCHEDULE_CREATED', created);
 
       reply.status(201);
-      return { success: true, data: schedule };
+      return { success: true, data: created };
     }
   );
 
@@ -144,27 +108,35 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const req = request.body as UpdateDoctorScheduleRequest;
-      const schedule = memorySchedules.find((s) => s.id === id && s.tenantId === request.session.tenantId);
-      if (!schedule) {
+      const patch: Record<string, unknown> = { updatedAt: new Date() };
+      if (req.startTime) patch['startTime'] = req.startTime;
+      if (req.endTime) patch['endTime'] = req.endTime;
+      if (req.slotDurationMinutes !== undefined) patch['slotDurationMinutes'] = req.slotDurationMinutes;
+      if (req.maxPatientsPerSlot !== undefined) patch['maxPatientsPerSlot'] = req.maxPatientsPerSlot;
+      if (req.roomNumber !== undefined) patch['roomNumber'] = req.roomNumber;
+      if (req.isActive !== undefined) patch['isActive'] = req.isActive;
+
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [row] = await tx
+          .update(doctorSchedules)
+          .set(patch as any)
+          .where(and(eq(doctorSchedules.tenantId, request.session.tenantId), eq(doctorSchedules.id, id)))
+          .returning();
+        return row || null;
+      });
+      if (!updated) {
         reply.status(404);
         return { success: false, error: { code: 'SCHEDULE_NOT_FOUND', message: 'Schedule not found' } };
       }
-      if (req.startTime) schedule.startTime = req.startTime;
-      if (req.endTime) schedule.endTime = req.endTime;
-      if (req.slotDurationMinutes !== undefined) schedule.slotDurationMinutes = req.slotDurationMinutes;
-      if (req.maxPatientsPerSlot !== undefined) schedule.maxPatientsPerSlot = req.maxPatientsPerSlot;
-      if (req.roomNumber !== undefined) schedule.roomNumber = req.roomNumber;
-      if (req.isActive !== undefined) schedule.isActive = req.isActive;
-      schedule.updatedAt = new Date().toISOString();
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SCHEDULE_UPDATED', schedule);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SCHEDULE_UPDATED', updated);
 
-      return { success: true, data: schedule };
+      return { success: true, data: updated };
     }
   );
 
-  // 2. Leaves
+  // 2. Leaves (Strict PostgreSQL 18 RLS)
   fastify.get(
     '/api/v1/partner/roster/leaves',
     {
@@ -172,19 +144,16 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const q = request.query as { doctorId?: string };
-      const cacheKey = `docsearch:cache:${request.session.tenantId}:roster:leaves:${q.doctorId || 'all'}`;
-
-      const data = await distributedCache.getOrSet(
-        cacheKey,
-        async () => {
-          let list = memoryLeaves.filter((l) => l.tenantId === request.session.tenantId);
-          if (q.doctorId) list = list.filter((l) => l.doctorId === q.doctorId);
-          return list;
-        },
-        60
-      );
-
-      return { success: true, data };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const conds = [eq(doctorLeaves.tenantId, request.session.tenantId)];
+        if (q.doctorId && UUID_REGEX.test(q.doctorId)) conds.push(eq(doctorLeaves.doctorId, q.doctorId));
+        return tx
+          .select()
+          .from(doctorLeaves)
+          .where(and(...conds))
+          .orderBy(desc(doctorLeaves.startDate));
+      });
+      return { success: true, data: rows };
     }
   );
 
@@ -195,33 +164,34 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const req = request.body as AddDoctorLeaveRequest;
-      const now = new Date().toISOString();
-      const leave: DoctorLeaveDto = {
-        id: crypto.randomUUID(),
-        tenantId: request.session.tenantId,
-        partnerId: requireTenantId(request),
-        organizationId: req.organizationId || request.session?.organizationId || request.session?.tenantId,
-        branchId: req.branchId || request.session.branchId,
-        doctorId: req.doctorId,
-        doctorName: 'Dr. Physician',
-        leaveType: req.leaveType,
-        startDate: req.startDate,
-        endDate: req.endDate,
-        reason: req.reason,
-        approvalStatus: 'APPROVED',
-        approvedBy: req.actorId,
-        affectedSlotsCount: 0,
-        metadata: {},
-        createdAt: now,
-        updatedAt: now
-      };
-      memoryLeaves.unshift(leave);
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const h = await resolveRosterHierarchy(tx, request.session.tenantId, req.branchId || request.session.branchId, req.organizationId);
+        const [row] = await tx
+          .insert(doctorLeaves)
+          .values({
+            id: crypto.randomUUID(),
+            tenantId: request.session.tenantId,
+            partnerId: h.partnerId,
+            organizationId: h.organizationId,
+            branchId: h.branchId,
+            doctorId: req.doctorId,
+            leaveType: req.leaveType,
+            startDate: new Date(req.startDate),
+            endDate: new Date(req.endDate),
+            reason: req.reason,
+            approvalStatus: 'PENDING',
+            affectedSlotsCount: 0,
+            metadata: {}
+          } as any)
+          .returning();
+        return row;
+      });
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_LEAVE_CREATED', leave);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_LEAVE_CREATED', created);
 
       reply.status(201);
-      return { success: true, data: leave };
+      return { success: true, data: created };
     }
   );
 
@@ -237,23 +207,31 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       const req = request.body as ApproveDoctorLeaveRequest;
-      const leave = memoryLeaves.find((l) => l.id === id && l.tenantId === request.session.tenantId);
-      if (!leave) {
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [row] = await tx
+          .update(doctorLeaves)
+          .set({
+            approvalStatus: req.approvalStatus,
+            approvedBy: request.session.userId,
+            updatedAt: new Date()
+          } as any)
+          .where(and(eq(doctorLeaves.tenantId, request.session.tenantId), eq(doctorLeaves.id, id)))
+          .returning();
+        return row || null;
+      });
+      if (!updated) {
         reply.status(404);
         return { success: false, error: { code: 'LEAVE_NOT_FOUND', message: 'Leave record not found' } };
       }
-      leave.approvalStatus = req.approvalStatus;
-      leave.approvedBy = request.session.userId || req.actorId;
-      leave.updatedAt = new Date().toISOString();
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_LEAVE_STATUS_CHANGED', leave);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_LEAVE_STATUS_CHANGED', updated);
 
-      return { success: true, data: leave };
+      return { success: true, data: updated };
     }
   );
 
-  // 3. OPD Slots
+  // 3. OPD Slots (Strict PostgreSQL 18 RLS — never fabricates fake slot on block)
   fastify.get(
     '/api/v1/partner/roster/slots',
     {
@@ -261,21 +239,18 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const q = request.query as { doctorId?: string; branchId?: string; slotDate?: string };
-      const cacheKey = `docsearch:cache:${request.session.tenantId}:roster:slots:${q.doctorId || 'all'}:${q.branchId || 'all'}:${q.slotDate || 'all'}`;
-
-      const data = await distributedCache.getOrSet(
-        cacheKey,
-        async () => {
-          let list = memorySlots.filter((s) => s.tenantId === request.session.tenantId);
-          if (q.doctorId) list = list.filter((s) => s.doctorId === q.doctorId);
-          if (q.branchId) list = list.filter((s) => s.branchId === q.branchId);
-          if (q.slotDate) list = list.filter((s) => s.slotDate === q.slotDate);
-          return list;
-        },
-        30
-      );
-
-      return { success: true, data };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const conds = [eq(opdSlots.tenantId, request.session.tenantId)];
+        if (q.doctorId && UUID_REGEX.test(q.doctorId)) conds.push(eq(opdSlots.doctorId, q.doctorId));
+        if (q.branchId && UUID_REGEX.test(q.branchId)) conds.push(eq(opdSlots.branchId, q.branchId));
+        if (q.slotDate) conds.push(eq(opdSlots.slotDate, q.slotDate));
+        return tx
+          .select()
+          .from(opdSlots)
+          .where(and(...conds))
+          .orderBy(desc(opdSlots.slotDate));
+      });
+      return { success: true, data: rows };
     }
   );
 
@@ -284,42 +259,30 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [authenticate, requirePermission('partners', 'update')]
     },
-    async (request) => {
+    async (request, reply) => {
       const { id } = request.params as { id: string };
       const req = request.body as BlockOpdSlotRequest;
-      let slot = memorySlots.find((s) => s.id === id && s.tenantId === request.session.tenantId);
-      if (!slot) {
-        // Create if dynamically referenced
-        slot = {
-          id,
-          tenantId: request.session.tenantId,
-          partnerId: requireTenantId(request),
-          organizationId: req.organizationId || request.session?.organizationId || request.session?.tenantId,
-          branchId: request.session?.branchId || '',
-          scheduleId: crypto.randomUUID(),
-          doctorId: 'default-doc',
-          doctorName: 'Dr. Physician',
-          slotDate: new Date().toISOString().split('T')[0] ?? '2026-03-02',
-          startTime: '09:00',
-          endTime: '09:15',
-          consultationMode: 'IN_PERSON',
-          bookingStatus: 'BLOCKED',
-          blockReason: req.blockReason,
-          metadata: {},
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-        memorySlots.push(slot);
-      } else {
-        slot.bookingStatus = 'BLOCKED';
-        slot.blockReason = req.blockReason;
-        slot.updatedAt = new Date().toISOString();
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [row] = await tx
+          .update(opdSlots)
+          .set({
+            bookingStatus: 'BLOCKED',
+            blockReason: req.blockReason,
+            updatedAt: new Date()
+          } as any)
+          .where(and(eq(opdSlots.tenantId, request.session.tenantId), eq(opdSlots.id, id)))
+          .returning();
+        return row || null;
+      });
+      if (!updated) {
+        reply.status(404);
+        return { success: false, error: { code: 'SLOT_NOT_FOUND', message: 'OPD slot not found' } };
       }
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SLOT_BLOCKED', slot);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SLOT_BLOCKED', updated);
 
-      return { success: true, data: slot };
+      return { success: true, data: updated };
     }
   );
 
@@ -330,23 +293,31 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const slot = memorySlots.find((s) => s.id === id && s.tenantId === request.session.tenantId);
-      if (!slot) {
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [row] = await tx
+          .update(opdSlots)
+          .set({
+            bookingStatus: 'AVAILABLE',
+            blockReason: null,
+            updatedAt: new Date()
+          } as any)
+          .where(and(eq(opdSlots.tenantId, request.session.tenantId), eq(opdSlots.id, id)))
+          .returning();
+        return row || null;
+      });
+      if (!updated) {
         reply.status(404);
         return { success: false, error: { code: 'SLOT_NOT_FOUND', message: 'Slot not found' } };
       }
-      slot.bookingStatus = 'AVAILABLE';
-      slot.blockReason = undefined;
-      slot.updatedAt = new Date().toISOString();
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SLOT_UNBLOCKED', slot);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_SLOT_UNBLOCKED', updated);
 
-      return { success: true, data: slot };
+      return { success: true, data: updated };
     }
   );
 
-  // 4. Consultation Fees
+  // 4. Consultation Fees (PostgreSQL 18 RLS-backed consultation_fee_matrices)
   fastify.get(
     '/api/v1/partner/roster/fees',
     {
@@ -354,22 +325,21 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const q = request.query as { organizationId?: string; branchId?: string; specialtyCode?: string; doctorId?: string };
-      const cacheKey = `docsearch:cache:${request.session.tenantId}:roster:fees:${q.organizationId || 'all'}:${q.branchId || 'all'}:${q.specialtyCode || 'all'}:${q.doctorId || 'all'}`;
-
-      const data = await distributedCache.getOrSet(
-        cacheKey,
-        async () => {
-          let list = memoryFees.filter((f) => f.tenantId === request.session.tenantId);
-          if (q.organizationId) list = list.filter((f) => f.organizationId === q.organizationId);
-          if (q.branchId) list = list.filter((f) => f.branchId === q.branchId);
-          if (q.specialtyCode) list = list.filter((f) => f.specialtyCode === q.specialtyCode);
-          if (q.doctorId) list = list.filter((f) => f.doctorId === q.doctorId);
-          return list;
-        },
-        120
-      );
-
-      return { success: true, data };
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const list = await tx
+          .select()
+          .from(consultationFeeMatrices)
+          .where(eq(consultationFeeMatrices.tenantId, request.session.tenantId))
+          .orderBy(desc(consultationFeeMatrices.createdAt));
+        return list.filter((f: any) => {
+          if (q.organizationId && f.organizationId !== q.organizationId) return false;
+          if (q.branchId && f.branchId !== q.branchId) return false;
+          if (q.specialtyCode && f.specialtyCode !== q.specialtyCode) return false;
+          if (q.doctorId && f.doctorId !== q.doctorId) return false;
+          return true;
+        });
+      });
+      return { success: true, data: rows };
     }
   );
 
@@ -379,35 +349,51 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('partners', 'create')]
     },
     async (request, reply) => {
-      const req = request.body as CreateConsultationFeeRequest;
-      const now = new Date().toISOString();
-      const fee: ConsultationFeeMatrixDto = {
-        id: crypto.randomUUID(),
-        tenantId: request.session.tenantId,
-        partnerId: requireTenantId(request),
-        organizationId: req.organizationId || request.session?.organizationId || request.session?.tenantId,
-        branchId: req.branchId || request.session.branchId,
-        specialtyCode: req.specialtyCode,
-        doctorId: req.doctorId,
-        doctorName: req.doctorId ? 'Consultant' : undefined,
-        consultationType: req.consultationType,
-        currency: req.currency || 'INR',
-        baseFeeAmount: req.baseFeeAmount,
-        followUpValidityDays: req.followUpValidityDays ?? 14,
-        effectiveDate: req.effectiveDate || now,
-        expiryDate: req.expiryDate,
-        status: 'ACTIVE',
-        metadata: {},
-        createdAt: now,
-        updatedAt: now
-      };
-      memoryFees.unshift(fee);
+      const req = (request.body || {}) as Record<string, any>;
+      const baseFee = Number(req['baseFeeAmount']);
+      if (!Number.isFinite(baseFee) || baseFee < 0) {
+        return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Valid non-negative baseFeeAmount is required.' } });
+      }
+      const surgeMult = Number.isFinite(Number(req['emergencySurgeMultiplier'])) ? Number(req['emergencySurgeMultiplier']) : 1.0;
+      const now = new Date();
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const tenantId = request.session.tenantId;
+        const [pRow] = await tx.select({ id: operationalPartners.id }).from(operationalPartners).where(eq(operationalPartners.tenantId, tenantId)).limit(1);
+        const [oRow] = await tx.select({ id: operationalOrganizations.id }).from(operationalOrganizations).where(eq(operationalOrganizations.tenantId, tenantId)).limit(1);
+        const resolvedPartnerId = req['partnerId'] || pRow?.id || requireTenantId(request);
+        const resolvedOrgId = req['organizationId'] || oRow?.id || request.session?.organizationId || tenantId;
+        const [row] = await tx
+          .insert(consultationFeeMatrices)
+          .values({
+            id: crypto.randomUUID(),
+            tenantId,
+            partnerId: resolvedPartnerId,
+            organizationId: resolvedOrgId,
+            branchId: req['branchId'] || request.session.branchId || null,
+            specialtyCode: req['specialtyCode'] || 'General Medicine',
+            doctorId: req['doctorId'] || null,
+            consultationType: req['consultationType'] || 'IN_PERSON_OPD',
+            currency: String(req['currency'] || 'INR').toUpperCase(),
+            baseFeeAmount: baseFee.toFixed(2),
+            followUpFeeAmount: req['followUpFeeAmount'] !== undefined && req['followUpFeeAmount'] !== null ? Number(req['followUpFeeAmount']).toFixed(2) : null,
+            emergencyFeeAmount: req['emergencyFeeAmount'] !== undefined && req['emergencyFeeAmount'] !== null ? Number(req['emergencyFeeAmount']).toFixed(2) : (surgeMult > 1 ? (baseFee * surgeMult).toFixed(2) : null),
+            teleconsultFeeAmount: req['teleconsultFeeAmount'] !== undefined && req['teleconsultFeeAmount'] !== null ? Number(req['teleconsultFeeAmount']).toFixed(2) : null,
+            emergencySurgeMultiplier: surgeMult.toFixed(2),
+            followUpValidityDays: Number(req['followUpValidityDays'] ?? 7),
+            effectiveDate: req['effectiveDate'] ? new Date(req['effectiveDate']) : now,
+            expiryDate: req['expiryDate'] ? new Date(req['expiryDate']) : null,
+            status: 'ACTIVE',
+            metadata: {}
+          } as any)
+          .returning();
+        return row;
+      });
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_FEE_CREATED', fee);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_FEE_CREATED', created);
 
       reply.status(201);
-      return { success: true, data: fee };
+      return { success: true, data: created };
     }
   );
 
@@ -418,21 +404,38 @@ export const rosterRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      const req = request.body as UpdateConsultationFeeRequest;
-      const fee = memoryFees.find((f) => f.id === id && f.tenantId === request.session.tenantId);
-      if (!fee) {
+      const req = (request.body || {}) as Record<string, any>;
+      const patch: Record<string, unknown> = { updatedAt: new Date() };
+      if (req['baseFeeAmount'] !== undefined) {
+        const n = Number(req['baseFeeAmount']);
+        if (!Number.isFinite(n) || n < 0) {
+          return reply.status(400).send({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Invalid baseFeeAmount.' } });
+        }
+        patch['baseFeeAmount'] = n.toFixed(2);
+      }
+      if (req['followUpFeeAmount'] !== undefined) patch['followUpFeeAmount'] = req['followUpFeeAmount'] === null ? null : Number(req['followUpFeeAmount']).toFixed(2);
+      if (req['emergencyFeeAmount'] !== undefined) patch['emergencyFeeAmount'] = req['emergencyFeeAmount'] === null ? null : Number(req['emergencyFeeAmount']).toFixed(2);
+      if (req['teleconsultFeeAmount'] !== undefined) patch['teleconsultFeeAmount'] = req['teleconsultFeeAmount'] === null ? null : Number(req['teleconsultFeeAmount']).toFixed(2);
+      if (req['followUpValidityDays'] !== undefined) patch['followUpValidityDays'] = Number(req['followUpValidityDays']);
+      if (req['status'] !== undefined) patch['status'] = String(req['status']).toUpperCase();
+
+      const updated = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const [row] = await tx
+          .update(consultationFeeMatrices)
+          .set(patch as any)
+          .where(and(eq(consultationFeeMatrices.tenantId, request.session.tenantId), eq(consultationFeeMatrices.id, id)))
+          .returning();
+        return row || null;
+      });
+      if (!updated) {
         reply.status(404);
         return { success: false, error: { code: 'FEE_NOT_FOUND', message: 'Consultation fee entry not found' } };
       }
-      if (req.baseFeeAmount !== undefined) fee.baseFeeAmount = req.baseFeeAmount;
-      if (req.followUpValidityDays !== undefined) fee.followUpValidityDays = req.followUpValidityDays;
-      if (req.status) fee.status = req.status;
-      fee.updatedAt = new Date().toISOString();
 
       await distributedCache.delPattern(`docsearch:cache:${request.session.tenantId}:roster:*`);
-      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_FEE_UPDATED', fee);
+      await horizontalSocketGateway.broadcast(request.session.tenantId, 'ROSTER_FEE_UPDATED', updated);
 
-      return { success: true, data: fee };
+      return { success: true, data: updated };
     }
   );
 

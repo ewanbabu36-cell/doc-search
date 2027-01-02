@@ -14,13 +14,16 @@ import {
   medicationCatalog,
   pharmacyBatches,
   pharmacyStockMovements,
+  pharmacyWholesaleCustomers,
+  pharmacyWholesaleSalesOrders,
   partnerProfiles,
   operationalPartners,
   operationalOrganizations,
   operationalFacilities,
   eq,
   and,
-  asc
+  asc,
+  desc
 } from '@docsearch/database';
 import { AppError, ErrorCode, createLogger, normalizeFacilityProfile } from '@docsearch/shared-core';
 import { type SessionContext } from '@docsearch/auth';
@@ -33,25 +36,9 @@ import { staffAdministrationRepository } from '../../repositories/partner/StaffA
 
 const logger = createLogger('wholesale-invoice-ingestion-service');
 
-export const INDIAN_STATE_GST_CODES: Record<string, string> = {
-  '01': 'Jammu & Kashmir',
-  '02': 'Himachal Pradesh',
-  '03': 'Punjab',
-  '04': 'Chandigarh',
-  '06': 'Haryana',
-  '07': 'Delhi',
-  '08': 'Rajasthan',
-  '09': 'Uttar Pradesh',
-  '10': 'Bihar',
-  '19': 'West Bengal',
-  '23': 'Madhya Pradesh',
-  '24': 'Gujarat',
-  '27': 'Maharashtra',
-  '29': 'Karnataka',
-  '32': 'Kerala',
-  '33': 'Tamil Nadu',
-  '36': 'Telangana'
-};
+import { INDIAN_GST_STATE_CODES } from './PriceResolutionEngine.js';
+
+export const INDIAN_STATE_GST_CODES: Record<string, string> = INDIAN_GST_STATE_CODES;
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
@@ -1359,8 +1346,54 @@ export class WholesaleInvoiceIngestionService {
     });
   }
 
-  private wholesaleCustomers = new Map<string, StoredWholesaleCustomer[]>();
-  private wholesaleSalesOrders = new Map<string, StoredWholesaleSalesOrder[]>();
+  private static readonly UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  private mapWholesaleCustomerRow(row: any): StoredWholesaleCustomer {
+    const meta = (row.metadata && typeof row.metadata === 'object') ? row.metadata : {};
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      customerCode: row.customerCode || '',
+      businessName: row.businessName,
+      customerType: meta.customerType || 'PHARMACY_RETAIL',
+      contactPerson: row.contactPerson || '',
+      contactPhone: row.phone || undefined,
+      contactEmail: row.email || undefined,
+      billingAddress: row.address || '',
+      shippingAddress: meta.shippingAddress || row.address || '',
+      gstin: row.gstin || undefined,
+      dlNumber: meta.dlNumber || row.drugLicense20b || '',
+      dlExpiryDate: meta.dlExpiryDate || undefined,
+      creditTermsDays: Number(row.creditDays ?? 30),
+      creditLimit: Number(row.creditLimit ?? 0),
+      status: (row.status as StoredWholesaleCustomer['status']) || 'ACTIVE',
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt || new Date().toISOString()),
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt || new Date().toISOString())
+    };
+  }
+
+  private mapWholesaleSalesOrderRow(row: any): StoredWholesaleSalesOrder {
+    const meta = (row.metadata && typeof row.metadata === 'object') ? row.metadata : {};
+    return {
+      id: row.id,
+      tenantId: row.tenantId,
+      orderNumber: row.orderNumber,
+      customerId: row.customerId,
+      buyerName: meta.buyerName || 'B2B Trade Customer',
+      buyerGstin: meta.buyerGstin || undefined,
+      buyerDlNo: meta.buyerDlNo || undefined,
+      branchId: row.branchId || meta.displayBranchId || 'default-wh',
+      status: (row.status as StoredWholesaleSalesOrder['status']) || 'CONFIRMED',
+      subtotal: Number(row.subtotal ?? 0),
+      taxTotal: Number(row.taxTotal ?? 0),
+      totalAmount: Number(row.grandTotal ?? 0),
+      items: Array.isArray(row.itemsJson) ? row.itemsJson : [],
+      dispatchChallanNumber: meta.dispatchChallanNumber || undefined,
+      invoiceNumber: meta.invoiceNumber || undefined,
+      createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt || new Date().toISOString()),
+      updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : String(row.updatedAt || new Date().toISOString())
+    };
+  }
 
   async createWholesaleCustomer(
     session: SessionContext,
@@ -1381,51 +1414,83 @@ export class WholesaleInvoiceIngestionService {
 
     const customerId = crypto.randomUUID();
     const customerCode = `CUST-${crypto.randomInt(10000, 100000)}`;
-    const now = new Date().toISOString();
+    const now = new Date();
+    const cleanGstin = input.gstin ? input.gstin.trim().toUpperCase() : null;
+    const stateCode = cleanGstin ? cleanGstin.slice(0, 2) : null;
+    const validBranchId = session.branchId && WholesaleInvoiceIngestionService.UUID_REGEX.test(session.branchId)
+      ? session.branchId
+      : null;
 
-    const customer: StoredWholesaleCustomer = {
-      id: customerId,
-      tenantId: session.tenantId,
-      customerCode,
-      businessName: input.businessName,
-      customerType: input.customerType || 'PHARMACY_RETAIL',
-      contactPerson: input.contactPerson,
-      contactPhone: input.contactPhone,
-      contactEmail: input.contactEmail,
-      billingAddress: input.billingAddress,
-      shippingAddress: input.shippingAddress || input.billingAddress,
-      gstin: input.gstin ? input.gstin.trim() : undefined,
-      dlNumber: input.dlNumber.trim(),
-      dlExpiryDate: input.dlExpiryDate,
-      creditTermsDays: input.creditTermsDays ?? 30,
-      creditLimit: input.creditLimit ?? 500000,
-      status: 'ACTIVE',
-      createdAt: now,
-      updatedAt: now
-    } as any;
+    const inserted = await withSecurityContext(getDatabase(), session, async (tx) => {
+      const [row] = await tx
+        .insert(pharmacyWholesaleCustomers)
+        .values({
+          id: customerId,
+          tenantId: session.tenantId,
+          branchId: validBranchId,
+          customerCode,
+          businessName: input.businessName,
+          gstin: cleanGstin,
+          stateCode,
+          drugLicense20b: input.dlNumber.trim(),
+          contactPerson: input.contactPerson,
+          phone: input.contactPhone ?? null,
+          email: input.contactEmail ?? null,
+          address: input.billingAddress,
+          creditLimit: String(input.creditLimit ?? 0),
+          creditDays: input.creditTermsDays ?? 30,
+          currentBalance: '0.00',
+          status: 'ACTIVE',
+          metadata: {
+            customerType: input.customerType || 'PHARMACY_RETAIL',
+            shippingAddress: input.shippingAddress || input.billingAddress,
+            dlNumber: input.dlNumber.trim(),
+            dlExpiryDate: input.dlExpiryDate || null
+          },
+          createdAt: now,
+          updatedAt: now
+        } as any)
+        .returning();
 
-    const existing = this.wholesaleCustomers.get(session.tenantId) || [];
-    existing.push(customer);
-    this.wholesaleCustomers.set(session.tenantId, existing);
-
-    await auditRepository.recordEvent({
-      eventType: 'WHOLESALE_CUSTOMER_CREATED',
-      resourceType: 'wholesale_customer',
-      resourceId: customer.id,
-      tenantId: session.tenantId,
-      metadata: {
-        customerCode,
-        businessName: customer.businessName,
-        dlNumber: customer.dlNumber
+      if (!row) {
+        throw new AppError({
+          message: 'Failed to persist wholesale customer record.',
+          code: ErrorCode.DATABASE_ERROR,
+          statusCode: 500
+        });
       }
-    }, session);
 
-    return customer;
+      await auditRepository.recordEvent(
+        {
+          eventType: 'WHOLESALE_CUSTOMER_CREATED',
+          resourceType: 'wholesale_customer',
+          resourceId: row.id,
+          tenantId: session.tenantId,
+          metadata: {
+            customerCode,
+            businessName: row.businessName,
+            dlNumber: input.dlNumber.trim()
+          }
+        },
+        session,
+        tx
+      );
+      return row;
+    });
+
+    return this.mapWholesaleCustomerRow(inserted);
   }
 
   async getWholesaleCustomers(session: SessionContext): Promise<StoredWholesaleCustomer[]> {
     await this.enforceWholesalePharmacyB2bGovernance(session);
-    return this.wholesaleCustomers.get(session.tenantId) || [];
+    const rows = await withSecurityContext(getDatabase(), session, async (tx) => {
+      return tx
+        .select()
+        .from(pharmacyWholesaleCustomers)
+        .where(eq(pharmacyWholesaleCustomers.tenantId, session.tenantId))
+        .orderBy(desc(pharmacyWholesaleCustomers.createdAt));
+    });
+    return rows.map((r: any) => this.mapWholesaleCustomerRow(r));
   }
 
   async createWholesaleSalesOrder(
@@ -1444,9 +1509,17 @@ export class WholesaleInvoiceIngestionService {
       });
     }
 
+    if (!WholesaleInvoiceIngestionService.UUID_REGEX.test(input.customerId)) {
+      throw new AppError({
+        message: `Invalid wholesale customer UUID '${input.customerId}'.`,
+        code: ErrorCode.VALIDATION_ERROR,
+        statusCode: 400
+      });
+    }
+
     const orderId = crypto.randomUUID();
     const orderNumber = `SO-WS-${crypto.randomInt(100000, 1000000)}`;
-    const now = new Date().toISOString();
+    const now = new Date();
 
     let subtotal = 0;
     let taxTotal = 0;
@@ -1472,43 +1545,107 @@ export class WholesaleInvoiceIngestionService {
     subtotal = Math.round(subtotal * 100) / 100;
     taxTotal = Math.round(taxTotal * 100) / 100;
     const totalAmount = Math.round((subtotal + taxTotal) * 100) / 100;
+    const rawBranchId = input.branchId || session.branchId || null;
+    const validBranchId = rawBranchId && WholesaleInvoiceIngestionService.UUID_REGEX.test(rawBranchId)
+      ? rawBranchId
+      : null;
 
-    const order: StoredWholesaleSalesOrder = {
-      id: orderId,
-      tenantId: session.tenantId,
-      orderNumber,
-      customerId: input.customerId,
-      buyerName: input.buyerName || 'B2B Trade Customer',
-      buyerGstin: input.buyerGstin,
-      buyerDlNo: input.buyerDlNo,
-      branchId: input.branchId || session.branchId || 'default-wh',
-      status: 'CONFIRMED',
-      subtotal,
-      taxTotal,
-      totalAmount,
-      items: processedItems,
-      createdAt: now,
-      updatedAt: now
-    } as any;
+    const inserted = await withSecurityContext(getDatabase(), session, async (tx) => {
+      const [cust] = await tx
+        .select()
+        .from(pharmacyWholesaleCustomers)
+        .where(
+          and(
+            eq(pharmacyWholesaleCustomers.id, input.customerId),
+            eq(pharmacyWholesaleCustomers.tenantId, session.tenantId)
+          )
+        )
+        .limit(1);
 
-    const existing = this.wholesaleSalesOrders.get(session.tenantId) || [];
-    existing.push(order);
-    this.wholesaleSalesOrders.set(session.tenantId, existing);
-
-    await auditRepository.recordEvent({
-      eventType: 'WHOLESALE_ORDER_CREATED',
-      resourceType: 'wholesale_sales_order',
-      resourceId: order.id,
-      tenantId: session.tenantId,
-      metadata: {
-        orderNumber,
-        buyerName: order.buyerName,
-        totalAmount,
-        itemCount: processedItems.length
+      if (!cust) {
+        throw new AppError({
+          message: `Wholesale customer '${input.customerId}' not found.`,
+          code: ErrorCode.NOT_FOUND,
+          statusCode: 404
+        });
       }
-    }, session);
 
-    return order;
+      const [facRow] = await tx
+        .select({ gstin: operationalFacilities.gstin, stateCode: operationalFacilities.stateCode })
+        .from(operationalFacilities)
+        .where(eq(operationalFacilities.tenantId, session.tenantId))
+        .limit(1);
+      const supplierState = (facRow?.gstin && GSTIN_REGEX.test(facRow.gstin.trim()))
+        ? facRow.gstin.trim().slice(0, 2)
+        : (facRow?.stateCode || null);
+      const buyerGstinClean = (input.buyerGstin || cust.gstin || '').trim().toUpperCase();
+      const buyerState = GSTIN_REGEX.test(buyerGstinClean) ? buyerGstinClean.slice(0, 2) : (cust.stateCode || null);
+      const isInterstate = Boolean(supplierState && buyerState && supplierState !== buyerState);
+      const cgstTotal = isInterstate ? 0 : Math.round((taxTotal / 2) * 100) / 100;
+      const sgstTotal = isInterstate ? 0 : Math.round((taxTotal - cgstTotal) * 100) / 100;
+      const igstTotal = isInterstate ? taxTotal : 0;
+
+      const [row] = await tx
+        .insert(pharmacyWholesaleSalesOrders)
+        .values({
+          id: orderId,
+          tenantId: session.tenantId,
+          branchId: validBranchId,
+          customerId: cust.id,
+          orderNumber,
+          status: 'CONFIRMED',
+          itemsJson: processedItems,
+          allocationsJson: [],
+          subtotal: subtotal.toFixed(2),
+          discountTotal: '0.00',
+          cgstTotal: cgstTotal.toFixed(2),
+          sgstTotal: sgstTotal.toFixed(2),
+          igstTotal: igstTotal.toFixed(2),
+          taxTotal: taxTotal.toFixed(2),
+          grandTotal: totalAmount.toFixed(2),
+          isInterstate,
+          metadata: {
+            buyerName: input.buyerName || cust.businessName || 'B2B Trade Customer',
+            buyerGstin: buyerGstinClean || null,
+            buyerDlNo: input.buyerDlNo || cust.drugLicense20b || null,
+            displayBranchId: rawBranchId || 'default-wh',
+            paymentTerms: input.paymentTerms || null,
+            requestedDeliveryDate: input.requestedDeliveryDate || null
+          },
+          createdAt: now,
+          updatedAt: now
+        } as any)
+        .returning();
+
+      if (!row) {
+        throw new AppError({
+          message: 'Failed to persist wholesale sales order record.',
+          code: ErrorCode.DATABASE_ERROR,
+          statusCode: 500
+        });
+      }
+
+      await auditRepository.recordEvent(
+        {
+          eventType: 'WHOLESALE_ORDER_CREATED',
+          resourceType: 'wholesale_sales_order',
+          resourceId: row.id,
+          tenantId: session.tenantId,
+          metadata: {
+            orderNumber,
+            buyerName: input.buyerName || cust.businessName,
+            totalAmount,
+            isInterstate,
+            itemCount: processedItems.length
+          }
+        },
+        session,
+        tx
+      );
+      return row;
+    });
+
+    return this.mapWholesaleSalesOrderRow(inserted);
   }
 
   async allocateWholesaleSalesOrder(
@@ -1516,10 +1653,7 @@ export class WholesaleInvoiceIngestionService {
     orderId: string
   ): Promise<StoredWholesaleSalesOrder> {
     await this.enforceWholesalePharmacyB2bGovernance(session);
-    const orders = this.wholesaleSalesOrders.get(session.tenantId) || [];
-    const order = orders.find((o) => o.id === orderId);
-
-    if (!order) {
+    if (!WholesaleInvoiceIngestionService.UUID_REGEX.test(orderId)) {
       throw new AppError({
         message: `Wholesale Sales Order '${orderId}' not found.`,
         code: ErrorCode.NOT_FOUND,
@@ -1527,48 +1661,99 @@ export class WholesaleInvoiceIngestionService {
       });
     }
 
-    const db = getDatabase();
-    for (const item of order.items) {
-      // Find batch with FEFO
-      const batches = await db
+    const updated = await withSecurityContext(getDatabase(), session, async (tx) => {
+      let q: any = tx
         .select()
-        .from(pharmacyBatches)
+        .from(pharmacyWholesaleSalesOrders)
         .where(
           and(
-            eq(pharmacyBatches.tenantId, session.tenantId),
-            eq(pharmacyBatches.medicationId, item.medicationId as any),
-            eq(pharmacyBatches.status, 'ACTIVE')
+            eq(pharmacyWholesaleSalesOrders.id, orderId),
+            eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId)
           )
-        )
-        .orderBy(asc(pharmacyBatches.expiryDate));
+        );
+      if (typeof q.for === 'function') q = q.for('update');
+      const [orderRow] = await q;
 
-      const validBatch = (batches || []).find((b: any) => Number(b.availableQuantity) >= item.quantity);
-
-      if (!validBatch) {
+      if (!orderRow) {
         throw new AppError({
-          message: `Insufficient wholesale stock available for medication '${item.medicationId}' to allocate order ${order.orderNumber}.`,
-          code: ErrorCode.INSUFFICIENT_PHARMACY_STOCK,
-          statusCode: 409
+          message: `Wholesale Sales Order '${orderId}' not found.`,
+          code: ErrorCode.NOT_FOUND,
+          statusCode: 404
         });
       }
 
-      item.batchId = validBatch.id;
-      item.batchNumber = validBatch.batchNumber;
-      item.allocatedQuantity = item.quantity;
-    }
+      const items: StoredWholesaleSalesOrder['items'] = Array.isArray(orderRow.itemsJson)
+        ? [...orderRow.itemsJson]
+        : [];
+      const allocations: any[] = [];
 
-    order.status = 'ALLOCATED';
-    order.updatedAt = new Date().toISOString();
+      for (const item of items) {
+        const batches = await tx
+          .select()
+          .from(pharmacyBatches)
+          .where(
+            and(
+              eq(pharmacyBatches.tenantId, session.tenantId),
+              eq(pharmacyBatches.medicationId, item.medicationId as any),
+              eq(pharmacyBatches.status, 'ACTIVE')
+            )
+          )
+          .orderBy(asc(pharmacyBatches.expiryDate));
 
-    await auditRepository.recordEvent({
-      eventType: 'WHOLESALE_ORDER_ALLOCATED',
-      resourceType: 'wholesale_sales_order',
-      resourceId: order.id,
-      tenantId: session.tenantId,
-      metadata: { orderNumber: order.orderNumber, status: 'ALLOCATED' }
-    }, session);
+        const validBatch = (batches || []).find((b: any) => Number(b.availableQuantity) >= item.quantity);
 
-    return order;
+        if (!validBatch) {
+          throw new AppError({
+            message: `Insufficient wholesale stock available for medication '${item.medicationId}' to allocate order ${orderRow.orderNumber}.`,
+            code: ErrorCode.INSUFFICIENT_PHARMACY_STOCK,
+            statusCode: 409
+          });
+        }
+
+        item.batchId = validBatch.id;
+        item.batchNumber = validBatch.batchNumber;
+        item.allocatedQuantity = item.quantity;
+        allocations.push({
+          itemId: item.id,
+          medicationId: item.medicationId,
+          batchId: validBatch.id,
+          batchNumber: validBatch.batchNumber,
+          quantity: item.quantity
+        });
+      }
+
+      const now = new Date();
+      const [saved] = await tx
+        .update(pharmacyWholesaleSalesOrders)
+        .set({
+          itemsJson: items,
+          allocationsJson: allocations,
+          status: 'ALLOCATED',
+          updatedAt: now
+        } as any)
+        .where(
+          and(
+            eq(pharmacyWholesaleSalesOrders.id, orderId),
+            eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId)
+          )
+        )
+        .returning();
+
+      await auditRepository.recordEvent(
+        {
+          eventType: 'WHOLESALE_ORDER_ALLOCATED',
+          resourceType: 'wholesale_sales_order',
+          resourceId: orderRow.id,
+          tenantId: session.tenantId,
+          metadata: { orderNumber: orderRow.orderNumber, status: 'ALLOCATED' }
+        },
+        session,
+        tx
+      );
+      return saved;
+    });
+
+    return this.mapWholesaleSalesOrderRow(updated);
   }
 
   async dispatchWholesaleSalesOrder(
@@ -1576,10 +1761,16 @@ export class WholesaleInvoiceIngestionService {
     orderId: string,
     transportDetails?: { transportMode?: string; vehicleNumber?: string; lrNumber?: string }
   ): Promise<StoredWholesaleSalesOrder> {
-    const orders = this.wholesaleSalesOrders.get(session.tenantId) || [];
-    const order = orders.find((o) => o.id === orderId);
+    if (!WholesaleInvoiceIngestionService.UUID_REGEX.test(orderId)) {
+      throw new AppError({
+        message: `Wholesale Sales Order '${orderId}' not found.`,
+        code: ErrorCode.NOT_FOUND,
+        statusCode: 404
+      });
+    }
 
-    if (!order) {
+    const existing = await this.getWholesaleSalesOrderById(session, orderId);
+    if (!existing) {
       throw new AppError({
         message: `Wholesale Sales Order '${orderId}' not found.`,
         code: ErrorCode.NOT_FOUND,
@@ -1589,19 +1780,18 @@ export class WholesaleInvoiceIngestionService {
 
     await this.enforceWholesalePharmacyB2bGovernance(session, {
       requireBuyerDl: true,
-      buyerDlNo: order.buyerDlNo
+      buyerDlNo: existing.buyerDlNo
     });
 
-    if (order.status === 'DISPATCHED' || order.status === 'DELIVERED') {
+    if (existing.status === 'DISPATCHED' || existing.status === 'DELIVERED') {
       throw new AppError({
-        message: `Order ${order.orderNumber} has already been dispatched.`,
+        message: `Order ${existing.orderNumber} has already been dispatched.`,
         code: ErrorCode.BAD_REQUEST,
         statusCode: 400
       });
     }
 
-    // Auto-allocate if not yet allocated
-    if (order.status !== 'ALLOCATED') {
+    if (existing.status !== 'ALLOCATED') {
       await this.allocateWholesaleSalesOrder(session, orderId);
     }
 
@@ -1609,8 +1799,38 @@ export class WholesaleInvoiceIngestionService {
     const invoiceNumber = `INV-WS-${crypto.randomInt(100000, 1000000)}`;
     const now = new Date();
 
-    await withSecurityContext(getDatabase(), session, async (tx) => {
-      for (const item of order.items) {
+    const dispatched = await withSecurityContext(getDatabase(), session, async (tx) => {
+      let oq: any = tx
+        .select()
+        .from(pharmacyWholesaleSalesOrders)
+        .where(
+          and(
+            eq(pharmacyWholesaleSalesOrders.id, orderId),
+            eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId)
+          )
+        );
+      if (typeof oq.for === 'function') oq = oq.for('update');
+      const [orderRow] = await oq;
+      if (!orderRow) {
+        throw new AppError({
+          message: `Wholesale Sales Order '${orderId}' not found.`,
+          code: ErrorCode.NOT_FOUND,
+          statusCode: 404
+        });
+      }
+      if (orderRow.status === 'DISPATCHED' || orderRow.status === 'DELIVERED') {
+        throw new AppError({
+          message: `Order ${orderRow.orderNumber} has already been dispatched.`,
+          code: ErrorCode.BAD_REQUEST,
+          statusCode: 400
+        });
+      }
+
+      const items: StoredWholesaleSalesOrder['items'] = Array.isArray(orderRow.itemsJson)
+        ? orderRow.itemsJson
+        : [];
+
+      for (const item of items) {
         if (!item.batchId) continue;
 
         let q: any = tx
@@ -1645,7 +1865,6 @@ export class WholesaleInvoiceIngestionService {
           .set({ availableQuantity: newAvailable, status: newStatus, updatedAt: now } as any)
           .where(eq(pharmacyBatches.id, batch.id));
 
-        // Append to pharmacyStockMovements
         await tx.insert(pharmacyStockMovements).values({
           id: crypto.randomUUID(),
           tenantId: session.tenantId,
@@ -1660,45 +1879,88 @@ export class WholesaleInvoiceIngestionService {
           afterQuantity: newAvailable,
           actorId: session.userId,
           actorRole: 'PHARMACIST',
-          reason: `Wholesale B2B Dispatch: ${order.orderNumber} (${challanNumber})`,
+          reason: `Wholesale B2B Dispatch: ${orderRow.orderNumber} (${challanNumber})`,
           correlationId: `corr-ws-disp-${Date.now()}`,
           referenceType: 'WHOLESALE_DISPATCH',
           referenceId: challanNumber
         } as unknown as typeof pharmacyStockMovements.$inferInsert);
       }
+
+      const prevMeta = (orderRow.metadata && typeof orderRow.metadata === 'object') ? orderRow.metadata : {};
+      const [saved] = await tx
+        .update(pharmacyWholesaleSalesOrders)
+        .set({
+          status: 'DISPATCHED',
+          transportMode: transportDetails?.transportMode || null,
+          vehicleNumber: transportDetails?.vehicleNumber || null,
+          lrNumber: transportDetails?.lrNumber || null,
+          dispatchedAt: now,
+          metadata: {
+            ...prevMeta,
+            dispatchChallanNumber: challanNumber,
+            invoiceNumber
+          },
+          updatedAt: now
+        } as any)
+        .where(
+          and(
+            eq(pharmacyWholesaleSalesOrders.id, orderId),
+            eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId)
+          )
+        )
+        .returning();
+
+      await auditRepository.recordEvent(
+        {
+          eventType: 'WHOLESALE_DISPATCH_COMPLETED',
+          resourceType: 'wholesale_sales_order',
+          resourceId: orderRow.id,
+          tenantId: session.tenantId,
+          metadata: {
+            orderNumber: orderRow.orderNumber,
+            challanNumber,
+            invoiceNumber,
+            totalAmount: Number(orderRow.grandTotal ?? 0),
+            transport: transportDetails
+          }
+        },
+        session,
+        tx
+      );
+      return saved;
     });
 
-    order.status = 'DISPATCHED';
-    order.dispatchChallanNumber = challanNumber;
-    order.invoiceNumber = invoiceNumber;
-    order.updatedAt = now.toISOString();
-
-    await auditRepository.recordEvent({
-      eventType: 'WHOLESALE_DISPATCH_COMPLETED',
-      resourceType: 'wholesale_sales_order',
-      resourceId: order.id,
-      tenantId: session.tenantId,
-      metadata: {
-        orderNumber: order.orderNumber,
-        challanNumber,
-        invoiceNumber,
-        totalAmount: order.totalAmount,
-        transport: transportDetails
-      }
-    }, session);
-
-    return order;
+    return this.mapWholesaleSalesOrderRow(dispatched);
   }
 
   async getWholesaleSalesOrders(session: SessionContext): Promise<StoredWholesaleSalesOrder[]> {
     await this.enforceWholesalePharmacyB2bGovernance(session);
-    return this.wholesaleSalesOrders.get(session.tenantId) || [];
+    const rows = await withSecurityContext(getDatabase(), session, async (tx) => {
+      return tx
+        .select()
+        .from(pharmacyWholesaleSalesOrders)
+        .where(eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId))
+        .orderBy(desc(pharmacyWholesaleSalesOrders.createdAt));
+    });
+    return rows.map((r: any) => this.mapWholesaleSalesOrderRow(r));
   }
 
   async getWholesaleSalesOrderById(session: SessionContext, orderId: string): Promise<StoredWholesaleSalesOrder | null> {
     await this.enforceWholesalePharmacyB2bGovernance(session);
-    const orders = this.wholesaleSalesOrders.get(session.tenantId) || [];
-    return orders.find((o) => o.id === orderId) || null;
+    if (!WholesaleInvoiceIngestionService.UUID_REGEX.test(orderId)) return null;
+    const rows = await withSecurityContext(getDatabase(), session, async (tx) => {
+      return tx
+        .select()
+        .from(pharmacyWholesaleSalesOrders)
+        .where(
+          and(
+            eq(pharmacyWholesaleSalesOrders.id, orderId),
+            eq(pharmacyWholesaleSalesOrders.tenantId, session.tenantId)
+          )
+        )
+        .limit(1);
+    });
+    return rows[0] ? this.mapWholesaleSalesOrderRow(rows[0]) : null;
   }
 }
 

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { computeGstBreakdown } from '../../services/partner/PriceResolutionEngine.js';
 import {
   getDatabase,
   inpatientWards,
@@ -13,6 +14,7 @@ import {
   inpatientBedTurnaround,
   billingInvoices,
   billingInvoiceItems,
+  billingCharges,
   pharmacyDispensing,
   investigationOrders,
   radiologyOrders,
@@ -25,7 +27,8 @@ import {
   eq,
   and,
   desc,
-  or
+  or,
+  inArray
 } from '@docsearch/database';
 import { AppError, ErrorCode, createLogger } from '@docsearch/shared-core';
 import { entitlementService } from '../../services/company/EntitlementService.js';
@@ -261,6 +264,7 @@ export interface IpdBillingSummary {
   taxAmount: number;
   discountAmount: number;
   totalPayableAmount: number;
+  capturedDeptCharges?: Array<{ id: string; chargeNumber: string; sourceDomain: string; amount: number; description: string }>;
 }
 
 export interface CreateAdmissionInput {
@@ -1654,8 +1658,8 @@ export class InpatientManagementRepository {
       pharmacyItemsCount = pharmRows.length;
       totalPharmacyAmount = pharmRows.reduce((acc: number, cur: any) => {
         const meta = (cur.metadata as any) || {};
-        const val = cur.totalAmount || cur.netAmount || meta.totalAmount || meta.netAmount || 472.50;
-        return acc + Number(val);
+        const val = Number(cur.totalAmount ?? cur.netAmount ?? meta.totalAmount ?? meta.netAmount ?? 0);
+        return acc + (Number.isFinite(val) ? val : 0);
       }, 0);
     } catch {
       // Ignore lookup failure
@@ -1665,12 +1669,15 @@ export class InpatientManagementRepository {
     let labOrdersCount = 0;
     let totalLabAmount = 0.0;
     try {
+      const labWhere = adm.encounterId
+        ? and(eq(investigationOrders.tenantId, tenantId), eq(investigationOrders.patientId, adm.patientId), eq(investigationOrders.encounterId, adm.encounterId))
+        : and(eq(investigationOrders.tenantId, tenantId), eq(investigationOrders.patientId, adm.patientId));
       const labRows = await db
         .select()
         .from(investigationOrders)
-        .where(and(eq(investigationOrders.tenantId, tenantId), eq(investigationOrders.patientId, adm.patientId)));
+        .where(labWhere);
       labOrdersCount = labRows.length;
-      totalLabAmount = labRows.reduce((acc: number, cur: any) => acc + Number(cur.metadata?.totalAmount || cur.metadata?.netAmount || cur.totalAmount || cur.netAmount || 350.0), 0);
+      totalLabAmount = labRows.reduce((acc: number, cur: any) => acc + Number(cur.metadata?.totalAmount ?? cur.metadata?.netAmount ?? cur.totalAmount ?? cur.netAmount ?? 0), 0);
     } catch {
       // Ignore lookup failure
     }
@@ -1679,18 +1686,68 @@ export class InpatientManagementRepository {
     let radiologyOrdersCount = 0;
     let totalRadiologyAmount = 0.0;
     try {
+      const radWhere = adm.encounterId
+        ? and(eq(radiologyOrders.tenantId, tenantId), eq(radiologyOrders.patientId, adm.patientId), eq(radiologyOrders.encounterId, adm.encounterId))
+        : and(eq(radiologyOrders.tenantId, tenantId), eq(radiologyOrders.patientId, adm.patientId));
       const radRows = await db
         .select()
         .from(radiologyOrders)
-        .where(and(eq(radiologyOrders.tenantId, tenantId), eq(radiologyOrders.patientId, adm.patientId)));
+        .where(radWhere);
       radiologyOrdersCount = radRows.length;
-      totalRadiologyAmount = radRows.reduce((acc: number, cur: any) => acc + Number(cur.metadata?.totalAmount || cur.metadata?.netAmount || cur.totalAmount || cur.netAmount || 800.0), 0);
-    } catch {
-      // Ignore lookup failure
+      totalRadiologyAmount = radRows.reduce((acc: number, cur: any) => acc + Number(cur.metadata?.totalAmount ?? cur.metadata?.netAmount ?? cur.totalAmount ?? cur.netAmount ?? 0), 0);
+    } catch (err) {
+      logger.warn('Failed to aggregate radiology charges for IPD summary', { admissionId, error: String(err) });
     }
 
-    const subtotalAmount = totalBedAmount + totalRoundsAmount + totalNursingAmount + totalPharmacyAmount + totalLabAmount + totalRadiologyAmount;
-    const taxAmount = Number((subtotalAmount * 0.05).toFixed(2));
+    // Unified department charges from clinical.billing_charges (ICU, OT, Blood Bank, Emergency, Dietary, Pharmacy, Lab)
+    let capturedDeptChargesTotal = 0.0;
+    const capturedDeptChargeRows: Array<{ id: string; chargeNumber: string; sourceDomain: string; amount: number; description: string }> = [];
+    const seenSourceIds = new Set<string>();
+    try {
+      const chRows = await db
+        .select()
+        .from(billingCharges)
+        .where(
+          and(
+            eq(billingCharges.tenantId, tenantId),
+            eq(billingCharges.patientId, adm.patientId),
+            inArray(billingCharges.status, ['PENDING', 'CAPTURED', 'UNBILLED', 'OPEN'])
+          )
+        );
+      for (const ch of chRows) {
+        const cMeta = (ch.metadata && typeof ch.metadata === 'object' ? ch.metadata : {}) as Record<string, unknown>;
+        if (adm.encounterId && ch.encounterId && ch.encounterId !== adm.encounterId) continue;
+        if (cMeta['admissionId'] && cMeta['admissionId'] !== admissionId) continue;
+        const amt = Number(ch.grandTotal || 0);
+        if (amt > 0) {
+          const dom = String(ch.sourceDomain || 'GENERAL').toUpperCase();
+          if (ch.sourceEntityId && seenSourceIds.has(ch.sourceEntityId)) continue;
+          if (ch.sourceEntityId) seenSourceIds.add(ch.sourceEntityId);
+          capturedDeptChargesTotal += amt;
+          capturedDeptChargeRows.push({
+            id: ch.id,
+            chargeNumber: ch.chargeNumber,
+            sourceDomain: dom,
+            amount: amt,
+            description: String(cMeta['notes'] || (dom + ' Department Charge #' + ch.chargeNumber))
+          });
+        }
+      }
+    } catch (err) {
+      logger.warn('Failed to aggregate unified department charges for IPD summary', { admissionId, error: String(err) });
+    }
+
+    const subtotalAmount = Math.round((totalBedAmount + totalRoundsAmount + totalNursingAmount + totalPharmacyAmount + totalLabAmount + totalRadiologyAmount + capturedDeptChargesTotal) * 100) / 100;
+    const isIcuStay = bedsOccupied.some((b) => /\b(icu|ccu|iccu|nicu|picu|micu|sicu|hdu)\b/i.test(b.wardName + ' ' + b.bedCode));
+    const bedGst = computeGstBreakdown({
+      domain: 'IPD_BED',
+      amount: totalBedAmount,
+      quantity: totalDays,
+      serviceName: bedsOccupied.map((b) => b.wardName + ' ' + b.bedCode).join(' '),
+      isIcuRoom: isIcuStay,
+      perDayRoomRate: dailyRate
+    });
+    const taxAmount = Number(bedGst.totalTaxAmount.toFixed(2));
     const discountAmount = 0.0;
     const totalPayableAmount = Number((subtotalAmount + taxAmount - discountAmount).toFixed(2));
 
@@ -1733,7 +1790,8 @@ export class InpatientManagementRepository {
       subtotalAmount,
       taxAmount,
       discountAmount,
-      totalPayableAmount
+      totalPayableAmount,
+      capturedDeptCharges: capturedDeptChargeRows
     };
   }
 
@@ -1885,10 +1943,38 @@ export class InpatientManagementRepository {
         });
       }
 
+      const deptChargeIdsToMarkBilled: string[] = [];
+      const deptChargeList = ((summary as any).capturedDeptCharges || []) as Array<{ id: string; chargeNumber: string; sourceDomain: string; amount: number; description: string }>;
+      for (const ch of deptChargeList) {
+        deptChargeIdsToMarkBilled.push(ch.id);
+        itemsToInsert.push({
+          id: crypto.randomUUID(),
+          tenantId,
+          invoiceId,
+          chargeId: ch.id,
+          serviceCode: 'DEPT_' + ch.sourceDomain,
+          description: ch.description,
+          quantity: '1.00',
+          unitPrice: ch.amount.toFixed(2),
+          grossAmount: ch.amount.toFixed(2),
+          discountAmount: '0.00',
+          taxAmount: '0.00',
+          netAmount: ch.amount.toFixed(2),
+          createdAt: now
+        });
+      }
+
       const createdItems: any[] = [];
       for (const item of itemsToInsert) {
         const [inserted] = await tx.insert(billingInvoiceItems).values(item as unknown as typeof billingInvoiceItems.$inferInsert).returning();
         createdItems.push(inserted || item);
+      }
+
+      if (deptChargeIdsToMarkBilled.length > 0) {
+        await tx
+          .update(billingCharges)
+          .set({ status: 'BILLED', updatedAt: now })
+          .where(and(eq(billingCharges.tenantId, tenantId), inArray(billingCharges.id, deptChargeIdsToMarkBilled)));
       }
 
       return {

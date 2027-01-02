@@ -33,16 +33,7 @@ export const DischargeWorkbenchView: React.FC<DischargeWorkbenchViewProps> = ({
     labDues: boolean;
     tpaBill: boolean;
     sanitizationDispatched: boolean;
-  }>>({
-    // Default demo entry for fast interactive verification
-    'mock-adm-1': {
-      minutesLeft: 42,
-      pharmacyReturn: true,
-      labDues: true,
-      tpaBill: true,
-      sanitizationDispatched: true
-    }
-  });
+  }>>({});
 
 
   React.useEffect(() => {

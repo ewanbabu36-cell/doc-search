@@ -1,0 +1,65 @@
+# Production-ready Orthanc DICOMweb PACS stack for DocSearch Diagnostic Centres & Hospitals.
+# Bind strictly to loopback (127.0.0.1) behind reverse proxy / mTLS VPN; never expose 8042/4242 raw to public internet.
+# Required env vars (set in .env / secret manager — zero default secrets):
+#   ORTHANC_USERNAME, ORTHANC_PASSWORD, ORTHANC_DB_PASSWORD
+services:
+  orthanc-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: orthanc
+      POSTGRES_USER: orthanc
+      POSTGRES_PASSWORD: ${ORTHANC_DB_PASSWORD:?Set ORTHANC_DB_PASSWORD in your environment}
+    volumes:
+      - orthanc_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orthanc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  orthanc:
+    image: orthancteam/orthanc:24.12.0
+    restart: unless-stopped
+    depends_on:
+      orthanc-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4242:4242" # DICOM C-STORE / C-FIND / C-ECHO (local LAN / VPN modalities only)
+      - "127.0.0.1:8042:8042" # HTTP REST & DICOMweb QIDO-RS/WADO-RS/STOW-RS
+    environment:
+      ORTHANC_JSON: |
+        {
+          "Name": "DocSearch Enterprise PACS",
+          "DicomAet": "${ORTHANC_AET:-DOCSEARCH_PACS}",
+          "DicomPort": 4242,
+          "HttpPort": 8042,
+          "RemoteAccessAllowed": true,
+          "AuthenticationEnabled": true,
+          "RegisteredUsers": {
+            "${ORTHANC_USERNAME:?Set ORTHANC_USERNAME}": "${ORTHANC_PASSWORD:?Set ORTHANC_PASSWORD}"
+          },
+          "PostgreSQL": {
+            "EnableIndex": true,
+            "EnableStorage": false,
+            "Host": "orthanc-db",
+            "Port": 5432,
+            "Database": "orthanc",
+            "Username": "orthanc",
+            "Password": "${ORTHANC_DB_PASSWORD:?Set ORTHANC_DB_PASSWORD}"
+          },
+          "DicomWeb": {
+            "Enable": true,
+            "Root": "/dicom-web/",
+            "EnableWado": true,
+            "WadoRoot": "/wado",
+            "Ssl": false,
+            "QidoCaseSensitive": false
+          }
+        }
+    volumes:
+      - orthanc_dicom_storage:/var/lib/orthanc/db
+
+volumes:
+  orthanc_pg_data:
+  orthanc_dicom_storage:

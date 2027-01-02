@@ -140,6 +140,15 @@ export const PharmacyRevenueGallaDeskView: React.FC = () => {
   };
 
   useEffect(() => {
+    void pharmacyRevenueGallaService.loadHandoversFromServer().then((rows) => {
+      if (rows.length > 0) setHandoversList(rows);
+    }).catch(() => undefined);
+    void pharmacyCreditKhataService.syncFromServer().then(() => {
+      setKhataAging(pharmacyCreditKhataService.getAgingSummary());
+    }).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     reloadData();
   }, [activeDateFilter, customFromDate, customToDate]);
 
@@ -252,7 +261,7 @@ export const PharmacyRevenueGallaDeskView: React.FC = () => {
       FULL_DAY: 'Full Day Counter Closing (All Shifts)'
     };
 
-    const saved = pharmacyRevenueGallaService.saveGallaHandover({
+    const payload = {
       shiftType,
       shiftLabel: shiftLabels[shiftType],
       handoverDate,
@@ -275,7 +284,14 @@ export const PharmacyRevenueGallaDeskView: React.FC = () => {
       discrepancy,
       discrepancyStatus,
       notes: handoverNotes
-    });
+    };
+
+    const saved = pharmacyRevenueGallaService.saveGallaHandover(payload);
+    void pharmacyRevenueGallaService.saveHandoverToServer(payload).then((res) => {
+      if (res.ok) {
+        setHandoversList(pharmacyRevenueGallaService.getHandovers());
+      }
+    }).catch(() => undefined);
 
     setHandoversList(pharmacyRevenueGallaService.getHandovers());
     setActiveHandoverSlip(saved);

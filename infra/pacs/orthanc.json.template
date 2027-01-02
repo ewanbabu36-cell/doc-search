@@ -1,0 +1,18 @@
+{
+  "Name": "DocSearch Enterprise PACS",
+  "DicomAet": "DOCSEARCH_PACS",
+  "DicomPort": 4242,
+  "HttpPort": 8042,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": true,
+  "RegisteredUsers": {
+    "REPLACE_WITH_ORTHANC_USERNAME": "REPLACE_WITH_STRONG_PASSWORD"
+  },
+  "DicomWeb": {
+    "Enable": true,
+    "Root": "/dicom-web/",
+    "EnableWado": true,
+    "WadoRoot": "/wado"
+  },
+  "DicomCheckCalledAet": true
+}

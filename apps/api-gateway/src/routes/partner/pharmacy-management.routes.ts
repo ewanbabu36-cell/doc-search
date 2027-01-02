@@ -1,4 +1,5 @@
 import { type FastifyPluginAsync } from 'fastify';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { pharmacyManagementService } from '../../services/partner/PharmacyManagementService.js';
 import { wholesaleInvoiceIngestionService } from '../../services/partner/WholesaleInvoiceIngestionService.js';
@@ -6,7 +7,7 @@ import { authenticate, requirePermission, requireTenantId } from '../../plugins/
 import { requireModuleCommercialAccess, requireFeatureEntitlement } from '../../plugins/commercial-guard.js';
 import { enforceIdempotency } from '../../plugins/idempotency.js';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
-import { getDatabase, sql } from '@docsearch/database';
+import { getDatabase, withSecurityContext, sql } from '@docsearch/database';
 import {
   type CreateMedicationInput,
   type ReceiveStockInput,
@@ -58,6 +59,9 @@ export const DispenseItemSchema = z.object({
 
 export const DispenseSchema = z.object({
   encounterId: z.string().optional(),
+  admissionId: z.string().optional(),
+  billingMode: z.enum(['IMMEDIATE_POS', 'POST_TO_CASHIER']).optional(),
+  chargeToBill: z.boolean().optional(),
   patientId: z.string().trim().min(1, 'patientId is mandatory'),
   doctorId: z.string().optional(),
   prescriptionId: z.string().optional(),
@@ -307,7 +311,7 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 7.2b Alias for khata customers
+  // 7.2b Alias for khata customers (PG 18 RLS enforced via withSecurityContext)
   fastify.get(
     '/api/v1/partner/pharmacy/khata/customers',
     {
@@ -315,15 +319,12 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const tenantId = request.session.tenantId;
-      const db: any = getDatabase();
-      try {
-        const rows = await db.execute(sql`
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        return tx.execute(sql`
           SELECT * FROM clinical.pharmacy_customer_khata WHERE tenant_id = ${tenantId} ORDER BY customer_name ASC;
         `);
-        return { success: true, data: (rows as any).rows || rows || [] };
-      } catch (err) {
-        return { success: true, data: [] };
-      }
+      });
+      return { success: true, data: (rows as any).rows || rows || [] };
     }
   );
 
@@ -411,16 +412,16 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 4.1 Direct POS Walk-in Dispense & Instant Counter Billing
+  // 4.1 Direct POS Walk-in Dispense & Instant Counter Billing (with Idempotency + BillingMode/Admission forwarding)
   fastify.post(
     '/api/v1/partner/pharmacy/dispensations',
     {
-      preHandler: [authenticate, requirePermission('pharmacy:dispense', 'create')]
+      preHandler: [authenticate, requirePermission('pharmacy:dispense', 'create'), enforceIdempotency]
     },
     async (request, reply) => {
       const body = (request.body || {}) as any;
       const tenantId = requireTenantId(request);
-      const patientId = body.patientPhone || body.patientName || 'WALKIN-PATIENT';
+      const patientId = body.patientId || body.patientPhone || body.patientName || 'WALKIN-PATIENT';
 
       const items = (body.items || []).map((it: any) => ({
         medicationId: it.medicationId,
@@ -434,9 +435,16 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
         tenantId,
         partnerId: body.partnerId && body.partnerId !== tenantId ? body.partnerId : undefined,
         organizationId: body.organizationId && body.organizationId !== tenantId ? body.organizationId : undefined,
-        branchId: body.branchId && body.branchId !== tenantId ? body.branchId : undefined,
+        branchId: body.branchId && body.branchId !== tenantId ? body.branchId : request.session.branchId,
         patientId,
+        patientName: body.patientName,
         prescriptionId: body.prescriptionId,
+        admissionId: body.admissionId,
+        billingMode: body.billingMode,
+        chargeToBill: Boolean(body.chargeToBill),
+        paymentMode: body.paymentMode || body.paymentMethod,
+        discountTotal: body.discountTotal,
+        taxTotal: body.taxTotal,
         doctorId: body.doctorNmcReg || body.doctorId,
         isPartial: false,
         items
@@ -599,7 +607,29 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
-  // 7.2 Customer Khata (Credit Ledger) Accounts Management
+  // 7.2 Customer Khata (Credit Ledger) Accounts Management — PG 18 RLS & Atomic Transactions
+  const KHATA_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const KhataAccountSchema = z.object({
+    customerName: z.string().trim().min(1, 'customerName is required').max(255),
+    customerPhone: z.string().trim().min(6, 'customerPhone is required').max(40),
+    customerAddress: z.string().trim().max(1000).optional().default(''),
+    creditLimit: z.coerce.number().finite().min(0).optional().default(0),
+    maxCreditDays: z.coerce.number().int().min(1).max(365).optional().default(30),
+    currentBalance: z.coerce.number().finite().min(0).optional().default(0),
+    status: z.enum(['ACTIVE', 'BLOCKED', 'OVERDUE']).optional().default('ACTIVE')
+  });
+  const KhataLedgerEntrySchema = z.object({
+    accountId: z.string().uuid('Valid accountId UUID is required'),
+    entryType: z.enum(['DEBIT_INVOICE', 'CREDIT_PAYMENT', 'SETTLEMENT_WAIVER']),
+    amount: z.coerce.number().finite().positive('amount must be positive'),
+    customerName: z.string().trim().max(255).optional(),
+    customerPhone: z.string().trim().max(40).optional(),
+    referenceId: z.string().trim().max(120).optional().default(''),
+    paymentMode: z.enum(['CASH', 'UPI_QR', 'CARD', 'BANK_TRANSFER']).optional().default('CASH'),
+    collectedByPharmacist: z.string().trim().max(200).optional().default(''),
+    notes: z.string().trim().max(1000).optional().default('')
+  });
+
   fastify.get(
     '/api/v1/partner/pharmacy/khata/accounts',
     {
@@ -607,17 +637,14 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request) => {
       const tenantId = request.session.tenantId;
-      const db = (request.server as any).db || (await import('@docsearch/database')).getDatabase();
-      try {
-        const rows = await db.execute(sql`
-          SELECT * FROM clinical.pharmacy_customer_khata 
-          WHERE tenant_id = ${tenantId} 
+      const rows = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        return tx.execute(sql`
+          SELECT * FROM clinical.pharmacy_customer_khata
+          WHERE tenant_id = ${tenantId}
           ORDER BY customer_name ASC;
         `);
-        return { success: true, data: (rows as any).rows || rows || [] };
-      } catch (err) {
-        return { success: true, data: [] };
-      }
+      });
+      return { success: true, data: (rows as any).rows || rows || [] };
     }
   );
 
@@ -627,34 +654,30 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('pharmacy:inventory', 'create')]
     },
     async (request, reply) => {
-      const body = (request.body || {}) as any;
+      const parsed = KhataAccountSchema.safeParse(request.body || {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          success: false,
+          error: {
+            code: ErrorCode.VALIDATION_ERROR,
+            message: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+          }
+        });
+      }
+      const d = parsed.data;
       const tenantId = request.session.tenantId;
-      const db = (request.server as any).db || (await import('@docsearch/database')).getDatabase();
-      try {
-        const customerName = String(body.customerName || '').trim();
-        const customerPhone = String(body.customerPhone || '').trim();
-        const customerAddress = String(body.customerAddress || '').trim();
-        const creditLimit = Number(body.creditLimit) || 5000;
-        const maxCreditDays = Number(body.maxCreditDays) || 30;
-        const initialBalance = Number(body.currentBalance) || 0;
-        const status = body.status || 'ACTIVE';
-
-        if (!customerName || !customerPhone) {
-          return reply.status(400).send({ success: false, message: 'customerName and customerPhone are required.' });
-        }
-
-        const res = await db.execute(sql`
+      const created = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const res = await tx.execute(sql`
           INSERT INTO clinical.pharmacy_customer_khata (
-            tenant_id, customer_name, customer_phone, customer_address, credit_limit, max_credit_days, current_balance, status
+            id, tenant_id, customer_name, customer_phone, customer_address, credit_limit, max_credit_days, current_balance, status
           ) VALUES (
-            ${tenantId}, ${customerName}, ${customerPhone}, ${customerAddress}, ${creditLimit}, ${maxCreditDays}, ${initialBalance}, ${status}
+            ${crypto.randomUUID()}::uuid, ${tenantId}, ${d.customerName}, ${d.customerPhone}, ${d.customerAddress}, ${d.creditLimit}, ${d.maxCreditDays}, ${d.currentBalance}, ${d.status}
           ) RETURNING *;
         `);
-        reply.status(201);
-        return { success: true, data: (res as any).rows?.[0] || body };
-      } catch (err: any) {
-        return { success: false, message: err?.message || 'Failed to save khata account' };
-      }
+        const rows = (res as any).rows || res || [];
+        return rows[0];
+      });
+      return reply.status(201).send({ success: true, data: created });
     }
   );
 
@@ -663,20 +686,37 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [authenticate, requirePermission('pharmacy:inventory', 'read')]
     },
-    async (request) => {
+    async (request, reply) => {
       const { accountId } = request.params as { accountId: string };
+      if (!KHATA_UUID_REGEX.test(accountId)) {
+        return reply.status(400).send({
+          success: false,
+          error: { code: ErrorCode.VALIDATION_ERROR, message: 'Invalid Khata account UUID.' }
+        });
+      }
       const tenantId = request.session.tenantId;
-      const db = (request.server as any).db || (await import('@docsearch/database')).getDatabase();
-      try {
-        const rows = await db.execute(sql`
-          SELECT * FROM clinical.pharmacy_khata_ledger 
-          WHERE account_id = ${accountId} AND tenant_id = ${tenantId}
+      const result = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const accCheck = await tx.execute(sql`
+          SELECT id FROM clinical.pharmacy_customer_khata
+          WHERE id = ${accountId}::uuid AND tenant_id = ${tenantId}
+          LIMIT 1;
+        `);
+        const accRows = (accCheck as any).rows || accCheck || [];
+        if (!accRows.length) return null;
+        const rows = await tx.execute(sql`
+          SELECT * FROM clinical.pharmacy_khata_ledger
+          WHERE account_id = ${accountId}::uuid AND tenant_id = ${tenantId}
           ORDER BY created_at DESC;
         `);
-        return { success: true, data: (rows as any).rows || rows || [] };
-      } catch {
-        return { success: true, data: [] };
+        return (rows as any).rows || rows || [];
+      });
+      if (result === null) {
+        return reply.status(404).send({
+          success: false,
+          error: { code: ErrorCode.NOT_FOUND, message: 'Customer khata account not found.' }
+        });
       }
+      return { success: true, data: result };
     }
   );
 
@@ -686,73 +726,74 @@ export const pharmacyManagementRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [authenticate, requirePermission('pharmacy:inventory', 'create')]
     },
     async (request, reply) => {
-      const body = (request.body || {}) as any;
+      const parsed = KhataLedgerEntrySchema.safeParse(request.body || {});
+      if (!parsed.success) {
+        return reply.status(400).send({
+          success: false,
+          error: {
+            code: ErrorCode.VALIDATION_ERROR,
+            message: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+          }
+        });
+      }
+      const d = parsed.data;
       const tenantId = request.session.tenantId;
-      const db = (request.server as any).db || (await import('@docsearch/database')).getDatabase();
-      try {
-        const accountId = String(body.accountId || '').trim();
-        const entryType = String(body.entryType || '').trim();
-        const amount = Math.abs(Number(body.amount) || 0);
 
-        if (!accountId || !entryType || amount <= 0) {
-          return reply.status(400).send({ success: false, message: 'Valid accountId, entryType, and positive amount are required.' });
-        }
-
-        // 🛡️ Multi-Tenant Guard: Verify account exists and belongs to this tenant
-        const accountCheck = await db.execute(sql`
-          SELECT id, current_balance, customer_name, customer_phone 
-          FROM clinical.pharmacy_customer_khata 
-          WHERE id = ${accountId} AND tenant_id = ${tenantId};
+      const entry = await withSecurityContext(getDatabase(), request.session, async (tx) => {
+        const accountCheck = await tx.execute(sql`
+          SELECT id, current_balance, credit_limit, status, customer_name, customer_phone
+          FROM clinical.pharmacy_customer_khata
+          WHERE id = ${d.accountId}::uuid AND tenant_id = ${tenantId}
+          FOR UPDATE;
         `);
         const accountRows = (accountCheck as any).rows || accountCheck || [];
         if (!accountRows.length) {
-          return reply.status(404).send({ success: false, message: 'Customer khata account not found or access denied.' });
+          throw new AppError({
+            code: ErrorCode.NOT_FOUND,
+            statusCode: 404,
+            message: 'Customer khata account not found or access denied.'
+          });
         }
 
         const currentAcc = accountRows[0];
-        const previousBalance = Number(currentAcc.current_balance) || 0;
-        let calculatedNewBalance = previousBalance;
+        const previousBalance = Number(currentAcc.current_balance ?? 0);
+        const creditLimit = Number(currentAcc.credit_limit ?? 0);
+        const calculatedNewBalance =
+          d.entryType === 'DEBIT_INVOICE'
+            ? Math.round((previousBalance + d.amount) * 100) / 100
+            : Math.round((previousBalance - d.amount) * 100) / 100;
+        const nextStatus =
+          creditLimit > 0 && calculatedNewBalance > creditLimit ? 'BLOCKED' : 'ACTIVE';
 
-        if (entryType === 'DEBIT_INVOICE') {
-          calculatedNewBalance = Math.round((previousBalance + amount) * 100) / 100;
-        } else if (entryType === 'CREDIT_PAYMENT' || entryType === 'SETTLEMENT_WAIVER') {
-          calculatedNewBalance = Math.round((previousBalance - amount) * 100) / 100;
-        }
+        const customerName = d.customerName || String(currentAcc.customer_name || '');
+        const customerPhone = d.customerPhone || String(currentAcc.customer_phone || '');
 
-        const customerName = String(body.customerName || currentAcc.customer_name || '').trim();
-        const customerPhone = String(body.customerPhone || currentAcc.customer_phone || '').trim();
-        const referenceId = String(body.referenceId || '').trim();
-        const paymentMode = String(body.paymentMode || 'CASH').trim();
-        const collectedBy = String(body.collectedByPharmacist || '').trim();
-        const notes = String(body.notes || '').trim();
-
-        // 1. Insert ledger entry (Parameterized)
-        const res = await db.execute(sql`
+        const res = await tx.execute(sql`
           INSERT INTO clinical.pharmacy_khata_ledger (
-            account_id, tenant_id, customer_name, customer_phone, entry_type, reference_id,
+            id, account_id, tenant_id, customer_name, customer_phone, entry_type, reference_id,
             amount, previous_balance, new_balance, payment_mode, collected_by, notes
           ) VALUES (
-            ${accountId}, ${tenantId}, ${customerName}, ${customerPhone}, ${entryType}, ${referenceId},
-            ${amount}, ${previousBalance}, ${calculatedNewBalance}, ${paymentMode}, ${collectedBy}, ${notes}
+            ${crypto.randomUUID()}::uuid, ${d.accountId}::uuid, ${tenantId}, ${customerName}, ${customerPhone}, ${d.entryType}, ${d.referenceId},
+            ${d.amount}, ${previousBalance}, ${calculatedNewBalance}, ${d.paymentMode}, ${d.collectedByPharmacist}, ${d.notes}
           ) RETURNING *;
         `);
 
-        // 2. Atomically update customer balance strictly matching BOTH id AND tenant_id (IDOR Shield)
-        await db.execute(sql`
+        await tx.execute(sql`
           UPDATE clinical.pharmacy_customer_khata
           SET current_balance = ${calculatedNewBalance},
-              total_billed = total_billed + ${entryType === 'DEBIT_INVOICE' ? amount : 0},
-              total_paid = total_paid + ${entryType === 'CREDIT_PAYMENT' ? amount : 0},
-              total_waived = total_waived + ${entryType === 'SETTLEMENT_WAIVER' ? amount : 0},
+              total_billed = total_billed + ${d.entryType === 'DEBIT_INVOICE' ? d.amount : 0},
+              total_paid = total_paid + ${d.entryType === 'CREDIT_PAYMENT' ? d.amount : 0},
+              total_waived = total_waived + ${d.entryType === 'SETTLEMENT_WAIVER' ? d.amount : 0},
+              status = ${nextStatus},
               updated_at = NOW()
-          WHERE id = ${accountId} AND tenant_id = ${tenantId};
+          WHERE id = ${d.accountId}::uuid AND tenant_id = ${tenantId};
         `);
 
-        reply.status(201);
-        return { success: true, data: (res as any).rows?.[0] || body };
-      } catch (err: any) {
-        return { success: false, message: err?.message || 'Failed to record khata ledger entry' };
-      }
+        const rows = (res as any).rows || res || [];
+        return rows[0];
+      });
+
+      return reply.status(201).send({ success: true, data: entry });
     }
   );
 

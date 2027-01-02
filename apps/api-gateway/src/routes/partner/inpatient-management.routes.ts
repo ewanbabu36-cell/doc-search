@@ -141,14 +141,17 @@ export const inpatientManagementRoutes: FastifyPluginAsync = async (fastify) => 
         planTier?: string;
       };
 
+      const isFreeMode = String(process.env['FREE_PLATFORM_MODE'] ?? 'true').toLowerCase() === 'true';
       const isSuperAdmin = Boolean(request.session?.isSuperAdmin || (Array.isArray(request.session?.roles) && request.session.roles.includes('SUPER_ADMIN')));
       const sessionTier = (request.session as any)?.planTier || (request.session as any)?.tier || 'Community';
-      const planTier = (isSuperAdmin && body.planTier ? body.planTier : sessionTier).toUpperCase();
-      let maxAllowedBeds = 10;
-      if (planTier.includes('ENTERPRISE')) {
-        maxAllowedBeds = 9999;
-      } else if (planTier.includes('PROFESSIONAL')) {
-        maxAllowedBeds = 35;
+      const planTier = isFreeMode ? 'FREE_PLATFORM_UNLIMITED' : (isSuperAdmin && body.planTier ? body.planTier : sessionTier).toUpperCase();
+      let maxAllowedBeds = isFreeMode ? 99999 : 10;
+      if (!isFreeMode) {
+        if (planTier.includes('ENTERPRISE')) {
+          maxAllowedBeds = 9999;
+        } else if (planTier.includes('PROFESSIONAL')) {
+          maxAllowedBeds = 35;
+        }
       }
 
       const existingBeds = await inpatientManagementService.getBeds(request.session);

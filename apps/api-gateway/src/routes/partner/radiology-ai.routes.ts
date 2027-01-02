@@ -4,6 +4,7 @@ import { getDatabase, sql } from '@docsearch/database';
 import { AppError, ErrorCode } from '@docsearch/shared-core';
 import { env } from '../../config/env.js';
 import { authenticate, requireRoles, requireTenantId } from '../../plugins/auth-guard.js';
+import { requireModuleCommercialAccess } from '../../plugins/commercial-guard.js';
 import { parseWithSchema } from '../../plugins/request-validation.js';
 
 const AnalyzeScanSchema = z.object({
@@ -28,8 +29,13 @@ const ExternalFindingResponseSchema = z.object({
 
 const CLINICAL_DIAGNOSTIC_ROLES = [
   'DOCTOR',
+  'RADIOLOGIST',
+  'HOD_RADIOLOGIST',
+  'CONSULTANT_RADIOLOGIST',
+  'RADIOLOGY_HOD',
   'LAB_TECHNICIAN',
   'HOSPITAL_ADMIN',
+  'PARTNER_ADMIN',
   'SUPER_ADMIN',
   'COMPANY_ADMIN',
   'CHIEF_MEDICAL_OFFICER'
@@ -37,9 +43,13 @@ const CLINICAL_DIAGNOSTIC_ROLES = [
 
 const ALERT_VIEWING_ROLES = [
   'DOCTOR',
+  'RADIOLOGIST',
+  'HOD_RADIOLOGIST',
+  'CONSULTANT_RADIOLOGIST',
   'NURSE',
   'LAB_TECHNICIAN',
   'HOSPITAL_ADMIN',
+  'PARTNER_ADMIN',
   'SUPER_ADMIN',
   'COMPANY_ADMIN',
   'CHIEF_MEDICAL_OFFICER'
@@ -47,6 +57,7 @@ const ALERT_VIEWING_ROLES = [
 
 export const radiologyAiRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
+  fastify.addHook('preHandler', requireModuleCommercialAccess('RADIOLOGY_PACS'));
 
   // 1. Analyze DICOM / ECG Scan via Configured External Cleared Vision AI Adapter (Fail-Closed)
   fastify.post(

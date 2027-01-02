@@ -284,7 +284,7 @@ export class ClinicalInvestigationService implements IClinicalInvestigationServi
   }
 
   public async collectSpecimen(req: CollectSpecimenRequest): Promise<InvestigationOrderDto> {
-    const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/specimens`, {
+    const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/collect-sample`, {
       method: 'POST',
       body: JSON.stringify(req)
     });
@@ -292,7 +292,7 @@ export class ClinicalInvestigationService implements IClinicalInvestigationServi
   }
 
   public async rejectSpecimen(req: RejectSpecimenRequest): Promise<InvestigationOrderDto> {
-    const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/specimens/reject`, {
+    const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/reject`, {
       method: 'POST',
       body: JSON.stringify(req)
     });
@@ -309,7 +309,7 @@ export class ClinicalInvestigationService implements IClinicalInvestigationServi
 
   public async verifyResults(req: VerifyInvestigationResultRequest): Promise<InvestigationOrderDto> {
     const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/verify`, {
-      method: 'POST',
+      method: 'PATCH',
       body: JSON.stringify(req)
     });
     return res.data as InvestigationOrderDto;
@@ -325,7 +325,7 @@ export class ClinicalInvestigationService implements IClinicalInvestigationServi
 
   public async reviewResults(req: ReviewInvestigationResultRequest): Promise<InvestigationOrderDto> {
     const res = await apiRequest<InvestigationOrderDto>(`/api/v1/partner/lab/orders/${req.orderId}/review`, {
-      method: 'POST',
+      method: 'PATCH',
       body: JSON.stringify(req)
     });
     return res.data as InvestigationOrderDto;
